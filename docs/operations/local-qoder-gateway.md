@@ -4,7 +4,7 @@ Updated: 2026-12-17
 
 ## Runtime
 
-Campus Lumen now uses the local Qoder bridge by default:
+This previously verified bridge is retained as a fallback. The current development default is [Magpie](magpie-gateway.md).
 
 - Base URL: `http://127.0.0.1:18964/v1`
 - User service: `qoder2api-local.service`
@@ -55,7 +55,7 @@ JS
 
 ## Rollback to VLab
 
-The existing VLab tunnel remains available at `http://127.0.0.1:18963/v1`. To roll Campus Lumen back, change only `CAMPUS_LUMEN_LLM_BASE_URL` in the ignored local `.env` file to that URL, then restart the Campus Lumen process. The local bridge can remain installed but stopped.
+The existing VLab tunnel remains available at `http://127.0.0.1:18963/v1`. To roll Campus Lumen back, set `CAMPUS_LUMEN_LLM_BASE_URL` to that URL, `CAMPUS_LUMEN_LLM_MODEL` to a model ID returned by that gateway (e.g. `Qwen3.8-Flash`), and supply its authorized API key rather than the Magpie gateway key in the ignored local `.env`. Restart the Campus Lumen process. The local bridge can remain installed but stopped.
 
 ## Credential handling
 

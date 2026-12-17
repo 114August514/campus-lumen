@@ -9,7 +9,7 @@ Campus Lumen needs provider portability, typed structured outputs, tool calls, s
 ## Decision
 
 - Use Vercel AI SDK Core as the application-facing TypeScript model interface for the first vertical slice.
-- Use `@ai-sdk/openai-compatible` for OpenAI-compatible gateways such as the authorized VLab Qoder endpoint.
+- Use `@ai-sdk/openai-compatible` for OpenAI-compatible gateways such as Magpie or another authorized OpenAI-compatible endpoint. Magpie is the selected development deployment dependency; no additional provider abstraction or Agent Runtime is introduced. See [gateway operations](../operations/magpie-gateway.md).
 - Use Zod to validate model-proposed payloads. Use `Output.json()` only where JSON mode has been tested; validate the result with the application's own Zod schema.
 - Use AI SDK tools and bounded step limits for model tool calls. The application owns tool authorization, access scope, task state, persistence, cancellation, retry policy and domain decisions.
 - Keep provider/model selection configuration-based. No model name or gateway URL is a domain invariant.

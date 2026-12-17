@@ -51,8 +51,8 @@ const toolMs = Math.round(performance.now() - toolStarted);
 const toolCalls = toolResult.steps.flatMap(step => step.toolCalls);
 
 const report = {
-  mode: "real model provider and Agent SDK smoke test; not a quality benchmark",
-  provider: "OpenAI-compatible VLab gateway",
+  mode: "real model provider and application tool-loop smoke test; not a quality benchmark",
+  provider: "configured OpenAI-compatible gateway",
   model: modelId,
   structuredExtraction: {
     elapsedMs: extractionMs,
