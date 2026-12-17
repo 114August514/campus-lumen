@@ -66,6 +66,25 @@ describe("batch selected-source acquisition",()=>{
     expect(await store.list()).toHaveLength(2);
   });
 
+  test("passes only explicitly confirmed user requirements into extraction",async()=>{
+    const dir=await mkdtemp(join(tmpdir(),"lumen-batch-"));dirs.push(dir);
+    const store=new FileSourceStore(dir);
+    let received: string[]=[];
+    const app=createApp({contentProvider:provider(),sourceStore:store,sourceAnalyzer:async(source,subjectId,signal,requirements)=>{
+      received=requirements?.map(r=>r.description)??[];
+      return analyzer(source,subjectId,signal);
+    }});
+    const response=await app.request("/api/sources/analyze-batch",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({sources:urls.slice(0,1).map(url=>({url,title:"Research"})),confirmedRequirements:[
+        {id:"hard",description:"2027年暑期",importance:"hard",origin:"user"},
+        {id:"unknown",description:"费用未知",importance:"unresolved",origin:"user"},
+      ]}),
+    });
+    expect(response.status).toBe(200);
+    expect(received).toEqual(["2027年暑期","费用未知"]);
+  });
+
   test("preserves a saved snapshot when model extraction fails for one source",async()=>{
     const dir=await mkdtemp(join(tmpdir(),"lumen-batch-"));dirs.push(dir);
     const store=new FileSourceStore(dir);

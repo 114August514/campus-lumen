@@ -5,6 +5,7 @@ import type { Capture } from "../acquisition";
 import { verifiesCapture } from "../acquisition";
 
 export interface SourceStore {
+  list?(): Promise<Capture[]>;
   save(capture: Capture): Promise<{ created: boolean }>;
   get(versionId: string): Promise<Capture | null>;
 }

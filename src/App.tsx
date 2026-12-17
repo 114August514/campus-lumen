@@ -20,7 +20,6 @@ import {
   ListItemIcon,
   ListItemText,
   Paper,
-  Snackbar,
   Stack,
   Tab,
   Tabs,
@@ -32,7 +31,6 @@ import {
 import { useTheme } from "@mui/material/styles";
 import AddRounded from "@mui/icons-material/AddRounded";
 import ArchiveOutlined from "@mui/icons-material/ArchiveOutlined";
-import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
 import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
 import BookmarkBorderRounded from "@mui/icons-material/BookmarkBorderRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
@@ -54,6 +52,7 @@ import { RequirementPanel, useRequirementWorkspace, type RequirementWorkspace } 
 import { LocalSources, SourceAnalysisDialog, type SelectedSource } from "./SourceAnalysis";
 import type { SearchDiscoveryResponse, DiscoverySearchResult } from "./server/search-discovery";
 import type { SourceAnalysisBatchResponse } from "./server/source-analysis-batch";
+import { canonicalSearchResultKey, mergeDiscoveryResults } from "./search/merge-results";
 
 type ContextTab = "sources" | "requirements" | "comparison" | "artifacts";
 type SearchState = "idle" | "loading" | "success" | "error";
@@ -72,6 +71,7 @@ type Message = {
   role: "user" | "assistant";
   content: string;
   task?: boolean;
+  search?: boolean;
 };
 
 const promptCards = [
@@ -330,7 +330,7 @@ function SourcePanel({
           <Stack direction="row" sx={{ mb: 1.1, alignItems: "center", justifyContent: "space-between" }}>
             <Typography className="panel-section-title">公开来源</Typography>
             <Typography className="muted-count">
-              {searchState === "success" ? searchResults.length + " 条结果" : "检索与连接"}
+              {searchResults.length > 0 ? searchResults.length + " 条累计候选" : "检索与连接"}
             </Typography>
           </Stack>
 
@@ -353,7 +353,7 @@ function SourcePanel({
             </Paper>
           )}
 
-          {searchState === "success" && searchResults.length > 0 && (
+          {searchState !== "loading" && searchResults.length > 0 && (
             <Box>
               <Typography className="search-meta">
                 {searchMeta?.provider ?? "Search"} · 总耗时 {searchMeta?.searchTimeMs ?? "—"} ms ·
@@ -375,7 +375,7 @@ function SourcePanel({
                 {searchResults.map((result) => {
                   const href = safeWebUrl(result.url);
                   return (
-                    <Paper key={result.providerResultId} variant="outlined" className="search-result-card">
+                    <Paper key={canonicalSearchResultKey(result.url)} variant="outlined" className="search-result-card">
                       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 0.7 }}>
                         <Typography className="search-result-rank">来源 {result.rank}</Typography>
                         <Typography className="search-result-date">
@@ -400,18 +400,33 @@ function SourcePanel({
                       )) : (
                         <Typography className="search-result-snippet">该结果没有返回摘要。</Typography>
                       )}
-                      <Typography className="search-result-footnote">
-                        搜索摘要 · 尚未获取并核验原文 · {result.matchedQueries.length} 条查询命中
-                      </Typography>
-                      {href?.startsWith("https://") && <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
-                        <FormControlLabel
-                          control={<Checkbox size="small" checked={selectedSearchIds.includes(result.providerResultId)}
-                            disabled={batchLoading || (!selectedSearchIds.includes(result.providerResultId) && selectedSearchIds.length >= 5)}
-                            onChange={() => onToggleSearchResult(result.providerResultId)} />}
-                          label="加入全文获取"
-                        />
-                        <Button size="small" onClick={() => onSelect({ kind: "search", source: result })}>单独查看</Button>
-                      </Stack>}
+                      {(() => {
+                        const acquired = batchResults.find(item => canonicalSearchResultKey(item.url) === canonicalSearchResultKey(result.url) && item.source);
+                        return <>
+                          <Typography className="search-result-footnote">
+                            {acquired ? "已保存全文快照" : "搜索摘要 · 尚未获取并核验原文"} · {result.matchedQueries.length} 条查询命中
+                          </Typography>
+                          {acquired?.source ? <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
+                            <Typography variant="caption" color="success.main">全文已保存 · {acquired.source.contentCharacters} 字符</Typography>
+                            <Button size="small" onClick={() => onSelect({kind:"local",source:{
+                              versionId:acquired.source!.sourceVersionId,title:acquired.source!.title,url:acquired.source!.url,
+                              kind:"public-discovery",acquiredAt:acquired.source!.acquiredAt,characters:acquired.source!.contentCharacters,
+                            },...(acquired.extraction ? {analysis:{source:acquired.source!,extraction:acquired.extraction}} : {})})}>
+                              查看已保存快照
+                            </Button>
+                          </Stack> : href?.startsWith("https://") ? <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
+                            <FormControlLabel
+                              control={<Checkbox size="small" checked={selectedSearchIds.includes(result.url)}
+                                disabled={batchLoading || (!selectedSearchIds.includes(result.url) && selectedSearchIds.length >= 5)}
+                                onChange={() => onToggleSearchResult(result.url)} />}
+                              label="加入全文获取"
+                            />
+                            <Button size="small" onClick={() => onSelect({ kind: "search", source: result })}>查看来源详情</Button>
+                          </Stack> : <Typography variant="caption" color="text.secondary" sx={{display:"block",mt:.5}}>
+                            暂不支持全文获取：目前仅接受公开 HTTPS 链接；该结果仍可打开网页查看。
+                          </Typography>}
+                        </>;
+                      })()}
                     </Paper>
                   );
                 })}
@@ -427,7 +442,7 @@ function SourcePanel({
                     </Button>}
                 {batchError && <Alert severity="warning">{batchError}</Alert>}
                 {batchResults.length > 0 && <Stack spacing={1}>
-                  <Typography variant="subtitle2">本次获取结果</Typography>
+                  <Typography variant="subtitle2">已获取资料</Typography>
                   {batchResults.map((item,index) => <Paper key={item.url} variant="outlined" sx={{p:1.3}}>
                     <Typography variant="body2" sx={{fontWeight:600}}>{item.title}</Typography>
                     <Typography variant="caption" color="text.secondary">
@@ -447,12 +462,12 @@ function SourcePanel({
                     {item.extraction && <Typography variant="caption" color="text.secondary" sx={{display:"block",mt:.7}}>
                       {item.extraction.textCoverage === "full" ? "已处理快照全文" : "仅处理部分文本"} · 引用位置已校验，语义仍待核验
                     </Typography>}
-                    {item.status === "extraction-failed" && item.source && <Button size="small" sx={{mt:1}}
+                    {item.source && <Button size="small" sx={{mt:1}}
                       onClick={() => onSelect({kind:"local",source:{
                         versionId:item.source!.sourceVersionId,title:item.source!.title,url:item.source!.url,
                         kind:"public-discovery",acquiredAt:item.source!.acquiredAt,characters:item.source!.contentCharacters,
-                      }})}>
-                      使用已保存快照重试提取
+                      },...(item.extraction ? {analysis:{source:item.source!,extraction:item.extraction}} : {})})}>
+                      {item.status === "extraction-failed" ? "查看快照 / 重试提取" : "查看快照与提取证据"}
                     </Button>}
                   </Paper>)}
                   {batchResults.some(item=>item.source) && <Button size="small" onClick={() => onTabChange("comparison")}>
@@ -588,11 +603,11 @@ export default function App() {
   const [composer, setComposer] = useState("");
   const requirements = useRequirementWorkspace();
   const comparison = useComparison();
-  useEffect(() => { if (comparison.open) setMobileSourcesOpen(false); }, [comparison.open]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [sourceDialog, setSourceDialog] = useState("");
   const [selectedSource, setSelectedSource] = useState<SelectedSource | null>(null);
-  const [toastOpen, setToastOpen] = useState(false);
+  const [searchConfirmOpen, setSearchConfirmOpen] = useState(false);
+  const [pendingSearchQuery, setPendingSearchQuery] = useState("");
   const composerRef = useRef<HTMLInputElement | null>(null);
   const activeSearch = useRef<AbortController | null>(null);
   useEffect(() => () => { activeSearch.current?.abort(); activeBatch.current?.abort(); }, []);
@@ -645,8 +660,8 @@ export default function App() {
     if (isMobile) setMobileSourcesOpen(true);
   };
 
-  const startInformationTask = () => {
-    const goal = composer.trim();
+  const startInformationTask = (input?: string) => {
+    const goal = (input ?? composer).trim();
     if (!goal || goal.length > 8000 || requirements.loading || comparison.loading) return;
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
     // Explicit task start; do not submit a live web search containing personal constraints.
@@ -659,7 +674,7 @@ export default function App() {
     setMessages([
       { id: Date.now(), role: "user", content: goal },
       { id: Date.now()+1, role: "assistant", task: true,
-        content: "已启动信息任务：正在生成需求建议，同时读取已有公开资料。请确认必要条件，然后进入候选比较。实时搜索仍需你主动发起。" },
+        content: "已启动信息任务：正在生成需求建议，并加载此前保存的候选资料（如有）。请确认必要条件，再搜索本任务的公开来源或比较已有资料。" },
     ]);
     setContextTab("requirements");
     setSourcesVisible(true);
@@ -675,26 +690,26 @@ export default function App() {
     if (isMobile) setMobileSourcesOpen(true);
   };
 
+  const requestSearchConfirmation = (input?: string) => {
+    const query = (input ?? composer).trim();
+    if (query.length < 2 || query.length > 4000 || searchState === "loading") return;
+    setPendingSearchQuery(query);
+    setSearchConfirmOpen(true);
+  };
+
   const sendMessage = () => {
     const content = composer.trim();
     if (!content) return;
-    const now = Date.now();
-    setMessages((current) => [
-      ...current,
-      { id: now, role: "user", content },
-      {
-        id: now + 1,
-        role: "assistant",
-        content: "已收到这条需求。当前界面是交互原型，消息暂时保存在本地演示状态；真实搜索、来源读取、需求评估和模型任务尚未接入此界面。",
-      },
-    ]);
-    setComposer("");
-    setToastOpen(true);
+    if (messages.length === 0) {
+      startInformationTask(content);
+      return;
+    }
+    requestSearchConfirmation(content);
   };
 
-  const searchPublicSources = async () => {
-    const query = composer.trim();
-    if (!query || searchState === "loading") return;
+  const searchPublicSources = async (taskQuery?: string) => {
+    const query = (taskQuery ?? composer).trim();
+    if (query.length < 2 || query.length > 4000 || searchState === "loading") return;
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
     const controller = new AbortController();
     activeSearch.current = controller;
@@ -705,12 +720,9 @@ export default function App() {
       { id: now, role: "user", content: query },
       { id: assistantId, role: "assistant", content: "正在搜索公开来源……" },
     ]);
-    setComposer("");
+    if (composer.trim() === query) setComposer("");
     setSearchState("loading");
-    setSearchResults([]);
     setSearchError("");
-    setSearchMeta(null);
-    setSelectedSearchIds([]); setBatchResults([]); setBatchError("");
     setContextTab("sources");
     setSourcesVisible(true);
     if (isMobile) setMobileSourcesOpen(true);
@@ -739,8 +751,19 @@ export default function App() {
       }
       if (controller.signal.aborted) return;
       const result = payload;
-      setSearchResults(result.results);
-      setSearchMeta({
+      const mergedResults = mergeDiscoveryResults(searchResults, result.results);
+      const addedCount = mergedResults.length - searchResults.length;
+      setSearchResults(mergedResults);
+      setSearchMeta(previous => previous ? ({
+        provider: result.provider,
+        searchTimeMs: previous.searchTimeMs + result.searchTimeMs,
+        warnings: [...new Set([...previous.warnings, ...result.warnings])],
+        notices: [...new Set([...previous.notices, ...result.notices])],
+        strategy: previous.strategy === "model-expanded" || result.strategy === "model-expanded"
+          ? "model-expanded" : result.strategy,
+        queries: [...new Map([...previous.queries, ...result.queries].map(item => [item.query, item])).values()],
+        costUsd: previous.costUsd === null || result.costUsd === null ? null : previous.costUsd + result.costUsd,
+      }) : ({
         provider: result.provider,
         searchTimeMs: result.searchTimeMs,
         warnings: result.warnings,
@@ -748,14 +771,15 @@ export default function App() {
         strategy: result.strategy,
         queries: result.queries,
         costUsd: result.costUsd,
-      });
+      }));
       setSearchState("success");
       setMessages((current) => current.map((message) => message.id === assistantId
         ? {
             ...message,
+            search: true,
             content: result.results.length
-              ? "搜索完成，找到 " + result.results.length + " 条候选来源。右侧展示的是检索摘要，尚未核验原文。"
-              : "搜索没有返回候选来源。可以调整描述或放宽来源范围再试。",
+              ? "本轮新增 " + addedCount + " 条候选来源，当前任务累计 " + mergedResults.length + " 条。右侧保留了此前候选；搜索摘要尚未核验原文。"
+              : "本轮搜索没有返回新候选来源。此前结果仍保留，可以调整描述再试。",
           }
         : message));
     } catch (error) {
@@ -776,19 +800,19 @@ export default function App() {
   };
 
   const analyzeSelectedSources = async () => {
-    const selected = searchResults.filter(result => selectedSearchIds.includes(result.providerResultId));
+    const selected = searchResults.filter(result => selectedSearchIds.includes(result.url));
     if (!selected.length || selected.length > 5 || batchLoading) return;
     activeBatch.current?.abort();
     const controller = new AbortController();
     activeBatch.current = controller;
-    setBatchLoading(true); setBatchError(""); setBatchResults([]);
+    setBatchLoading(true); setBatchError("");
     try {
       const response = await fetch("/api/sources/analyze-batch", {
         method:"POST", signal:controller.signal,
         headers:{"content-type":"application/json"},
         body:JSON.stringify({sources:selected.map(source=>({
           url:source.url,title:(source.title || source.url).slice(0,200),kind:"public-discovery",
-        }))}),
+        })),confirmedRequirements:requirements.confirmed}),
       });
       if (!response.ok) throw new Error(response.status === 503
         ? "全文获取、快照存储或模型服务尚未配置。"
@@ -804,9 +828,9 @@ export default function App() {
         throw new Error("批量分析结果格式异常。");
       }
       if (controller.signal.aborted) return;
-      setBatchResults(payload.results);
+      setBatchResults(previous => [...new Map([...previous, ...payload.results].map(item => [canonicalSearchResultKey(item.url), item])).values()]);
       setSelectedSearchIds([]);
-      await comparison.refresh();
+      await comparison.refresh(payload.results.flatMap(item => item.source ? [item.source.sourceVersionId] : []));
     } catch (error) {
       if (!controller.signal.aborted) setBatchError(error instanceof Error ? error.message : "批量获取未完成。");
     } finally {
@@ -912,7 +936,7 @@ export default function App() {
                     minRows={2}
                     maxRows={6}
                     variant="standard"
-                    placeholder="例如：我想找适合大三学生的暑期科研机会……"
+                    placeholder="例如：我想找适合本科生的暑期科研机会……"
                     value={composer}
                     onChange={(event) => setComposer(event.target.value)}
                     onKeyDown={(event) => {
@@ -942,13 +966,13 @@ export default function App() {
                           className="composer-action-chip"
                         />
                       </Tooltip>
-                      <Tooltip title="若启用查询规划，当前描述和已确认的硬性条件、偏好会发送给配置的模型；检索查询会发送给外部搜索服务。请勿包含个人敏感信息。">
+                      <Tooltip title="搜索前可检查将发送给外部搜索服务的任务描述和已确认条件。请勿包含个人敏感信息。">
                         <span>
                           <Button
                             size="small"
                             startIcon={<SearchRounded />}
-                            disabled={!composer.trim() || searchState === "loading"}
-                            onClick={searchPublicSources}
+                            disabled={composer.trim().length < 2 || composer.trim().length > 4000 || searchState === "loading"}
+                            onClick={() => requestSearchConfirmation()}
                             className="composer-action-button"
                             aria-label="搜索公开来源"
                           >
@@ -957,26 +981,14 @@ export default function App() {
                         </span>
                       </Tooltip>
                     </Stack>
-                    <Tooltip title="发送">
-                      <span>
-                        <IconButton
-                          color="primary"
-                          disabled={!composer.trim()}
-                          onClick={sendMessage}
-                          className="send-button"
-                          aria-label="发送消息"
-                        >
-                          <ArrowUpwardRounded />
-                        </IconButton>
-                      </span>
-                    </Tooltip>
+
                   </Stack>
                 </Paper>
                 <Stack direction="row" useFlexGap sx={{mt:1,flexWrap:"wrap",alignItems:"center",gap:1}}>
-                  <Button variant="contained" disabled={!composer.trim() || composer.trim().length > 8000 || requirements.loading || comparison.loading} onClick={startInformationTask}>启动信息任务</Button>
-                  <Typography variant="caption" color="text.secondary">将目标发送给模型，同时加载本地公开资料；不自动搜索外部网站。</Typography>
+                  <Button variant="contained" disabled={!composer.trim() || composer.trim().length > 8000 || requirements.loading || comparison.loading} onClick={() => startInformationTask()}>启动信息任务</Button>
+                  <Typography variant="caption" color="text.secondary">将目标发送给模型并加载此前保存的候选资料；不会自动搜索外部网站。</Typography>
                 </Stack>
-                <Typography className="search-privacy-note">搜索会将当前描述与已确认的硬性条件、偏好用于生成检索查询；查询可能发送给配置的模型和外部搜索服务，请勿包含个人敏感信息。</Typography>
+                <Typography className="search-privacy-note">搜索前会展示即将发送给外部搜索服务的任务描述和已确认条件。当前默认不启用 AI 查询扩展；未确认条件不会参与检索。</Typography>
 
                 <Stack direction="row" className="suggestion-heading" sx={{ alignItems: "center", justifyContent: "space-between" }}>
                   <Typography className="suggestion-title">可以从这些方向开始</Typography>
@@ -1021,8 +1033,8 @@ export default function App() {
                         className={message.role === "user" ? "message-bubble user-message" : "message-bubble assistant-message"}
                       >
                         <Typography>{message.content}</Typography>
-                        {message.role === "assistant" && (
-                          <Typography className="message-footnote">{message.task ? "信息任务 · 需求与资料并行准备" : "本地交互原型 · 未连接实时任务"}</Typography>
+                        {message.role === "assistant" && (message.task || message.search) && (
+                          <Typography className="message-footnote">{message.task ? "信息任务 · 需求与资料准备" : "公开来源检索 · 搜索摘要尚待全文核验"}</Typography>
                         )}
                       </Paper>
                     </Stack>
@@ -1033,7 +1045,9 @@ export default function App() {
                   <Typography variant="body2">需求理解：{requirements.loading ? "进行中" : requirements.confirmed.length ? requirements.confirmed.length + " 项已确认" : requirements.proposal ? "建议待确认" : requirements.error ? "未完成，可手动补充" : "待补充"}；公开资料：{comparison.refreshing ? "加载中" : comparison.error && !comparison.sources.length ? "加载或比较未完成" : comparison.sources.length + " 份"}。</Typography>
                   <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",mt:1}}>
                     <Button size="small" onClick={() => {setContextTab("requirements");setSourcesVisible(true);if(isMobile)setMobileSourcesOpen(true);}}>确认需求</Button>
+                    <Button size="small" disabled={searchState === "loading" || requirements.loading || requirements.text.trim().length < 2 || requirements.text.length > 4000} onClick={() => requestSearchConfirmation(requirements.text)}>搜索本任务公开来源</Button>
                     <Button size="small" onClick={() => {setContextTab("comparison");setSourcesVisible(true);if(isMobile)setMobileSourcesOpen(true);}}>选择候选并比较</Button>
+                    <Typography variant="caption" color="text.secondary">搜索前会展示本次将发送的描述和已确认条件；未确认条件不会参与检索。</Typography>
                     {(requirements.loading || comparison.loading) && <Button size="small" onClick={() => {requirements.cancel();comparison.cancel();}}>停止分析</Button>}
                   </Stack>
                 </Paper>}
@@ -1045,7 +1059,7 @@ export default function App() {
                     minRows={2}
                     maxRows={5}
                     variant="standard"
-                    placeholder="继续补充条件，或提出一个新的问题……"
+                    placeholder="补充条件，或描述下一轮检索目标……"
                     value={composer}
                     onChange={(event) => setComposer(event.target.value)}
                     onKeyDown={(event) => {
@@ -1058,16 +1072,14 @@ export default function App() {
                   />
                   <Stack direction="row" sx={{ mt: 1, alignItems: "center", justifyContent: "space-between" }}>
                     <Button size="small" onClick={openRequirements}>帮我明确需求</Button>
-                    <Tooltip title="若启用查询规划，当前描述和已确认的硬性条件、偏好会发送给配置的模型；检索查询会发送给外部搜索服务。请勿包含个人敏感信息。">
+                    <Tooltip title="搜索前可检查将发送给外部搜索服务的任务描述和已确认条件。请勿包含个人敏感信息。">
                       <span>
-                        <Button size="small" startIcon={<SearchRounded />} disabled={!composer.trim() || searchState === "loading"} onClick={searchPublicSources}>
+                        <Button size="small" startIcon={<SearchRounded />} disabled={composer.trim().length < 2 || composer.trim().length > 4000 || searchState === "loading"} onClick={() => requestSearchConfirmation()}>
                           搜索公开来源
                         </Button>
                       </span>
                     </Tooltip>
-                    <IconButton color="primary" disabled={!composer.trim()} onClick={sendMessage} className="send-button" aria-label="发送消息">
-                      <ArrowUpwardRounded />
-                    </IconButton>
+
                   </Stack>
                 </Paper>
               </Box>
@@ -1118,8 +1130,8 @@ export default function App() {
           </IconButton>
         </Stack>
         <SourcePanel
-          onConnect={(title) => { setMobileSourcesOpen(false); setSourceDialog(title); }}
-          onSelect={(source) => { setMobileSourcesOpen(false); setSelectedSource(source); }}
+          onConnect={(title) => { setSourceDialog(title); }}
+          onSelect={(source) => { setSelectedSource(source); }}
           tab={contextTab}
           onTabChange={setContextTab}
           searchState={searchState}
@@ -1139,8 +1151,32 @@ export default function App() {
         />
       </Drawer>
 
-      <ComparisonDialog workspace={comparison} requirements={requirements.confirmed} />
-      <SourceAnalysisDialog selected={selectedSource} onClose={() => setSelectedSource(null)} />
+      <ComparisonDialog workspace={comparison} requirements={requirements.confirmed} onOpenSnapshot={(source,evidence)=>setSelectedSource({
+        kind:"local",source:{versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0},
+        focusEvidence:evidence,
+      })} />
+      <Dialog open={searchConfirmOpen} onClose={() => setSearchConfirmOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>确认发送检索请求</DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={1.5}>
+            <Typography variant="body2">确认后，以下任务描述与已确认条件将发送给配置的外部搜索服务（当前为 Exa），用于发现和排序公开来源。当前默认不启用 AI 查询扩展。</Typography>
+            <Typography variant="subtitle2">本轮任务描述</Typography>
+            <Paper variant="outlined" sx={{p:1.5,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{pendingSearchQuery}</Paper>
+            <Typography variant="subtitle2">参与检索的已确认条件</Typography>
+            {requirements.confirmed.filter(item=>item.importance!=="unresolved").length ? requirements.confirmed.filter(item=>item.importance!=="unresolved").map(item=>
+              <Typography key={item.id} variant="body2">{item.importance === "hard" ? "硬性条件" : "偏好"}：{item.description}</Typography>
+            ) : <Typography variant="body2" color="text.secondary">尚无已确认条件，本轮仅按任务描述检索。</Typography>}
+            <Typography variant="caption" color="text.secondary">标记为“待确认/未知”的建议不会发送。检索命中不代表来源满足条件；请勿提交个人敏感信息。</Typography>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={()=>setSearchConfirmOpen(false)}>返回编辑</Button>
+          <Button variant="contained" disabled={pendingSearchQuery.trim().length<2} onClick={()=>{
+            const query=pendingSearchQuery;setSearchConfirmOpen(false);setPendingSearchQuery("");void searchPublicSources(query);
+          }}>确认并搜索</Button>
+        </DialogActions>
+      </Dialog>
+      <SourceAnalysisDialog selected={selectedSource} confirmedRequirements={requirements.confirmed} onClose={() => setSelectedSource(null)} />
       <Dialog open={Boolean(sourceDialog)} onClose={() => setSourceDialog("")} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           {sourceDialog}
@@ -1149,26 +1185,38 @@ export default function App() {
           </IconButton>
         </DialogTitle>
         <DialogContent dividers>
-          <Stack spacing={1.5}>
+          {sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
+            <Chip label="当前检索配置 · 只读" size="small" color="success" sx={{alignSelf:"flex-start"}} />
+            <Alert severity="info">
+              AI 查询扩展默认关闭。这是此前真实搜索 Benchmark 的决策：模型扩展没有证明稳定提升检索质量，因此不默认增加请求、延迟和费用。
+            </Alert>
+            <Box>
+              <Typography variant="subtitle2">已确认条件</Typography>
+              <Typography variant="body2" color="text.secondary">硬性条件和偏好会作为相关性上下文发送给 Exa；标记为待确认/未知的建议不会发送。它们不会被当作来源已经满足的事实。</Typography>
+            </Box>
+            <Box>
+              <Typography variant="subtitle2">多轮检索</Typography>
+              <Typography variant="body2" color="text.secondary">后续检索会保留并合并此前候选，按规范化 URL 去重；全文快照保存在当前本机工作区。</Typography>
+            </Box>
+            <Box>
+              <Typography variant="subtitle2">查询扩展开关</Typography>
+              <Typography variant="body2" color="text.secondary">由 API 服务环境变量 CAMPUS_LUMEN_SEARCH_PLANNER 控制。当前建议保持 0；如需实验，可在本机 .env 显式改为 1 并重启 API，再用同一组任务复测质量与成本。</Typography>
+            </Box>
+          </Stack> : <Stack spacing={1.5}>
             <Chip label="原型占位" size="small" className="preview-chip" sx={{ alignSelf: "flex-start" }} />
             <Typography variant="body2">
               这一部分尚未接入持久化或真实服务。后续会复用成熟组件，并在连接信息源前明确授权范围、数据用途和撤销方式。
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              当前可以继续使用对话区验证交互流程；不会在此处请求或保存你的账号凭据。
+              当前可以继续使用已接通的需求、搜索、全文获取和候选比较流程；不会在此处请求或保存你的账号凭据。
             </Typography>
-          </Stack>
+          </Stack>}
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
           <Button variant="contained" onClick={() => setSourceDialog("")}>知道了</Button>
         </DialogActions>
       </Dialog>
 
-      <Snackbar open={toastOpen} autoHideDuration={3200} onClose={() => setToastOpen(false)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
-        <Alert severity="info" variant="outlined" onClose={() => setToastOpen(false)}>
-          消息已加入本地演示对话，尚未触发真实检索。
-        </Alert>
-      </Snackbar>
     </Box>
   );
 }

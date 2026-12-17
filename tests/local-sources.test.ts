@@ -21,6 +21,14 @@ describe("public snapshot workflow without search credentials", () => {
     expect(await source.json()).toEqual({ versionId: id, content: capture.version.content });
     expect((await app.request("/api/sources/local/" + id + "/analyze", { method: "POST" })).status).toBe(503);
   });
+  test("lists snapshots saved by live search acquisition as well as an optional pilot corpus",async()=>{
+    const app=createApp({sourceStore:{
+      list:async()=>[capture],get:async(key:string)=>key===id?capture:null,
+      save:async()=>({created:false}),
+    }});
+    const result=await app.request("/api/sources/local");
+    expect(await result.json()).toMatchObject({sources:[{versionId:id,title:capture.source.title}]});
+  });
   test("analyzes a stored version without network acquisition and rejects missing ids", async () => {
     const app = createApp({
       localSources,
@@ -38,6 +46,13 @@ describe("public snapshot workflow without search credentials", () => {
     });
     expect((await app.request("/api/sources/local/" + "a".repeat(64))).status).toBe(404);
     expect((await app.request("/api/sources/local/not-an-id/analyze", { method: "POST" })).status).toBe(400);
+  });
+  test("reopens and retries a selected-source snapshot without a pilot corpus", async () => {
+    const app = createApp({sourceStore:{get:localSources.get,save:async()=>({created:false})},
+      sourceAnalyzer:async(source)=>({sourceVersionId:source.id,textCoverage:"full",
+        sourceCharacters:source.content.length,processedCharacters:source.content.length,proposals:[]})});
+    expect((await app.request("/api/sources/local/"+id)).status).toBe(200);
+    expect((await app.request("/api/sources/local/"+id+"/analyze",{method:"POST"})).status).toBe(200);
   });
   test("rejects an analyzer output attached to the wrong version", async () => {
     const app = createApp({ localSources, sourceAnalyzer: async () => ({

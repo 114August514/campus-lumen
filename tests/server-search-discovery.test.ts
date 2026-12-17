@@ -41,7 +41,7 @@ describe("Hono multi-query public-source discovery",()=>{
       warnings:string[];results:Array<{rank:number;url:string;matchedQueries:string[];providerRanks:number[]}>;
     };
     expect(calls).toEqual([original,query1,query2]);
-    expect(limits).toEqual([3,3,3]);
+    expect(limits).toEqual([7,4,4]);
     expect(peak).toBeLessThanOrEqual(2);
     expect(body.strategy).toBe("model-expanded");
     expect(body.queries.map(q=>q.query)).toEqual([original,query1,query2]);
@@ -55,9 +55,27 @@ describe("Hono multi-query public-source discovery",()=>{
     expect("confidence" in body.results[1]!).toBe(false);
   });
 
+  test("preserves the complete original budget even if the planner orders it last",async()=>{
+    const calls:Array<{query:string;limit:number|undefined}>=[];
+    const provider:SearchProvider={name:"fixture",search:async request=>{
+      calls.push({query:request.query,limit:request.limit});
+      const prefix=request.query===original?"original":"extra";
+      return searchResponse(prefix,Array.from({length:request.limit??0},(_,i)=>hit(prefix+i,"https://example.org/"+prefix+i,i+1)));
+    }};
+    const app=createApp({searchProvider:provider,searchPlanner:async()=>({strategy:"model-expanded",queries:[
+      {query:query1,purpose:"supplement"},{query:original,purpose:"original"}
+    ],warnings:[]})});
+    const result=await app.request("/api/search/discover",req(original,{limit:5}));
+    expect(result.status).toBe(200);
+    const body=await result.json() as {results:Array<{url:string}>};
+    expect(calls).toEqual([{query:original,limit:5},{query:query1,limit:5}]);
+    expect(body.results.map(r=>r.url)).toEqual(["original","extra"].flatMap(prefix=>Array.from({length:5},(_,i)=>"https://example.org/"+prefix+i)));
+  });
+
   test("does not send unresolved conditions to the query planner",async()=>{
     let plannedRequirements:string[]=[];
-    const provider:SearchProvider={name:"fixture",search:async()=>searchResponse("r",[])};
+    let objective="";
+    const provider:SearchProvider={name:"fixture",search:async request=>{objective=request.objective??"";return searchResponse("r",[]);}};
     const app=createApp({searchProvider:provider,searchPlanner:async input=>{
       plannedRequirements=input.confirmedRequirements.map(r=>r.description);
       return {strategy:"direct",queries:[{query:original,purpose:"original"}],warnings:[]};
@@ -69,6 +87,9 @@ describe("Hono multi-query public-source discovery",()=>{
     ]}));
     expect(response.status).toBe(200);
     expect(plannedRequirements).toEqual(["只考虑校内","最好有导师"]);
+    expect(objective).toContain("只考虑校内");
+    expect(objective).toContain("最好有导师");
+    expect(objective).not.toContain("是否提供住宿尚不确定");
   });
 
   test("falls back to the original query when the planner fails",async()=>{
@@ -87,18 +108,25 @@ describe("Hono multi-query public-source discovery",()=>{
     expect(body.results).toEqual([]);
   });
 
-  test("uses direct provider auto-search when no planner is configured",async()=>{
+  test("uses direct provider search and sends confirmed criteria as objective without enabling model planning",async()=>{
     let objective="";
     const provider:SearchProvider={name:"fixture",search:async request=>{
       objective=request.objective??"";return searchResponse("direct",[]);
     }};
     const app=createApp({searchProvider:provider});
-    const result=await app.request("/api/search/discover",req());
+    const result=await app.request("/api/search/discover",req(original,{confirmedRequirements:[
+      {id:"hard",description:"2027年暑期",importance:"hard",origin:"user"},
+      {id:"soft",description:"优先官方实验室",importance:"soft",origin:"user"},
+      {id:"unknown",description:"费用是否报销未知",importance:"unresolved",origin:"user"},
+    ]}));
     expect(result.status).toBe(200);
     const body=await result.json() as {strategy:string;queries:Array<{query:string;purpose:string}>};
     expect(body.strategy).toBe("direct");
     expect(body.queries).toEqual([{query:original,purpose:"用户原始描述"}]);
     expect(objective).toContain("official universities");
+    expect(objective).toContain("2027年暑期");
+    expect(objective).toContain("优先官方实验室");
+    expect(objective).not.toContain("费用是否报销未知");
   });
 
   test("validates request and requirement provenance and returns explicit configuration errors",async()=>{

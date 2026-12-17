@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
-import { Evidence, SourceVersion, verifiesEvidence, type Evidence as EvidenceValue, type SourceVersion as SourceVersionValue } from "../domain";
+import { Evidence, Requirement, SourceVersion, verifiesEvidence, type Evidence as EvidenceValue, type Requirement as RequirementValue, type SourceVersion as SourceVersionValue } from "../domain";
 
 export const ClaimDraftSchema = z.object({
   statement: z.string().trim().min(1).max(500),
@@ -10,7 +10,7 @@ export const ClaimDraftSchema = z.object({
   temporalHint: z.string().trim().max(200).optional(),
 });
 export const ClaimDraftsSchema = z.object({
-  claims: z.array(ClaimDraftSchema).max(10),
+  claims: z.array(ClaimDraftSchema).max(20),
 });
 export type ClaimDraft = z.infer<typeof ClaimDraftSchema>;
 
@@ -85,6 +85,7 @@ export async function extractClaimProposals(input: {
   source: SourceVersionValue;
   subjectId: string;
   signal?: AbortSignal;
+  confirmedRequirements?: RequirementValue[];
 }): Promise<ExtractionResult> {
   const source = SourceVersion.parse(input.source);
   const content = source.content.slice(0, MAX_SOURCE_CHARACTERS);
@@ -92,21 +93,28 @@ export async function extractClaimProposals(input: {
     model: input.model,
     output: Output.json(),
     maxRetries: 0,
-    maxOutputTokens: 2048,
+    maxOutputTokens: input.confirmedRequirements?.length ? 4096 : 2048,
     abortSignal: AbortSignal.any([AbortSignal.timeout(30_000), ...(input.signal ? [input.signal] : [])]),
     system: [
-      "Extract up to 10 atomic facts from one supplied source. Use only the source text.",
+      "Extract atomic facts from one supplied source. Use only the source text. Return up to 10 facts by default, or up to 20 when confirmed requirements are supplied.",
       "Return only a JSON object with a single key named claims, whose value is an array.",
       "Each claim object must have exactly: statement, quote, category, temporalHint.",
       "statement is a concise factual proposition. quote is an exact contiguous substring copied verbatim from the source.",
       "category is a short fact type such as eligibility, deadline, duration, compensation, location, application, benefit or topic.",
       "temporalHint is a short date/time phrase explicitly mentioned in the source, or unknown.",
       "Do not use outside knowledge, fill missing facts, infer eligibility, or turn absence of information into a negative claim.",
+      "If confirmed requirements are supplied, prioritize decision-relevant facts for each: eligibility and participant scope, institution/degree/year restrictions, target year and dates, research topic, mentor/supervision, fees/stipends, application route and materials, workload and location. Do not spend the extraction budget on generic contact or office details unless directly relevant.",
+      "When the source does not mention a requested criterion, do not invent a fact or claim that it is absent. Extract only facts explicitly supported by exact quotes; missing criteria will be assessed separately as unknown.",
       "If a statement cannot be tied to an exact quotation, omit it. Do not repeat facts.",
       "These are candidate interpretations, not verified conclusions.",
     ].join("\n"),
-    prompt: "Extract candidate facts from this source.\nSource URL: " + source.origin +
-      "\nSource version: " + source.id + "\n\n<source_text>\n" + content + "\n</source_text>",
+    prompt: JSON.stringify({
+      task: "Extract candidate facts from this source.",
+      sourceUrl: source.origin,
+      sourceVersion: source.id,
+      confirmedRequirements: (input.confirmedRequirements ?? []).filter(r=>r.importance!=="unresolved").map(r=>({importance:r.importance,description:r.description})),
+      sourceText: content,
+    }),
   });
   const parsed = ClaimDraftsSchema.safeParse(result.output);
   if (!parsed.success) {

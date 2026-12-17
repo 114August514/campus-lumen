@@ -17,7 +17,7 @@ const searchProvider = process.env.EXA_API_KEY?.trim()
 const contentProvider = process.env.EXA_API_KEY?.trim()
   ? exaContentProviderFromEnv()
   : undefined;
-const sourceStore = new FileSourceStore();
+const sourceStore = new FileSourceStore(process.env.CAMPUS_LUMEN_SOURCE_STORE);
 
 let candidateAnalyzer: CandidateAnalyzer | undefined;
 let sourceAnalyzer: SourceAnalyzer | undefined;
@@ -29,8 +29,8 @@ try {
   intentAnalyzer = (text, signal) => proposeIntent(model, text, signal);
   if (process.env.CAMPUS_LUMEN_SEARCH_PLANNER === "1")
     searchPlanner = (input, signal) => planSearchQueries(model, input, signal);
-  sourceAnalyzer = (source, subjectId, signal) =>
-    extractClaimProposals({ model, source, subjectId, ...(signal ? { signal } : {}) });
+  sourceAnalyzer = (source, subjectId, signal, confirmedRequirements) =>
+    extractClaimProposals({ model, source, subjectId, ...(signal ? { signal } : {}), ...(confirmedRequirements ? { confirmedRequirements } : {}) });
 } catch {
   // The API remains available for health checks and search without a model configured.
 }
@@ -52,8 +52,8 @@ const hostname = process.env.HOST ?? "127.0.0.1";
 Bun.serve({
   hostname,
   port,
-  // Selected-source acquisition (20s) and model extraction (30s) can run consecutively.
-  idleTimeout: 65,
+  // Up to five source extractions run in three bounded waves after retrieval.
+  idleTimeout: 120,
   fetch: app.fetch,
 });
 

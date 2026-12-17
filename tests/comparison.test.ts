@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createSourceVersionFromText } from "../src/acquisition";
-import { AssessmentDrafts, ComparisonRequest, groundAssessments } from "../src/comparison";
+import { AssessmentDrafts, ComparisonRequest, detectComparisonWarnings, groundAssessments } from "../src/comparison";
 import { createApp } from "../src/server/app";
 import { assessCandidate } from "../src/ai/comparison";
 import { createLanguageModel } from "../src/ai/provider";
@@ -54,6 +54,25 @@ test("API compares stored public sources only; model absence and errors remain e
   expect(failed.status).toBe(502);
   expect(await failed.text()).not.toContain("private key");
 });
+test("deterministic historical warnings survive a transient model failure",async()=>{
+  const historical=createSourceVersionFromText({url:"https://example.org/2026",title:"2026 notice",kind:"notice"},
+    "关于2026年暑期大学生研究计划申报的通知。面向本科生开放。");
+  const year:Requirement={id:"year",description:"项目时间必须是2027年暑期",importance:"hard",origin:"user"};
+  const extra:Requirement={id:"mentor",description:"需要导师指导",importance:"hard",origin:"user"};
+  const app=createApp({localSources:{list:async()=>[historical],get:async(id:string)=>id===historical.version.id?historical:null},
+    candidateAnalyzer:async()=>{throw new Error("temporary provider outage");}});
+  const response=await app.request("/api/comparison/assess",request({versionId:historical.version.id,requirements:[year,extra]}));
+  expect(response.status).toBe(200);
+  const result=await response.json() as {modelStatus:string;warnings:Array<{code:string}>;assessments:Array<{status:string}>};
+  expect(result.modelStatus).toBe("unavailable");
+  expect(result.warnings.map(w=>w.code)).toEqual(["historical-period"]);
+  expect(result.assessments.map(a=>a.status)).toEqual(["violated","unknown"]);
+  const noModel=await createApp({localSources:{list:async()=>[historical],get:async(id:string)=>id===historical.version.id?historical:null}})
+    .request("/api/comparison/assess",request({versionId:historical.version.id,requirements:[year,extra]}));
+  expect(noModel.status).toBe(200);
+  expect(await noModel.json()).toMatchObject({modelStatus:"unavailable",warnings:[{code:"historical-period"}]});
+});
+
 test("AI SDK assessment passes exact snapshot and confirmed conditions through a real loopback protocol fixture",async()=>{
   let called=false;
   const server=Bun.serve({hostname:"127.0.0.1",port:0,fetch:async r=>{
@@ -69,4 +88,39 @@ test("AI SDK assessment passes exact snapshot and confirmed conditions through a
     expect(called).toBe(true);
     expect(result).toEqual(AssessmentDrafts.parse(drafts));
   } finally {server.stop(true);}
+});
+
+test("flags an explicitly historical summer notice against a hard target year",()=>{
+  const old=createSourceVersionFromText({url:"https://example.org/2026",title:"关于2026年暑期大学生研究计划申报的通知",kind:"notice"},
+    "关于2026年暑期大学生研究计划申报的通知。申报对象为二、三年级本科生。");
+  const target:Requirement={id:"year",description:"项目时间必须是2027年暑期",importance:"hard",origin:"user"};
+  const warnings=detectComparisonWarnings(old.version,[target]);
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toMatchObject({code:"historical-period",requirementId:"year"});
+  expect(old.version.content.slice(warnings[0]!.evidence[0]!.start,warnings[0]!.evidence[0]!.end)).toBe("2026年暑期");
+  const rows=groundAssessments(old.version,[target],{assessments:[{requirementId:"year",status:"unknown",reason:"no info",quotes:[]}]},old.version.content.length,warnings);
+  expect(rows[0]?.status).toBe("violated");
+  expect(rows[0]?.reason).toContain("往期信息");
+  expect(rows[0]!.evidence).toEqual(warnings[0]!.evidence);
+});
+
+test("warns on international visitor passport and visa prerequisites for local undergraduate requirements",()=>{
+  const international=createSourceVersionFromText({url:"https://example.org/fusep",title:"FuSEP 2027",kind:"program"},
+    "FuSEP 2027 welcomes international participants. Upload your Passport Data Page and Visa Application to the incoming office.");
+  const local:Requirement={id:"local",description:"面向中国大陆/中科大本校大二本科生",importance:"hard",origin:"user"};
+  const warnings=detectComparisonWarnings(international.version,[local]);
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toMatchObject({code:"eligibility-scope",requirementId:"local"});
+  const rows=groundAssessments(international.version,[local],{assessments:[{requirementId:"local",status:"met",reason:"Undergraduate program",quotes:["FuSEP 2027"]}]},international.version.content.length,warnings);
+  expect(rows[0]?.status).toBe("unknown");
+  expect(rows[0]?.reason).toContain("不能据此认定");
+  expect(rows[0]!.evidence.length).toBeGreaterThanOrEqual(2);
+});
+
+test("does not flag the target summer year or unresolved requirements",()=>{
+  const current=createSourceVersionFromText({url:"https://example.org/2027",title:"2027 Summer Research",kind:"notice"},
+    "2027年暑期科研项目面向本科生开放申请。");
+  const target:Requirement={id:"year",description:"2027年暑期",importance:"hard",origin:"user"};
+  const unresolved:Requirement={id:"unknown",description:"中国大陆本校本科生",importance:"unresolved",origin:"user"};
+  expect(detectComparisonWarnings(current.version,[target,unresolved])).toEqual([]);
 });

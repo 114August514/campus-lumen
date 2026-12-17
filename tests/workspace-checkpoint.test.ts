@@ -7,7 +7,7 @@ const source = {versionId:"a".repeat(64),title:"公开来源",url:"https://examp
 const second = {...source,versionId:"b".repeat(64)};
 const requirement = {text:"找活动",proposal:null,confirmed:[condition],manual:"",answers:{}};
 const comparison = {sources:[source,second],selected:[source.versionId,second.versionId],evaluatedRequirements:[condition],results:[
-  {source,state:"done" as const,comparison:{source,textCoverage:"full" as const,assessments:[{requirement:condition,status:"unknown" as const,reason:"待查证",evidence:[]}]}},
+  {source,state:"done" as const,comparison:{source,textCoverage:"full" as const,warnings:[],modelStatus:"complete" as const,assessments:[{requirement:condition,status:"unknown" as const,reason:"待查证",evidence:[]}]}},
   {source:second,state:"pending" as const}
 ]};
 test("checkpoint preserves completed assessments and treats outstanding requests as interrupted",()=>{

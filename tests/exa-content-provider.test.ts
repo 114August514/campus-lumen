@@ -39,6 +39,17 @@ describe("Exa selected-source content provider", () => {
     });
   });
 
+  test("cleans residual HTML superscripts and common entities from extracted page text", async () => {
+    const provider = new ExaContentProvider("test-key", {
+      getContents: async () => ({requestId:"clean",results:[{
+        id:"doc",url:"https://example.org/a",title:"A",
+        text:"<p>Eligibility<sup>1</sup> &amp; costs</p><p>Visa application&nbsp;required.</p>",
+      }]}),
+    });
+    const result=await provider.getContents({urls:["https://example.org/a"]});
+    expect(result.documents[0]?.text).toBe("Eligibility1 & costs\nVisa application required.");
+  });
+
   test("preserves missing content and unreturned URLs rather than inventing text", async () => {
     const client: ExaContentsClient = {
       getContents: async () => ({
