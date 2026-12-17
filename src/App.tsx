@@ -1,3 +1,4 @@
+import { OpportunityDialog } from "./OpportunityWorkspace";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -1151,6 +1152,10 @@ export default function App() {
         />
       </Drawer>
 
+      <OpportunityDialog workspace={comparison.opportunities} selected={comparison.selected} onOpenSnapshot={(source,evidence)=>setSelectedSource({
+        kind:"local",source:{versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0},
+        focusEvidence:evidence,
+      })} />
       <ComparisonDialog workspace={comparison} requirements={requirements.confirmed} onOpenSnapshot={(source,evidence)=>setSelectedSource({
         kind:"local",source:{versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0},
         focusEvidence:evidence,

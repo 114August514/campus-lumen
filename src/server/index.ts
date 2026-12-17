@@ -1,3 +1,4 @@
+import { proposeOpportunities, type OpportunityAnalyzer } from "../ai/opportunities";
 import { createApp } from "./app";
 import { exaSearchProviderFromEnv } from "../search/exa-provider";
 import { exaContentProviderFromEnv } from "../search/exa-content-provider";
@@ -20,12 +21,14 @@ const contentProvider = process.env.EXA_API_KEY?.trim()
 const sourceStore = new FileSourceStore(process.env.CAMPUS_LUMEN_SOURCE_STORE);
 
 let candidateAnalyzer: CandidateAnalyzer | undefined;
+let opportunityAnalyzer: OpportunityAnalyzer | undefined;
 let sourceAnalyzer: SourceAnalyzer | undefined;
 let intentAnalyzer: ((text: string, signal?: AbortSignal) => Promise<IntentProposal>) | undefined;
 let searchPlanner: SearchPlanner | undefined;
 try {
   const { model } = configuredModel();
   candidateAnalyzer = (source, requirements, signal) => assessCandidate(model, source, requirements, signal);
+  opportunityAnalyzer = (source,signal) => proposeOpportunities(model,source,signal);
   intentAnalyzer = (text, signal) => proposeIntent(model, text, signal);
   if (process.env.CAMPUS_LUMEN_SEARCH_PLANNER === "1")
     searchPlanner = (input, signal) => planSearchQueries(model, input, signal);
@@ -42,6 +45,7 @@ const app = createApp({
   sourceStore,
   comparisonSources: sourceStore,
   ...(candidateAnalyzer ? { candidateAnalyzer } : {}),
+  ...(opportunityAnalyzer ? { opportunityAnalyzer } : {}),
   ...(process.env.CAMPUS_LUMEN_PUBLIC_SNAPSHOTS ? { localSources: new FileSourceStore(process.env.CAMPUS_LUMEN_PUBLIC_SNAPSHOTS) } : {}),
   ...(sourceAnalyzer ? { sourceAnalyzer } : {}),
   ...(intentAnalyzer ? { intentAnalyzer } : {}),

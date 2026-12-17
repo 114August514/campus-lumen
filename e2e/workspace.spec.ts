@@ -611,3 +611,46 @@ test("follow-up searches require confirmation and merge candidates instead of re
   await expect(page.getByText(/本轮新增 1 条候选来源，当前任务累计 2 条/)).toBeVisible();
   expect(calls).toBe(2);
 });
+
+test("opportunity resolution shows evidence, separates model suggestions from user review, and restores checkpoint",async({page})=>{
+  const sources=[{versionId:"a".repeat(64),title:"Program notice",url:"https://example.org/a",acquiredAt:"2026-12-17T00:00:00Z"},{versionId:"b".repeat(64),title:"Organizer details",url:"https://example.org/b",acquiredAt:"2026-12-17T00:00:00Z"}];
+  const content="Research Program. University A. Summer 2027.";
+  const quote=(source:typeof sources[number],text:string)=>({sourceVersionId:source.versionId,start:content.indexOf(text),end:content.indexOf(text)+text.length,quote:text});
+  let calls=0;
+  await page.route("**/api/comparison/sources",route=>route.fulfill({json:{sources}}));
+  await page.route("**/api/opportunities/resolve",route=>{
+    calls++;
+    expect(route.request().postDataJSON().versionIds).toEqual(sources.map(s=>s.versionId));
+    return route.fulfill({json:{versionIds:sources.map(s=>s.versionId),sources:sources.map(source=>({source,state:"complete",textCoverage:"full",unanchoredCount:0,mentionCount:1,limitReached:false})),proposals:[{
+      id:"proposal-a",title:"Research Program",kind:"program",status:"possible-match",mentions:sources.map(source=>({source,kind:"program",title:quote(source,"Research Program"),organizer:quote(source,"University A"),period:quote(source,"Summer 2027")}))
+    }]}});
+  });
+  await page.route("**/api/sources/local/"+sources[0]!.versionId,route=>route.fulfill({json:{versionId:sources[0]!.versionId,content}}));
+  await page.goto("/");
+  const panel=page.locator(".source-panel");
+  await panel.getByRole("tab",{name:"比较"}).click();
+  await panel.getByRole("button",{name:"加载候选资料"}).click();
+  await panel.getByRole("checkbox",{name:/Program notice/}).check();
+  await panel.getByRole("checkbox",{name:/Organizer details/}).check();
+  await panel.getByRole("button",{name:"识别实际机会"}).click();
+  const dialog=page.getByRole("dialog");
+  await expect(dialog.getByText("可能是同一机会 · 尚待核验")).toBeVisible();
+  await dialog.getByRole("button",{name:"定位原文"}).first().click();
+  const reader=page.getByRole("dialog").last();
+  await expect(reader.locator("mark")).toHaveText("Research Program");
+  await reader.getByRole("button",{name:"关闭",exact:true}).click();
+  await dialog.getByRole("button",{name:"确认同一机会"}).click();
+  await expect(dialog.getByText(/用户确认归并关系/)).toBeVisible();
+  await page.screenshot({path:"data/captures/ui-screenshots/opportunity-review.png"});
+  await dialog.getByRole("button",{name:"关闭",exact:true}).click();
+  await page.getByRole("button",{name:"保存工作区",exact:true}).click();
+  await page.reload();
+  await page.getByRole("button",{name:"恢复工作区",exact:true}).click();
+  await panel.getByRole("button",{name:"查看机会识别结果"}).click();
+  await expect(dialog.getByText(/用户确认归并关系/)).toBeVisible();
+  await dialog.getByRole("button",{name:"保持分开"}).click();
+  await expect(dialog.getByText("用户选择保持来源分开")).toBeVisible();
+  await dialog.getByRole("button",{name:"撤销确认"}).click();
+  await expect(dialog.getByText("可能是同一机会 · 尚待核验")).toBeVisible();
+  expect(calls).toBe(1);
+});
