@@ -382,6 +382,15 @@ test("selected search results are batch-acquired into immutable snapshots with p
     queries:[{query:"本科生科研项目",purpose:"用户原始描述"}],searchTimeMs:45,resolvedSearchTypes:["neural"],costUsd:.01,warnings:[],notices:[],
     results:urls.map((url,i)=>({rank:i+1,providerResultId:"result-"+i,url,title:versions[i]!.title,publishedAt:null,author:null,providerScore:null,highlights:[quote],matchedQueries:["本科生科研项目"],providerRanks:[i+1]})),
   }}));
+  const goal="本科生科研项目";
+  await page.route("**/api/requirements/propose",route=>route.fulfill({json:{goal,suggestions:[{requirement:{id:"r1",description:"允许本科生参加",origin:"inferred",importance:"unresolved"},suggestedImportance:"hard",userQuote:"本科生"}],questions:[]}}));
+  let assessed:string[]=[];
+  await page.route("**/api/comparison/assess",route=>{
+    const body=route.request().postDataJSON();
+    assessed.push(body.versionId);
+    const source=versions.find(v=>v.versionId===body.versionId)!;
+    return route.fulfill({json:{source:{versionId:source.versionId,title:source.title,url:source.url,acquiredAt:source.acquiredAt},textCoverage:"full",assessments:body.requirements.map((requirement:any)=>({requirement,status:"unknown",reason:"待核验",evidence:[]}))}});
+  });
   let calls=0;
   await page.route("**/api/sources/analyze-batch",async route=>{
     calls++;
@@ -400,8 +409,10 @@ test("selected search results are batch-acquired into immutable snapshots with p
   await page.route("**/api/comparison/sources",route=>route.fulfill({json:{sources:versions.map(v=>({versionId:v.versionId,title:v.title,url:v.url,acquiredAt:v.acquiredAt}))}}));
   await page.goto("/");
   await page.getByPlaceholder(/例如：我想找/).fill("本科生科研项目");
-  await page.getByRole("button",{name:"搜索公开来源"}).click();
+  await page.getByRole("button",{name:"启动信息任务"}).click();
   const panel=page.locator(".source-panel");
+  await panel.getByRole("button",{name:"确认为硬性"}).click();
+  await page.getByRole("button",{name:"搜索本任务公开来源"}).click();
   await expect(panel.locator(".search-result-card")).toHaveCount(2);
   await expect(page.getByRole("button",{name:/获取全文并分析/})).toBeDisabled();
   const checks=panel.getByRole("checkbox",{name:"加入全文获取"});
@@ -425,4 +436,14 @@ test("selected search results are batch-acquired into immutable snapshots with p
   await panel.getByRole("tab",{name:"比较"}).click();
   await expect(panel.getByText("USTC research notice")).toBeVisible();
   await expect(panel.getByText("Program details")).toBeVisible();
+  await expect(panel.getByRole("checkbox",{name:/USTC research notice/})).toBeChecked();
+  await expect(panel.getByRole("checkbox",{name:/Program details/})).toBeChecked();
+  await panel.getByRole("button",{name:"开始候选比较"}).click();
+  const comparison=page.getByRole("dialog");
+  await expect(comparison.getByRole("button",{name:"导出对比 JSON"})).toBeEnabled();
+  expect(assessed.sort()).toEqual(versions.map(v=>v.versionId).sort());
+  await page.screenshot({path:"data/captures/ui-screenshots/live-slice-comparison.png"});
+  await comparison.getByRole("button",{name:"关闭",exact:true}).click();
+  await page.getByRole("button",{name:"保存工作区",exact:true}).click();
+  await expect(page.getByText(/已保存此工作区/)).toBeVisible();
 });

@@ -46,13 +46,15 @@ function normalizedPlan(query:string,plan:SearchPlan):SearchPlan {
   if(!queries.some(item=>item.query.trim().toLocaleLowerCase()===query.trim().toLocaleLowerCase())) {
     queries.unshift({query,purpose:"用户原始描述"});
   }
-  const bounded=queries.slice(0,3);
+  const bounded=[queries.find(item=>item.query.trim().toLocaleLowerCase()===query.trim().toLocaleLowerCase())!, ...queries.filter(item=>item.query.trim().toLocaleLowerCase()!==query.trim().toLocaleLowerCase())].slice(0,3);
   const strategy=plan.strategy==="direct-fallback" ? "direct-fallback" : bounded.length>1 ? "model-expanded" : "direct";
   return {...plan,strategy,queries:bounded};
 }
 
 /** Search the original wording plus at most two model-proposed complementary queries.
- * At most two provider calls run concurrently. Duplicates are merged by canonical URL;
+ * The original keeps its full requested budget; supplementary queries share an
+ * additional budget of approximately the same size. Results are capped at twice
+ * the original limit. At most two provider calls run concurrently. Duplicates are merged by canonical URL;
  * provider ranks are retained per query and never averaged into a synthetic score.
  */
 export async function discoverPublicSources(input:{
@@ -78,7 +80,7 @@ export async function discoverPublicSources(input:{
     }
   }
 
-  const perQueryLimit=Math.min(10,Math.max(1,Math.ceil(request.limit/plan.queries.length)));
+  const supplementaryLimit=Math.max(1,Math.ceil(request.limit/Math.max(1,plan.queries.length-1)));
   const outcomes:Array<{query:string;response?:SearchProviderResponse;failed?:boolean}>=new Array(plan.queries.length);
   let next=0;
   async function worker() {
@@ -89,7 +91,7 @@ export async function discoverPublicSources(input:{
         const response=await input.provider.search({
           query:query.query,
           objective:"Find relevant public primary-source pages. Prefer official universities, laboratories, employers and organizers. Return source pages and supporting snippets, not a synthesized answer.",
-          limit:perQueryLimit,timeoutMs:request.timeoutMs,
+          limit:index===0 ? request.limit : supplementaryLimit,timeoutMs:request.timeoutMs,
           ...(input.signal?{signal:input.signal}:{}),
         });
         outcomes[index]={query:query.query,response};
@@ -107,7 +109,7 @@ export async function discoverPublicSources(input:{
   const notices:string[]=[];
   for(const outcome of outcomes) {
     if(!outcome.response) {
-      warnings.push("有一条补充查询未完成："+outcome.query);
+      warnings.push((outcome.query===plan.queries[0]?.query ? "原始查询未完成：" : "有一条补充查询未完成：")+outcome.query);
       continue;
     }
     for(const warning of outcome.response.warnings) warnings.push(warning);
@@ -123,7 +125,7 @@ export async function discoverPublicSources(input:{
       }
     }
   }
-  const results=[...merged.values()].slice(0,request.limit).map((item,index)=>({
+  const results=[...merged.values()].slice(0,request.limit*(plan.queries.length>1 ? 2 : 1)).map((item,index)=>({
     ...item.result,rank:index+1,matchedQueries:item.matchedQueries,providerRanks:item.providerRanks,
   }));
   const costs=successful.map(item=>item.response.costUsd);

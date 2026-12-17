@@ -150,7 +150,7 @@ export function createApp(dependencies: AppDependencies = {}) {
     const id = context.req.param("id");
     if (!/^[a-f0-9]{64}$/u.test(id)) return context.json({ error: "Invalid source version id" }, 400);
     try {
-      const capture = await dependencies.localSources?.get(id);
+      const capture = await dependencies.localSources?.get(id) ?? await dependencies.sourceStore?.get(id);
       if (!capture || !verifiesCapture(capture) || capture.version.id !== id)
         return context.json({ error: "Source not found" }, 404);
       return context.json({ versionId: id, content: capture.version.content });
@@ -160,11 +160,11 @@ export function createApp(dependencies: AppDependencies = {}) {
   app.post("/api/sources/local/:id/analyze", async (context) => {
     const id = context.req.param("id");
     if (!/^[a-f0-9]{64}$/u.test(id)) return context.json({ error: "Invalid source version id" }, 400);
-    if (!dependencies.localSources || !dependencies.sourceAnalyzer)
+    if ((!dependencies.localSources && !dependencies.sourceStore) || !dependencies.sourceAnalyzer)
       return context.json({ error: "Local sources or model not configured" }, 503);
     try {
-      const capture = await dependencies.localSources.get(id);
-      if (!capture || capture.version.id !== id) return context.json({ error: "Source not found" }, 404);
+      const capture = await dependencies.localSources?.get(id) ?? await dependencies.sourceStore?.get(id);
+      if (!capture || !verifiesCapture(capture) || capture.version.id !== id) return context.json({ error: "Source not found" }, 404);
       const result = await analyzeStoredCapture(capture, dependencies.sourceAnalyzer, context.req.raw.signal);
       return context.json(result);
     } catch { return context.json({ error: "Local source analysis failed; snapshot retained" }, 502); }

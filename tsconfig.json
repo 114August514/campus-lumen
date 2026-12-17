@@ -18,6 +18,7 @@
     "src/**/*.ts",
     "tests/**/*.ts",
     "experiments/**/*.ts",
+    "scripts/live-vertical-slice.ts",
     "src/ai/**/*.ts",
     "experiments/model-runtime/**/*.ts",
     "src/**/*.tsx",

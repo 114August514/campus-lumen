@@ -659,7 +659,7 @@ export default function App() {
     setMessages([
       { id: Date.now(), role: "user", content: goal },
       { id: Date.now()+1, role: "assistant", task: true,
-        content: "已启动信息任务：正在生成需求建议，同时读取已有公开资料。请确认必要条件，然后进入候选比较。实时搜索仍需你主动发起。" },
+        content: "已启动信息任务：正在生成需求建议，同时读取已有公开资料。请确认必要条件，再搜索本任务的公开来源或比较已有资料。" },
     ]);
     setContextTab("requirements");
     setSourcesVisible(true);
@@ -692,9 +692,9 @@ export default function App() {
     setToastOpen(true);
   };
 
-  const searchPublicSources = async () => {
-    const query = composer.trim();
-    if (!query || searchState === "loading") return;
+  const searchPublicSources = async (taskQuery?: string) => {
+    const query = (taskQuery ?? composer).trim();
+    if (query.length < 2 || query.length > 4000 || searchState === "loading") return;
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
     const controller = new AbortController();
     activeSearch.current = controller;
@@ -705,7 +705,7 @@ export default function App() {
       { id: now, role: "user", content: query },
       { id: assistantId, role: "assistant", content: "正在搜索公开来源……" },
     ]);
-    setComposer("");
+    if (taskQuery === undefined) setComposer("");
     setSearchState("loading");
     setSearchResults([]);
     setSearchError("");
@@ -806,7 +806,7 @@ export default function App() {
       if (controller.signal.aborted) return;
       setBatchResults(payload.results);
       setSelectedSearchIds([]);
-      await comparison.refresh();
+      await comparison.refresh(payload.results.flatMap(item => item.source ? [item.source.sourceVersionId] : []));
     } catch (error) {
       if (!controller.signal.aborted) setBatchError(error instanceof Error ? error.message : "批量获取未完成。");
     } finally {
@@ -947,8 +947,8 @@ export default function App() {
                           <Button
                             size="small"
                             startIcon={<SearchRounded />}
-                            disabled={!composer.trim() || searchState === "loading"}
-                            onClick={searchPublicSources}
+                            disabled={composer.trim().length < 2 || composer.trim().length > 4000 || searchState === "loading"}
+                            onClick={() => searchPublicSources()}
                             className="composer-action-button"
                             aria-label="搜索公开来源"
                           >
@@ -1033,7 +1033,9 @@ export default function App() {
                   <Typography variant="body2">需求理解：{requirements.loading ? "进行中" : requirements.confirmed.length ? requirements.confirmed.length + " 项已确认" : requirements.proposal ? "建议待确认" : requirements.error ? "未完成，可手动补充" : "待补充"}；公开资料：{comparison.refreshing ? "加载中" : comparison.error && !comparison.sources.length ? "加载或比较未完成" : comparison.sources.length + " 份"}。</Typography>
                   <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",mt:1}}>
                     <Button size="small" onClick={() => {setContextTab("requirements");setSourcesVisible(true);if(isMobile)setMobileSourcesOpen(true);}}>确认需求</Button>
+                    <Button size="small" disabled={searchState === "loading" || requirements.loading || requirements.text.trim().length < 2 || requirements.text.length > 4000} onClick={() => searchPublicSources(requirements.text)}>搜索本任务公开来源</Button>
                     <Button size="small" onClick={() => {setContextTab("comparison");setSourcesVisible(true);if(isMobile)setMobileSourcesOpen(true);}}>选择候选并比较</Button>
+                    <Typography variant="caption" color="text.secondary">搜索会向已配置的搜索服务发送任务描述；请先移除不愿发送的信息。</Typography>
                     {(requirements.loading || comparison.loading) && <Button size="small" onClick={() => {requirements.cancel();comparison.cancel();}}>停止分析</Button>}
                   </Stack>
                 </Paper>}
@@ -1060,7 +1062,7 @@ export default function App() {
                     <Button size="small" onClick={openRequirements}>帮我明确需求</Button>
                     <Tooltip title="若启用查询规划，当前描述和已确认的硬性条件、偏好会发送给配置的模型；检索查询会发送给外部搜索服务。请勿包含个人敏感信息。">
                       <span>
-                        <Button size="small" startIcon={<SearchRounded />} disabled={!composer.trim() || searchState === "loading"} onClick={searchPublicSources}>
+                        <Button size="small" startIcon={<SearchRounded />} disabled={composer.trim().length < 2 || composer.trim().length > 4000 || searchState === "loading"} onClick={() => searchPublicSources()}>
                           搜索公开来源
                         </Button>
                       </span>

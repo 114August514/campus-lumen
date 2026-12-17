@@ -28,7 +28,7 @@ export function useComparison() {
     cancel(); listRequest.current?.abort(); setRefreshing(false); setSources([]); setSelected([]); setResults([]);
     setEvaluatedRequirements([]); setError(""); setOpen(false);
   }
-  async function refresh() {
+  async function refresh(preselect?: string[]) {
     listRequest.current?.abort();
     const controller = new AbortController(); listRequest.current = controller;
     setRefreshing(true); setError("");
@@ -38,7 +38,7 @@ export function useComparison() {
       const data = ComparisonSources.parse(await response.json());
       if (!controller.signal.aborted) {
         setSources(data.sources);
-        setSelected(old => old.filter(id => data.sources.some(s => s.versionId === id)));
+        setSelected(old => (preselect ?? old).filter(id => data.sources.some(s => s.versionId === id)).slice(0,4));
       }
     } catch { if (!controller.signal.aborted) setError("无法读取候选资料。"); }
     finally { if (!controller.signal.aborted) setRefreshing(false); }
@@ -112,7 +112,7 @@ export function ComparisonPanel({ workspace: w, requirements }: {workspace: Comp
     <Typography variant="body2">从已保存的公开资料中选取最多 4 份。当前以单份资料为候选，不代表完整机会集合。</Typography>
     <Typography variant="caption" color="text.secondary">已确认条件：{requirements.length} 项。评估时将这些条件与资料正文发送给配置的模型。</Typography>
     {!w.loading && w.results.some(r => r.state !== "done") && <Button disabled={JSON.stringify(requirements) !== JSON.stringify(w.evaluatedRequirements)} onClick={() => w.resume(requirements)}>继续未完成评估</Button>}
-    <Button variant="outlined" size="small" disabled={w.refreshing || w.loading} onClick={w.refresh}>加载候选资料</Button>
+    <Button variant="outlined" size="small" disabled={w.refreshing || w.loading} onClick={() => w.refresh()}>加载候选资料</Button>
     {w.error && <Alert severity="warning">{w.error}</Alert>}
     {w.sources.map(s => <Paper key={s.versionId} variant="outlined" sx={{p:1}}>
       <FormControlLabel control={<Checkbox checked={w.selected.includes(s.versionId)} disabled={w.loading || (!w.selected.includes(s.versionId) && w.selected.length >= 4)} onChange={() => w.toggle(s.versionId)} />}

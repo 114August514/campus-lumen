@@ -19,7 +19,8 @@
     "server:start": "bun src/server/index.ts",
     "experiment:exa-content": "bun experiments/search-provider/exa-content-smoke.ts",
     "benchmark:search-planning": "bun scripts/search-planning-benchmark.ts",
-    "benchmark:models": "bun experiments/model-runtime/compare-models.ts"
+    "benchmark:models": "bun experiments/model-runtime/compare-models.ts",
+    "experiment:vertical-slice": "bun scripts/live-vertical-slice.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.107",

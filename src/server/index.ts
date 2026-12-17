@@ -17,7 +17,7 @@ const searchProvider = process.env.EXA_API_KEY?.trim()
 const contentProvider = process.env.EXA_API_KEY?.trim()
   ? exaContentProviderFromEnv()
   : undefined;
-const sourceStore = new FileSourceStore();
+const sourceStore = new FileSourceStore(process.env.CAMPUS_LUMEN_SOURCE_STORE);
 
 let candidateAnalyzer: CandidateAnalyzer | undefined;
 let sourceAnalyzer: SourceAnalyzer | undefined;
@@ -52,8 +52,8 @@ const hostname = process.env.HOST ?? "127.0.0.1";
 Bun.serve({
   hostname,
   port,
-  // Selected-source acquisition (20s) and model extraction (30s) can run consecutively.
-  idleTimeout: 65,
+  // Up to five source extractions run in three bounded waves after retrieval.
+  idleTimeout: 120,
   fetch: app.fetch,
 });
 

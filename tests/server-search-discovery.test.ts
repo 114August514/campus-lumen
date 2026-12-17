@@ -41,7 +41,7 @@ describe("Hono multi-query public-source discovery",()=>{
       warnings:string[];results:Array<{rank:number;url:string;matchedQueries:string[];providerRanks:number[]}>;
     };
     expect(calls).toEqual([original,query1,query2]);
-    expect(limits).toEqual([3,3,3]);
+    expect(limits).toEqual([7,4,4]);
     expect(peak).toBeLessThanOrEqual(2);
     expect(body.strategy).toBe("model-expanded");
     expect(body.queries.map(q=>q.query)).toEqual([original,query1,query2]);
@@ -53,6 +53,23 @@ describe("Hono multi-query public-source discovery",()=>{
     expect(body.results[1]?.providerRanks).toEqual([2,1]);
     expect(body.results.map(r=>r.rank)).toEqual([1,2,3]);
     expect("confidence" in body.results[1]!).toBe(false);
+  });
+
+  test("preserves the complete original budget even if the planner orders it last",async()=>{
+    const calls:Array<{query:string;limit:number|undefined}>=[];
+    const provider:SearchProvider={name:"fixture",search:async request=>{
+      calls.push({query:request.query,limit:request.limit});
+      const prefix=request.query===original?"original":"extra";
+      return searchResponse(prefix,Array.from({length:request.limit??0},(_,i)=>hit(prefix+i,"https://example.org/"+prefix+i,i+1)));
+    }};
+    const app=createApp({searchProvider:provider,searchPlanner:async()=>({strategy:"model-expanded",queries:[
+      {query:query1,purpose:"supplement"},{query:original,purpose:"original"}
+    ],warnings:[]})});
+    const result=await app.request("/api/search/discover",req(original,{limit:5}));
+    expect(result.status).toBe(200);
+    const body=await result.json() as {results:Array<{url:string}>};
+    expect(calls).toEqual([{query:original,limit:5},{query:query1,limit:5}]);
+    expect(body.results.map(r=>r.url)).toEqual(["original","extra"].flatMap(prefix=>Array.from({length:5},(_,i)=>"https://example.org/"+prefix+i)));
   });
 
   test("does not send unresolved conditions to the query planner",async()=>{
