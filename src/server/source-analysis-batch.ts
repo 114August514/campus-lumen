@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Requirement } from "../domain";
 import { createSourceVersionFromText, type Capture, type PublicSource } from "../acquisition";
 import type { ContentProvider } from "../search/content-types";
 import type { SourceStore } from "./source-store";
@@ -16,6 +17,7 @@ export const SourceAnalysisBatchRequestSchema = z.object({
     kind: z.string().trim().min(1).max(64).default("unknown"),
   }).strict()).min(1).max(5),
   maxCharacters: z.number().int().min(1000).max(24_000).default(16_000),
+  confirmedRequirements: z.array(Requirement.refine(r => r.origin === "user")).max(12).default([]),
 }).strict().superRefine((value, ctx) => {
   const urls = value.sources.map(source => canonicalUrl(source.url));
   if (new Set(urls).size !== urls.length) ctx.addIssue({code:"custom",message:"Duplicate source URL"});
@@ -112,7 +114,7 @@ export async function analyzeSelectedSources(input: {
       const item = queue[next++]!;
       if (input.signal?.aborted) { results[item.index] = {...results[item.index]!,status:"cancelled"}; continue; }
       try {
-        const analyzed = await analyzeStoredCapture(item.capture,input.sourceAnalyzer,input.signal,item.stored,item.reportedPublishedAt);
+        const analyzed = await analyzeStoredCapture(item.capture,input.sourceAnalyzer,input.signal,item.stored,item.reportedPublishedAt,request.confirmedRequirements);
         results[item.index] = {...results[item.index]!,status:"done",source:analyzed.source,extraction:analyzed.extraction};
       } catch {
         results[item.index] = {...results[item.index]!,status:input.signal?.aborted ? "cancelled" : "extraction-failed"};

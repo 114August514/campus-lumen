@@ -21,6 +21,14 @@ describe("public snapshot workflow without search credentials", () => {
     expect(await source.json()).toEqual({ versionId: id, content: capture.version.content });
     expect((await app.request("/api/sources/local/" + id + "/analyze", { method: "POST" })).status).toBe(503);
   });
+  test("lists snapshots saved by live search acquisition as well as an optional pilot corpus",async()=>{
+    const app=createApp({sourceStore:{
+      list:async()=>[capture],get:async(key:string)=>key===id?capture:null,
+      save:async()=>({created:false}),
+    }});
+    const result=await app.request("/api/sources/local");
+    expect(await result.json()).toMatchObject({sources:[{versionId:id,title:capture.source.title}]});
+  });
   test("analyzes a stored version without network acquisition and rejects missing ids", async () => {
     const app = createApp({
       localSources,

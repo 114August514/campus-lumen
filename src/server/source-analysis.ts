@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Requirement, type Requirement as RequirementValue } from "../domain";
 import { createSourceVersionFromText, type PublicSource, type Capture, verifiesCapture } from "../acquisition";
 import { verifiesEvidence, type SourceVersion } from "../domain";
 import type { ExtractionResult } from "../ai/extraction";
@@ -14,6 +15,11 @@ export const SourceAnalyzeRequestSchema = z.object({
   url: httpsUrl,
   title: z.string().trim().min(1).max(200),
   kind: z.string().trim().min(1).max(64).default("unknown"),
+  confirmedRequirements: z.array(Requirement.refine(r => r.origin === "user")).max(12).default([]),
+}).strict();
+
+export const SourceAnalysisOptionsSchema = z.object({
+  confirmedRequirements: z.array(Requirement.refine(r => r.origin === "user")).max(12).default([]),
 }).strict();
 
 export type SourceAnalyzeRequest = z.input<typeof SourceAnalyzeRequestSchema>;
@@ -21,6 +27,7 @@ export type SourceAnalyzer = (
   source: SourceVersion,
   subjectId: string,
   signal?: AbortSignal,
+  confirmedRequirements?: RequirementValue[],
 ) => Promise<ExtractionResult>;
 
 export type SourceAnalysisResponse = {
@@ -85,19 +92,20 @@ export async function analyzeSelectedSource(input: {
     throw new SourceSnapshotPersistenceError("Source snapshot could not be stored");
   }
 
-  return analyzeStoredCapture(capture, input.sourceAnalyzer, input.signal, stored.created, document.reportedPublishedAt);
+  return analyzeStoredCapture(capture, input.sourceAnalyzer, input.signal, stored.created, document.reportedPublishedAt, request.confirmedRequirements);
 }
 
 /** Only an integrity-checked public snapshot may be sent to the configured model. */
 export async function analyzeStoredCapture(
   capture: Capture, analyzer: SourceAnalyzer, signal?: AbortSignal,
   created = false, reportedPublishedAt: string | null = null,
+  confirmedRequirements: RequirementValue[] = [],
 ): Promise<SourceAnalysisResponse> {
   if (!verifiesCapture(capture)) throw new SourceTextUnavailableError("Invalid source snapshot");
   const subjectId = "source:" + capture.version.sourceId;
   let extraction: ExtractionResult;
   try {
-    extraction = await analyzer(capture.version, subjectId, signal);
+    extraction = await analyzer(capture.version, subjectId, signal, confirmedRequirements);
     if (extraction.sourceVersionId !== capture.version.id ||
         extraction.proposals.some(p => p.evidence.some(e => !verifiesEvidence(e, capture.version)) ||
           (p.grounding === "quote-attached") !== (p.evidence.length > 0))) {

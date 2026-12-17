@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { ComparisonRequest } from "../comparison";
+import { ComparisonRequest, detectComparisonWarnings } from "../comparison";
+import { COMPARISON_TEXT_LIMIT } from "../ai/comparison";
 import { candidateSource, compareSnapshot } from "./comparison";
 import type { CandidateAnalyzer } from "../ai/comparison";
 import { IntentRequest, IntentProposal } from "../requirements";
@@ -14,6 +15,7 @@ import {
   analyzeSelectedSource,
   analyzeStoredCapture,
   SourceAnalyzeRequestSchema,
+  SourceAnalysisOptionsSchema,
   SourceClaimExtractionError,
   SourceSnapshotPersistenceError,
   SourceTextUnavailableError,
@@ -58,13 +60,19 @@ export function createApp(dependencies: AppDependencies = {}) {
   app.post("/api/comparison/assess", async context => {
     const parsed = ComparisonRequest.safeParse(await context.req.json().catch(() => null));
     if (!parsed.success) return context.json({ error: "Invalid comparison request" }, 400);
-    if (!dependencies.candidateAnalyzer) return context.json({ error: "Model provider is not configured" }, 503);
+    if (!dependencies.localSources && !dependencies.comparisonSources)
+      return context.json({ error: "Comparison snapshot store is not configured" }, 503);
     try {
       const capture = await dependencies.localSources?.get(parsed.data.versionId) ??
         await dependencies.comparisonSources?.get(parsed.data.versionId);
       if (!capture || !verifiesCapture(capture) || capture.version.id !== parsed.data.versionId)
         return context.json({ error: "Public source snapshot not found" }, 404);
-      return context.json(await compareSnapshot(capture, parsed.data, dependencies.candidateAnalyzer, context.req.raw.signal));
+      const warnings = detectComparisonWarnings(capture.version, parsed.data.requirements,
+        Math.min(capture.version.content.length, COMPARISON_TEXT_LIMIT));
+      if (!dependencies.candidateAnalyzer && !warnings.length)
+        return context.json({ error: "Model provider is not configured" }, 503);
+      const analyzer = dependencies.candidateAnalyzer ?? (async () => { throw new Error("Model provider is not configured"); });
+      return context.json(await compareSnapshot(capture, parsed.data, analyzer, context.req.raw.signal));
     } catch { return context.json({ error: "Candidate assessment failed" }, 502); }
   });
 
@@ -137,8 +145,12 @@ export function createApp(dependencies: AppDependencies = {}) {
   // Local snapshots are an operator-selected public corpus, never live discovery.
   app.get("/api/sources/local", async (context) => {
     try {
-      const captures = await dependencies.localSources?.list() ?? [];
-      return context.json({ sources: captures.filter(verifiesCapture).map(c => ({
+      const captures = [
+        ...(await dependencies.localSources?.list() ?? []),
+        ...(await dependencies.sourceStore?.list?.() ?? []),
+      ];
+      const unique = [...new Map(captures.filter(verifiesCapture).map(c => [c.version.id, c])).values()];
+      return context.json({ sources: unique.map(c => ({
         versionId: c.version.id, title: c.source.title, url: c.source.url,
         kind: c.source.kind, acquiredAt: c.version.acquiredAt,
         characters: c.version.content.length,
@@ -165,7 +177,10 @@ export function createApp(dependencies: AppDependencies = {}) {
     try {
       const capture = await dependencies.localSources?.get(id) ?? await dependencies.sourceStore?.get(id);
       if (!capture || !verifiesCapture(capture) || capture.version.id !== id) return context.json({ error: "Source not found" }, 404);
-      const result = await analyzeStoredCapture(capture, dependencies.sourceAnalyzer, context.req.raw.signal);
+      const options = SourceAnalysisOptionsSchema.safeParse(await context.req.json().catch(() => ({})));
+      if (!options.success) return context.json({error:"Invalid source analysis options"},400);
+      const result = await analyzeStoredCapture(capture, dependencies.sourceAnalyzer, context.req.raw.signal,
+        false, null, options.data.confirmedRequirements);
       return context.json(result);
     } catch { return context.json({ error: "Local source analysis failed; snapshot retained" }, 502); }
   });

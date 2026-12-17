@@ -29,8 +29,8 @@ try {
   intentAnalyzer = (text, signal) => proposeIntent(model, text, signal);
   if (process.env.CAMPUS_LUMEN_SEARCH_PLANNER === "1")
     searchPlanner = (input, signal) => planSearchQueries(model, input, signal);
-  sourceAnalyzer = (source, subjectId, signal) =>
-    extractClaimProposals({ model, source, subjectId, ...(signal ? { signal } : {}) });
+  sourceAnalyzer = (source, subjectId, signal, confirmedRequirements) =>
+    extractClaimProposals({ model, source, subjectId, ...(signal ? { signal } : {}), ...(confirmedRequirements ? { confirmedRequirements } : {}) });
 } catch {
   // The API remains available for health checks and search without a model configured.
 }

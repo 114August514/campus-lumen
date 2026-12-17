@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, Typography } from "@mui/material";
 import type { SourceAnalysisResponse } from "./server/source-analysis";
 import type { SearchProviderResult } from "./search/types";
+import type { Requirement } from "./domain";
 
 type LocalSource = { versionId: string; title: string; url: string; kind: string; acquiredAt: string; characters: number };
 export type SelectedSource =
-  | { kind: "local"; source: LocalSource }
+  | { kind: "local"; source: LocalSource; analysis?: SourceAnalysisResponse; focusEvidence?: {start:number;end:number;quote:string} }
   | { kind: "search"; source: SearchProviderResult };
 
 export function LocalSources({ onSelect }: { onSelect: (source: SelectedSource) => void }) {
@@ -33,26 +34,34 @@ export function LocalSources({ onSelect }: { onSelect: (source: SelectedSource) 
     <Button fullWidth variant="outlined" size="small" onClick={load} disabled={loading}>浏览本地公开资料</Button>
     {error && <Alert severity="warning" sx={{ mt: 1 }}>{error}</Alert>}
     {sources !== null && <Stack spacing={1} sx={{ mt: 1 }}>
-      <Typography variant="caption" color="text.secondary">已保存的公开快照 · 并非实时搜索</Typography>
-      {sources.length === 0 && <Typography variant="body2">尚未配置公开资料目录，或目录为空。</Typography>}
+      <Typography variant="caption" color="text.secondary">当前工作区已保存的公开快照 · 并非实时搜索</Typography>
+      {sources.length === 0 && <Typography variant="body2">当前工作区还没有保存的公开资料快照。搜索并获取全文后，资料会显示在这里。</Typography>}
       {sources.map(source => <Paper key={source.versionId} variant="outlined" sx={{ p: 1.5 }}>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>{source.title}</Typography>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{source.acquiredAt.slice(0,10)} 获取 · {source.characters} 字符</Typography>
-        <Button size="small" onClick={() => onSelect({ kind: "local", source })}>分析此资料</Button>
+        <Button size="small" onClick={() => onSelect({ kind: "local", source })}>查看快照与分析</Button>
       </Paper>)}
     </Stack>}
   </Box>;
 }
 
-export function SourceAnalysisDialog({ selected, onClose }: { selected: SelectedSource | null; onClose: () => void }) {
+export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose }: {
+  selected: SelectedSource | null; confirmedRequirements: Requirement[]; onClose: () => void;
+}) {
   const [result, setResult] = useState<SourceAnalysisResponse | null>(null);
   const [snapshot, setSnapshot] = useState<string | null>(null);
   const [snapshotError, setSnapshotError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [activeEvidence, setActiveEvidence] = useState<{start:number;end:number;quote:string}|null>(null);
+  const [snapshotExpanded, setSnapshotExpanded] = useState(false);
+  const activeQuoteRef = useRef<HTMLElement | null>(null);
   const active = useRef<AbortController | null>(null);
   useEffect(() => {
-    setResult(null); setError(""); setLoading(false); setSnapshot(null); setSnapshotError("");
+    setResult(selected?.kind === "local" ? selected.analysis ?? null : null);
+    setError(""); setLoading(false); setSnapshot(null); setSnapshotError("");
+    setActiveEvidence(selected?.kind === "local" ? selected.focusEvidence ?? null : null);
+    setSnapshotExpanded(selected?.kind === "local" && Boolean(selected.focusEvidence));
     const controller = new AbortController();
     if (selected?.kind === "local") {
       void fetch("/api/sources/local/" + encodeURIComponent(selected.source.versionId), { signal: controller.signal })
@@ -65,6 +74,10 @@ export function SourceAnalysisDialog({ selected, onClose }: { selected: Selected
     }
     return () => { controller.abort(); active.current?.abort(); };
   }, [selected]);
+  useEffect(() => {
+    if (activeEvidence) activeQuoteRef.current?.scrollIntoView({block:"center",behavior:"smooth"});
+  }, [activeEvidence, snapshot]);
+
   async function analyze() {
     if (!selected) return;
     const controller = new AbortController();
@@ -78,9 +91,10 @@ export function SourceAnalysisDialog({ selected, onClose }: { selected: Selected
       const response = await fetch(url, {
         method: "POST", signal: controller.signal,
         headers: { "content-type": "application/json" },
-        ...(selected.kind === "search" ? { body: JSON.stringify({
+        body: JSON.stringify(selected.kind === "search" ? {
           url: selected.source.url, title: (selected.source.title || selected.source.url).slice(0,200),
-        }) } : {}),
+          confirmedRequirements,
+        } : {confirmedRequirements}),
       });
       if (!response.ok) throw new Error(response.status === 503
         ? "模型或资料服务尚未配置。"
@@ -99,13 +113,25 @@ export function SourceAnalysisDialog({ selected, onClose }: { selected: Selected
       <Stack spacing={2}>
         <Typography variant="h6">{selected?.source.title || selected?.source.url}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{selected?.source.url}</Typography>
-        <Typography variant="body2">开始后，将选定公开资料的正文发送给已配置的模型，提取候选事实和原文引用。</Typography>
+        <Typography variant="body2">开始后，将选定公开资料的正文与当前已确认条件发送给已配置的模型，优先提取与目标相关的事实和原文引用。</Typography>
         {snapshotError && <Alert severity="warning">{snapshotError}</Alert>}
-        {snapshot !== null && <Box component="details">
-          <Typography component="summary" sx={{ cursor: "pointer", color: "primary.main" }}>查看保存的原文快照</Typography>
-          <Box sx={{ maxHeight: 260, overflow: "auto", p: 1.5, bgcolor: "background.default", borderRadius: 2, mt: 1 }}>
-            <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{snapshot}</Typography>
-          </Box>
+        {activeEvidence && snapshot !== null && snapshot.slice(activeEvidence.start,activeEvidence.end)!==activeEvidence.quote &&
+          <Alert severity="warning">引用位置与已保存快照不匹配；为避免错误定位，请以原始快照为准。</Alert>}
+        {snapshot !== null && <Box>
+          <Button size="small" onClick={()=>setSnapshotExpanded(value=>!value)}>
+            {snapshotExpanded ? "收起原文快照" : "查看保存的原文快照"}
+          </Button>
+          {snapshotExpanded && <Box sx={{maxHeight:320,overflow:"auto",p:1.5,bgcolor:"background.default",borderRadius:2,mt:1}}>
+            <Box component="pre" sx={{m:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"inherit",fontSize:"0.875rem",lineHeight:1.7}}>
+              {activeEvidence && snapshot.slice(activeEvidence.start,activeEvidence.end)===activeEvidence.quote ? <>
+                {snapshot.slice(0,activeEvidence.start)}
+                <Box component="mark" ref={activeQuoteRef as React.Ref<HTMLSpanElement>} sx={{backgroundColor:"warning.light",color:"text.primary",px:.2,borderRadius:.5}}>
+                  {snapshot.slice(activeEvidence.start,activeEvidence.end)}
+                </Box>
+                {snapshot.slice(activeEvidence.end)}
+              </> : snapshot}
+            </Box>
+          </Box>}
         </Box>}
         {loading && <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}><CircularProgress size={18}/><Typography>正在分析资料……</Typography></Stack>}
         {error && <Alert severity="warning">{error}</Alert>}
@@ -120,7 +146,13 @@ export function SourceAnalysisDialog({ selected, onClose }: { selected: Selected
             <Typography variant="caption" color="text.secondary">{proposal.categoryHint} · {proposal.temporalHint ?? "时间未知"}</Typography>
             {proposal.evidence.length ? proposal.evidence.map(e => <Box key={e.start + ":" + e.end} sx={{ borderLeft: "3px solid", borderColor: "primary.light", pl: 1.5, mt: 1 }}>
               <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{e.quote}</Typography>
-              <Typography variant="caption" color="text.secondary">快照原文位置 {e.start}–{e.end}</Typography>
+              <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
+                <Typography variant="caption" color="text.secondary">快照原文位置 {e.start}–{e.end}</Typography>
+                <Button size="small" disabled={snapshot===null} onClick={()=>{
+                  if(snapshot?.slice(e.start,e.end)!==e.quote){setSnapshotError("引用位置与已保存快照不匹配，请以原始快照为准。");return;}
+                  setActiveEvidence({start:e.start,end:e.end,quote:e.quote});setSnapshotExpanded(true);
+                }}>定位原文</Button>
+              </Stack>
             </Box>) : <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>未定位到精确原文</Typography>}
           </Paper>)}
         </>}

@@ -88,9 +88,18 @@ export async function discoverPublicSources(input:{
       const index=next++;
       const query=plan.queries[index]!;
       try {
+        const confirmed = request.confirmedRequirements.filter(r => r.importance !== "unresolved");
+        const hard = confirmed.filter(r => r.importance === "hard").map(r => r.description);
+        const soft = confirmed.filter(r => r.importance === "soft").map(r => r.description);
+        const context = [
+          "Find relevant public primary-source pages. Prefer official universities, laboratories, employers and organizers. Return source pages and supporting snippets, not a synthesized answer.",
+          hard.length ? "User-confirmed hard constraints (use to prioritize relevant sources, not to assert eligibility): " + hard.join("; ") : "",
+          soft.length ? "User-confirmed preferences (use as secondary relevance signals): " + soft.join("; ") : "",
+          "Do not assume a source meets any constraint unless its original text establishes that fact.",
+        ].filter(Boolean).join("\n").slice(0, 4096);
         const response=await input.provider.search({
           query:query.query,
-          objective:"Find relevant public primary-source pages. Prefer official universities, laboratories, employers and organizers. Return source pages and supporting snippets, not a synthesized answer.",
+          objective:context,
           limit:index===0 ? request.limit : supplementaryLimit,timeoutMs:request.timeoutMs,
           ...(input.signal?{signal:input.signal}:{}),
         });

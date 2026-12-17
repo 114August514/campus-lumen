@@ -126,7 +126,10 @@ export function ComparisonPanel({ workspace: w, requirements }: {workspace: Comp
   </Stack>;
 }
 
-export function ComparisonDialog({workspace:w, requirements}: {workspace: ComparisonWorkspace; requirements: Requirement[]}) {
+export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot}: {
+  workspace: ComparisonWorkspace; requirements: Requirement[];
+  onOpenSnapshot: (source:CandidateSource,evidence:{start:number;end:number;quote:string})=>void;
+}) {
   const stale = JSON.stringify(requirements) !== JSON.stringify(w.evaluatedRequirements);
   return <Dialog open={w.open} onClose={() => w.setOpen(false)} fullWidth maxWidth="lg">
     <DialogTitle>候选资料对比</DialogTitle>
@@ -139,7 +142,19 @@ export function ComparisonDialog({workspace:w, requirements}: {workspace: Compar
             <TableHead><TableRow><TableCell>条件</TableCell>{w.results.map(r => <TableCell key={r.source.versionId} sx={{minWidth:200,verticalAlign:"top"}}>
               <Typography variant="subtitle2">{r.source.title}</Typography>
               <Typography variant="caption" color="text.secondary" sx={{display:"block"}}>{r.source.acquiredAt.slice(0,10)} 获取</Typography>
-              <Typography variant="caption" sx={{overflowWrap:"anywhere"}}>{r.source.url}</Typography>
+              <Typography component="a" href={r.source.url} target="_blank" rel="noopener noreferrer"
+                variant="caption" sx={{display:"block",overflowWrap:"anywhere",color:"primary.main"}}>{r.source.url}</Typography>
+              {r.comparison?.modelStatus === "unavailable" && <Alert severity="warning" variant="outlined" sx={{mt:1}}>
+                模型评估暂不可用；当前仅显示可由原文直接确认的时效/资格预警，其余条件均保留为待核验。
+              </Alert>}
+              {r.comparison?.warnings.map((warning,index)=><Alert key={warning.code+warning.requirementId+index}
+                severity="warning" variant="outlined" sx={{mt:1,whiteSpace:"normal"}}>
+                <Typography variant="body2">{warning.message}</Typography>
+                {warning.evidence.map(e=><Box key={e.start+":"+e.end} sx={{mt:.5}}>
+                  <Typography variant="caption" sx={{display:"block"}}>原文依据（{e.start}–{e.end}）：{e.quote}</Typography>
+                  <Button size="small" onClick={()=>onOpenSnapshot(r.source,e)}>定位原文</Button>
+                </Box>)}
+              </Alert>)}
               {r.comparison?.textCoverage === "partial" && <Typography variant="caption" sx={{display:"block"}}>仅评估部分正文</Typography>}
             </TableCell>)}</TableRow></TableHead>
             <TableBody>{w.evaluatedRequirements.map(req => <TableRow key={req.id}>
@@ -152,7 +167,10 @@ export function ComparisonDialog({workspace:w, requirements}: {workspace: Compar
                     <Typography variant="body2">{row.reason}</Typography>
                     {row.evidence.map(e => <Box key={e.start + ":" + e.end} sx={{borderLeft:"2px solid",borderColor:"divider",pl:1}}>
                       <Typography variant="body2" sx={{whiteSpace:"pre-wrap"}}>{e.quote}</Typography>
-                      <Typography variant="caption" color="text.secondary">原文位置 {e.start}–{e.end}</Typography>
+                      <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
+                        <Typography variant="caption" color="text.secondary">原文位置 {e.start}–{e.end}</Typography>
+                        <Button size="small" onClick={()=>onOpenSnapshot(r.source,e)}>定位原文</Button>
+                      </Stack>
                     </Box>)}
                     <Typography variant="caption" color="text.secondary" sx={{overflowWrap:"anywhere"}}>版本 {r.source.versionId}</Typography>
                   </Stack> : <Typography variant="body2" color="text.secondary">{r.state === "pending" ? "评估中…" : r.state === "cancelled" ? "已取消 · 未评估" : "评估失败 · 可重试"}</Typography>}

@@ -36,6 +36,24 @@ function canonicalUrl(value: string): string {
   return url.href;
 }
 
+function cleanExtractedText(value: string): string {
+  return value
+    .replace(/<\/?(?:sup|sub)\b[^>]*>/giu, "")
+    .replace(/<br\s*\/?\s*>/giu, "\n")
+    .replace(/<\/(?:p|div|li|h[1-6])\s*>/giu, "\n")
+    .replace(/<[^>]+>/gu, " ")
+    .replace(/&nbsp;|&#160;/giu, " ")
+    .replace(/&amp;/giu, "&")
+    .replace(/&lt;/giu, "<")
+    .replace(/&gt;/giu, ">")
+    .replace(/&quot;/giu, '"')
+    .replace(/&#39;|&apos;/giu, "'")
+    .replace(/[ \t]+\n/gu, "\n")
+    .replace(/\n[ \t]+/gu, "\n")
+    .replace(/\n{3,}/gu, "\n\n")
+    .trim();
+}
+
 export class ExaContentProvider implements ContentProvider {
   readonly name = "exa";
   private readonly client: ExaContentsClient;
@@ -54,7 +72,7 @@ export class ExaContentProvider implements ContentProvider {
       { ...(signal ? { signal } : {}), timeout: parsed.timeoutMs },
     );
     const documents = response.results.map(result => {
-      const text = result.text?.trim() || null;
+      const text = result.text ? cleanExtractedText(result.text) || null : null;
       return {
         providerResultId: result.id,
         url: result.url,
