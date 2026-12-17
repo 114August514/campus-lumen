@@ -30,6 +30,7 @@ The local API binds to 127.0.0.1:3001 and the Vite dev server proxies /api. The 
 - [Contributor and agent rules](AGENTS.md)
 - [Architecture decisions](docs/adr/)
 - [Model runtime experiment](docs/experiments/model-runtime.md)
+- [Magpie gateway setup and operations](docs/operations/magpie-gateway.md)
 - [Search provider evaluation](docs/experiments/search-provider.md)
 
 Work and acceptance are tracked in GitHub Issues and PRs. Apache-2.0. The original campus-lumen repository remains independent.
