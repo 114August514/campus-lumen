@@ -169,10 +169,12 @@ img.brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
   padding-inline: 10px;
   gap: 4px;
 }
-.workspace-tabs .context-tabs { min-height: 44px; }
+.workspace-tabs .context-tabs { align-self: stretch; height: 100%; min-height: 44px; }
+.workspace-tabs .context-tabs .MuiTabs-scroller,
+.workspace-tabs .context-tabs .MuiTabs-flexContainer { height: 100%; }
 .workspace-tabs .MuiIconButton-root { width: 34px; height: 34px; }
 .workspace-tabs .MuiIconButton-root svg, .document-row .MuiIconButton-root svg, .property-header .MuiIconButton-root svg { font-size: 19px; }
-.context-tabs .MuiTab-root { min-width: 0; min-height: 44px; padding: 8px 4px; color: var(--secondary); }
+.context-tabs .MuiTab-root { min-width: 0; min-height: 44px; height: 100%; padding: 0 4px; color: var(--secondary); }
 .context-tabs .MuiTab-root.Mui-selected { color: var(--accent); font-weight: 600; }
 .context-tabs .MuiTab-root:focus-visible, .context-tabs .MuiTab-root.Mui-focusVisible { outline-offset: -3px; border-radius: 5px; }
 .pane-body {

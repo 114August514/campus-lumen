@@ -10,7 +10,7 @@ export {useRequirementWorkspace,type RequirementWorkspace} from "./useRequiremen
 const labels={hard:"必要条件",soft:"个人偏好",information:"想了解",unresolved:"待核实"};
 const groups=Object.keys(labels) as PropertyKind[];
 
-export function RequirementDetails({workspace:w}:{workspace:RequirementWorkspace}) {
+export function RequirementDetails({workspace:w,onSaved}:{workspace:RequirementWorkspace;onSaved?:()=>void}) {
   const mobile=useMediaQuery("(max-width:599px)");
   const draft=w.details;
   if (!draft) return null;
@@ -19,6 +19,7 @@ export function RequirementDetails({workspace:w}:{workspace:RequirementWorkspace
   const save=(analyze:boolean)=>{
     w.applyDetails(draft);
     if (analyze) void w.generate(undefined,context);
+    onSaved?.();
   };
   return <Dialog open fullWidth maxWidth="sm" fullScreen={mobile} onClose={()=>w.setDetails(null)}
     aria-labelledby="goal-dialog-title">

@@ -11,7 +11,7 @@ export const theme = createTheme({
     background:{default:"#F7F8FA",paper:"#fff"},
     text:{primary:"#1C2331",secondary:"#596575"},
     divider:"#E3E7ED",
-    success:{main:"#23705B"},warning:{main:"#895A13"},error:{main:"#AC333C"},
+    success:{main:"#137333"},warning:{main:"#B06000"},error:{main:"#C5221F"},
   },
   shape:{borderRadius:8},
   typography:{

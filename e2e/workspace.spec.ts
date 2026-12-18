@@ -349,6 +349,10 @@ test("mobile requirement entry remains usable without a model", async ({ page })
   await page.getByRole("button", { name: "帮我明确需求" }).click();
   const panel = page.locator(".source-panel");
   await expect(page.getByRole("textbox",{name:"原始问题"})).toHaveValue("比较开源项目");
+  await page.getByRole("button",{name:"取消",exact:true}).click();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "帮我明确需求" }).click();
+  await expect(page.getByRole("textbox",{name:"原始问题"})).toHaveValue("比较开源项目");
   await page.getByRole("button",{name:"保存修改"}).click();
   await addCondition(page,"允许初学者");
   await expect(panel.getByRole("button", { name: "编辑 允许初学者" })).toBeVisible();
@@ -417,6 +421,7 @@ test("candidate comparison surfaces historical-year and identity-scope warnings 
   await panel.getByRole("checkbox",{name:/2026 summer research notice/}).check();
   await panel.getByRole("button",{name:"开始候选比较"}).click();
   const dialog=page.getByRole("dialog");
+  await dialog.getByRole("button",{name:/查看 3 项风险提示/}).click();
   await expect(dialog.getByText(/模型评估暂不可用/)).toBeVisible();
   await expect(dialog.getByText(/来源明确指向2026年暑期/)).toBeVisible();
   await expect(dialog.getByText(/不能据此认定中国大陆或本校在读本科生符合资格/)).toBeVisible();

@@ -281,8 +281,6 @@ function Workspace({projects}: {projects:Projects}) {
 
   const openRequirements = () => {
     requirements.showDetails(composer.trim() || undefined);
-    setContextTab("requirements");
-    setSourcesVisible(true);
   };
 
   const requestSearchConfirmation = (input?: string,withCriteria=true) => {
@@ -583,7 +581,7 @@ function Workspace({projects}: {projects:Projects}) {
         slotProps={{paper:{"aria-label":"工作区",sx:{width:{xs:"100%",sm:"min(392px,100%)"},maxWidth:"100%",overflowX:"hidden"}}}}>
         {workspace}
       </Drawer>}
-      <RequirementDetails workspace={requirements}/>
+      <RequirementDetails workspace={requirements} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
       {editingProject && <ProjectDialog projects={projects} requirements={requirements} onClose={()=>setEditingProject(false)}/>}
 
       {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery}

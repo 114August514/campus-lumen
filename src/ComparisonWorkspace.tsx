@@ -180,7 +180,8 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
 }) {
   const compact=useMediaQuery("(max-width:699px)");
   const stale = JSON.stringify(requirements) !== JSON.stringify(w.evaluatedRequirements);
-  const [warningsOpen, setWarningsOpen] = useState(true);
+  const [warningsOpen, setWarningsOpen] = useState(false);
+  useEffect(() => { if (!w.open) setWarningsOpen(false); }, [w.open]);
   const allWarnings = w.results.flatMap(r => [
     ...(r.comparison?.modelStatus === "unavailable" ? [{
       key: r.source.versionId + ":unavailable",
@@ -208,9 +209,9 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
         </Stack>
         {stale && <Alert severity="warning">条件已变化：此处展示上次评估时的条件。请重新比较。</Alert>}
         {allWarnings.length > 0 && <Collapse in={warningsOpen}>
-          <Stack spacing={1} sx={{px:1.75,py:1.25,maxHeight:136,overflowY:"auto",overscrollBehavior:"contain",bgcolor:"background.default",borderBlock:"1px solid",borderColor:"divider"}}>
+          <Stack spacing={1.25} sx={{px:2,py:1.5,bgcolor:"background.paper",border:1,borderColor:"divider",borderRadius:1}}>
             <Typography variant="subtitle2" sx={{color:"warning.main"}}>核验与风险提示（{allWarnings.length}）</Typography>
-            {allWarnings.map(item => <Box key={item.key} sx={{pt:0.75,borderTop:1,borderColor:"divider","&:first-of-type":{borderTop:0,pt:0}}}>
+            {allWarnings.map(item => <Box key={item.key} sx={{pt:1,borderTop:1,borderColor:"divider","&:first-of-type":{borderTop:0,pt:0}}}>
               <Typography variant="caption" sx={{fontWeight:600,display:"block"}}>{item.source.title}</Typography>
               <Typography variant="body2" sx={{mt:0.25}}>{item.message}</Typography>
               {item.evidence.map(e => <Stack key={e.start+":"+e.end} direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap",gap:1,mt:0.5}}>
@@ -240,8 +241,9 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                       <Typography variant="caption" color="text.secondary" className="meta-date">{r.source.acquiredAt.slice(0,10)}</Typography>
                     </Stack>
                     <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap",gap:"4px 10px",pt:0.25}}>
-                      {warnCount > 0 && <Button size="small" onClick={()=>setWarningsOpen(true)}
-                        sx={{color:"warning.main",minHeight:24,minWidth:0,px:0,py:0,fontSize:"0.8125rem",fontWeight:500}}>
+                      {warnCount > 0 && <Button size="small" color="inherit" onClick={()=>setWarningsOpen(true)}
+                        sx={{color:"text.secondary",minHeight:24,minWidth:0,px:0,py:0,fontSize:"0.8125rem",fontWeight:500,gap:0.4}}>
+                        <WarningAmberRounded sx={{fontSize:14,color:"warning.main"}}/>
                         {warnCount + " 项提示"}
                       </Button>}
                       {r.comparison?.textCoverage === "partial" && <Typography variant="caption" color="text.secondary">仅部分正文</Typography>}
@@ -268,8 +270,8 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                   {row ? <Stack spacing={0.75}>
                     <Stack direction="row" useFlexGap sx={{alignItems:"baseline",flexWrap:"wrap",gap:1}}>
                       <Typography variant="subtitle2" sx={{color:statusColors[row.status]}}>{statusLabels[row.status]}</Typography>
-                      {cellWarnings.length > 0 && <Button size="small" onClick={()=>setWarningsOpen(true)}
-                        sx={{color:"warning.main",minHeight:24,minWidth:0,px:0,py:0,fontSize:"0.8125rem",fontWeight:500}}>含提示</Button>}
+                      {cellWarnings.length > 0 && <Button size="small" color="inherit" onClick={()=>setWarningsOpen(true)}
+                        sx={{color:"text.secondary",minHeight:24,minWidth:0,px:0,py:0,fontSize:"0.8125rem",fontWeight:400}}>· 含提示</Button>}
                     </Stack>
                     <Typography variant="body2" sx={{lineHeight:1.6}}>{row.reason}</Typography>
                     {row.evidence.length > 0 && <Box sx={{mt:0.25}}>
