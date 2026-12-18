@@ -1,3 +1,4 @@
+import { CampusDialog } from "./CampusDialog";
 import { ContextPanel, type ContextTab } from "./ContextPanel";
 import { DiscoveryResults, type SearchMeta } from "./DiscoveryResults";
 import { BrandMark, Composer, ResearchHome, Sidebar, type Navigation } from "./ResearchHome";
@@ -97,6 +98,15 @@ export default function App() {
   const [batchError, setBatchError] = useState("");
   const activeBatch = useRef<AbortController | null>(null);
   const [composer, setComposer] = useState("");
+  const [campusAvailable,setCampusAvailable]=useState(false);
+  const [campus,setCampus]=useState<string|null>(null);
+  useEffect(()=>{
+    const ctl=new AbortController();
+    void fetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
+      if(!ctl.signal.aborted)setCampusAvailable(data.campusAvailable===true);
+    }).catch(()=>{});
+    return ()=>ctl.abort();
+  },[]);
   const requirements = useRequirementWorkspace();
   const comparison = useComparison();
   const brief=useBrief(comparison,requirements);
@@ -381,13 +391,13 @@ export default function App() {
         [{title:item.title,url:item.url,status:item.status,source:item.source}]:[])}}
     onRestoreWorkspace={restoreWorkspaceView}/>;
   const questionBox=<Composer home={home} value={composer} inputRef={composerRef} onChange={setComposer}
-    onSubmit={sendMessage} onRead={()=>readSources()} onSearch={()=>requestSearchConfirmation()} onClarify={openRequirements}
+    onCampus={campusAvailable?()=>setCampus(composer.trim()):undefined} onSubmit={sendMessage} onRead={()=>readSources()} onSearch={()=>requestSearchConfirmation()} onClarify={openRequirements}
     busy={requirements.loading||comparison.loading} searching={searchState==="loading"} hasSelection={!!comparison.selected.length}/>;
   const showNav=!isMobile && navVisible;
   const showPanel=!isMobile && sourcesVisible;
   // A newly mounted phone drawer must never cover an open reading or assessment dialog.
   const showDrawer=sourcesVisible && !brief.open && !comparison.open && !comparison.opportunities.open &&
-    !selectedSource && !study && !searchConfirmOpen && !requirements.details && !sourceDialog;
+    !selectedSource && !study && campus===null && !searchConfirmOpen && !requirements.details && !sourceDialog;
 
   return (
     <Box className="app-shell">
@@ -492,6 +502,8 @@ export default function App() {
       </Drawer>}
       <RequirementDetails workspace={requirements}/>
 
+      {campus!==null && <CampusDialog initial={campus} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
+        onOpen={result=>{if(brief.show(result,true)){setCampus(null);setComposer("");}}}/>}
       {study && <StudyDialog initial={study} sources={comparison.sources} refreshing={comparison.refreshing}
         failed={!!comparison.error && !comparison.sources.length} onRefresh={()=>void comparison.refresh()}
         onClose={()=>setStudy(null)} onSearch={query=>{setStudy(null);requestSearchConfirmation(query,false);}}
@@ -548,11 +560,12 @@ export default function App() {
         onSearch={query=>{comparison.setOpen(false);comparison.opportunities.setOpen(false);requestSearchConfirmation(query,false);}}
         onAdjust={()=>{
           comparison.setOpen(false);comparison.opportunities.setOpen(false);
-          if (brief.active?.reading) readSources(briefSources(brief.active).map(s=>s.member.source.versionId),brief.active.goal,brief.active.reading.format);
+          if(brief.active?.reading?.campus)setCampus(brief.active.goal);
+          else if (brief.active?.reading) readSources(briefSources(brief.active).map(s=>s.member.source.versionId),brief.active.goal,brief.active.reading.format);
           else reveal("requirements");
         }}
         onOpen={(source,evidence)=>setSelectedSource({kind:"local",preview:true,source:{
-          versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0,
+          versionId:source.versionId,title:source.title,url:source.url,kind:brief.active?.reading?.campus?"campus-local":"public-discovery",acquiredAt:source.acquiredAt,characters:0,
         },...(evidence?{focusEvidence:evidence}:{})})}/>}
       <SourceAnalysisDialog selected={selectedSource} confirmedRequirements={requirements.confirmed} onClose={() => setSelectedSource(null)} />
       <Dialog open={Boolean(sourceDialog)} onClose={() => setSourceDialog("")} maxWidth="xs" fullWidth>

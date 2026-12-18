@@ -1,3 +1,4 @@
+import { CampusProvenance } from "./campus";
 import { z } from "zod";
 import { CandidateSource, type CandidateComparison } from "./comparison";
 import { Evidence, Requirement } from "./domain";
@@ -47,13 +48,13 @@ export const readingTitles={answer:"问题答复",digest:"资料要点",checklis
 
 export const Brief=z.object({
   id:z.uuid(),createdAt:z.iso.datetime(),mode:z.enum(["source","opportunity","reading"]),
-  reading:z.object({format:ReadingFormat,answer:Answer}).optional(),
+  reading:z.object({format:ReadingFormat,answer:Answer,campus:CampusProvenance.optional()}).optional(),
   synthesis:Synthesis.optional(),
   goal:z.string().max(8000),requirements:z.array(confirmed).max(12),
   choices:z.array(Choice).min(1).max(4),
   openQuestions:z.array(z.string()).default([]),completed:z.array(z.int().nonnegative()).default([]),
   note:z.string().max(4000),turns:z.array(z.object({question:z.string().max(1200),answer:Answer})).max(30),
-}).refine(b=>(b.mode==="reading" ? !!b.reading && !b.requirements.length && !b.synthesis &&
+}).refine(b=>(b.mode==="reading" ? !!b.reading && (!b.reading.campus || b.reading.campus.documents.length===b.choices.length) && !b.requirements.length && !b.synthesis &&
     b.choices.every(c=>c.members.length===1) &&
     new Set(b.choices.map(c=>c.members[0]!.source.versionId)).size===b.choices.length :
   !b.reading && b.requirements.length>0) && b.choices.every(choice=>choice.members.every(m=>
@@ -65,7 +66,7 @@ export const Brief=z.object({
   "Mismatched result or citation");
 export type Brief=z.infer<typeof Brief>;
 export function briefType(b:Brief) {
-  return b.reading ? readingTitles[b.reading.format] : "研究简报";
+  return b.reading?.campus?"校内资料摘录":b.reading ? readingTitles[b.reading.format] : "研究简报";
 }
 
 export const statusLabels={met:"可能符合",violated:"可能不符合",unknown:"待核验",conflicting:"存在冲突"};

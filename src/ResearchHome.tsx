@@ -60,9 +60,9 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse}:{
   </Box>;
 }
 
-export function Composer({home,value,inputRef,onChange,onSubmit,onRead,onSearch,onClarify,busy,searching,hasSelection}:{
+export function Composer({home,value,inputRef,onChange,onSubmit,onRead,onCampus,onSearch,onClarify,busy,searching,hasSelection}:{
   home:boolean;value:string;inputRef:RefObject<HTMLInputElement|null>;onChange:(v:string)=>void;onSubmit:()=>void;
-  onRead:()=>void;onSearch:()=>void;onClarify:()=>void;busy:boolean;searching:boolean;hasSelection:boolean;
+  onRead:()=>void;onCampus:(()=>void)|undefined;onSearch:()=>void;onClarify:()=>void;busy:boolean;searching:boolean;hasSelection:boolean;
 }) {
   const submit=home?"开始研究":hasSelection?"问所选资料":"预览检索";
   const disabled=home?!value.trim()||busy:!value.trim()||(!hasSelection && (value.trim().length<2||searching));
@@ -77,8 +77,9 @@ export function Composer({home,value,inputRef,onChange,onSubmit,onRead,onSearch,
         }}
         slotProps={{input:{disableUnderline:true},htmlInput:{"aria-label":"你的问题",maxLength:8000,"aria-describedby":home?"research-disclosure":undefined}}}/>
       <Stack direction="row" className="composer-tools" sx={{alignItems:"center"}}>
+        {onCampus && <Button className="campus-button" size="small" onClick={onCampus}>校内资料</Button>}
         <Button color="inherit" size="small" startIcon={<LibraryBooksOutlined/>} onClick={onRead}
-          aria-label="问已有资料">问已有资料</Button>
+          aria-label="问已有资料">{onCampus?"问资料":"问已有资料"}</Button>
         <Button color="inherit" size="small" startIcon={<LanguageRounded/>} onClick={onSearch}
           disabled={searching} aria-label="搜索公开来源">搜索网页</Button>
         <Tooltip title="帮我明确需求">

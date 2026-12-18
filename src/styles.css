@@ -306,3 +306,10 @@ img.brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
   .composer-tools .MuiButton-startIcon { display: none; }
   .composer-tools .MuiButton-root { padding-inline: 5px; white-space: nowrap; }
 }
+
+.composer-tools .MuiButton-root.campus-button { color: var(--accent); font-weight: 600; }
+.document-row .document-title { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding-inline: 5px; font-size: 14px; }
+@media (max-width: 430px) {
+  .composer-tools:has(.campus-button) .MuiButton-startIcon { display: none; }
+  .composer-tools:has(.campus-button) .MuiButton-root { padding-inline: 5px; font-size: 13px; }
+}

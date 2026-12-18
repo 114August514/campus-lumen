@@ -100,7 +100,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
     setSnapshotExpanded(inspect);
     const controller = new AbortController();
     if (selected?.kind === "local") {
-      void fetch("/api/sources/local/" + encodeURIComponent(selected.source.versionId), { signal: controller.signal })
+      void fetch((selected.source.kind==="campus-local"?"/api/campus/versions/":"/api/sources/local/") + encodeURIComponent(selected.source.versionId), { signal: controller.signal })
         .then(async response => {
           if (!response.ok) throw new Error();
           const data = await response.json() as { content: string };

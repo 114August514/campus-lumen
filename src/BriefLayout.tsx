@@ -8,12 +8,12 @@ type Props={
   setPane:(value:BriefPane)=>void;
   toolbar:ReactNode;
   panels:Record<BriefPane,ReactNode>;
-  reading:boolean;
+  reading:boolean;local:boolean;
 };
 
-export function BriefLayout({pane,setPane,toolbar,panels,wide,reading}:Props) {
+export function BriefLayout({pane,setPane,toolbar,panels,wide,reading,local}:Props) {
   const compact=useMediaQuery("(max-width:1023px)");
-  const names:Record<BriefPane,string>={sources:"来源",brief:reading?"正文":"简报",questions:"追问"};
+  const names:Record<BriefPane,string>={sources:"来源",brief:reading?"正文":"简报",questions:local?"校内检索":"追问"};
   const main=wide || !compact || pane!=="sources";
   return <Box className={wide?"reader reader-wide":"reader"}>
     <Box component="header" className="reader-header">{toolbar}</Box>
