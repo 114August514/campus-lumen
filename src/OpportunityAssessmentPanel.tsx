@@ -1,3 +1,4 @@
+import { heldTableRow } from "./opportunity-table";
 import { Alert, Box, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
 import { aggregateStatus, candidatesFor, confirmedConditions, evidenceOf, needsRetry, targetFor, type AssessmentRun, type MemberResult } from "./opportunity-assessment";
 import { mentionKey, type OpportunityCandidate, type OpportunityMention } from "./opportunities";
@@ -16,6 +17,8 @@ export function SelectOpportunity({workspace:w,candidate}:{
   const checked = selected.includes(candidate.id);
   if (!candidate.mentions.every(m=>m.scope))
     return <Typography variant="caption">此前保存的结果缺少证据范围，请重新识别。</Typography>;
+  if (candidate.mentions.some(heldTableRow))
+    return <Alert severity="warning">名额列可能错位，已暂停该行评估。请核对原件或使用更完整的快照。</Alert>;
   if (!w.value || !candidate.mentions.every(m=>targetFor(m,w.value!)))
     return <Typography variant="caption">请展开证据并核对各来源引文，确认后可评估。</Typography>;
   return <FormControlLabel sx={{m:0}} control={<Checkbox size="small" checked={checked}

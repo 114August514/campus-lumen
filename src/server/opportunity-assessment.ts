@@ -23,7 +23,7 @@ export function verifiesTarget(capture: Capture, target: AssessmentTarget) {
   if (table) {
     const row = table.rows.find(r=>r.start===scope.start);
     const member = row && groundTableRow(row,version,candidateSource(capture));
-    if (!member?.scope || member.kind!==target.kind || scope.origin!=="table-row" ||
+    if (!member?.scope || member.scope.rejectedCount || member.kind!==target.kind || scope.origin!=="table-row" ||
         scope.end!==member.scope.end || scope.rejectedCount!==0) return false;
     const original = {...member,scope:member.scope,proseReviewed:false};
     return Citation.options.every(key=>{
@@ -84,6 +84,28 @@ function riskFor(condition:Condition, evidence:AssessmentInput["evidence"]): Sco
   }
 }
 
+// A request for an advertised preference differs from a user's own
+// preference. Check the relevant clause, not unrelated "must"/"only" text.
+// These are limited language guards, not a general entailment test.
+const missingInformation = /(?:未|没有|并无|缺少|无)(?:明确|直接|具体|提供|任何|明确的)*(?:规定|涉及|记载|给出|写明|说明|提及|标明|注明|显示|列出|提到|指出|体现|证据|表明|包含)|not (?:stated|mentioned|specified|provided)|no (?:evidence|mention)/iu;
+const preference = /优先|倾向|偏好|\bprefer(?:s|red|ence|ential)?\b|\bpriority\b/iu;
+const subjects = [
+  /计算机|电脑科学|\b(?:computer science|computing|cs)\b/iu,
+  /物理|\bphysics\b/iu,
+  /光学|\boptics\b/iu,
+  /数学|\bmath(?:s|ematics)?\b/iu,
+];
+function unsupportedPreference(condition:Condition, draft:ScopedDraft, quotes:string[]) {
+  const text=condition.description;
+  if (!preference.test(text) || (condition.importance==="soft" && !/明确|明文|背景|专业|explicit|background/iu.test(text))) return false;
+  const relevant=subjects.filter(pattern=>pattern.test(text));
+  return !quotes.some(quote=>quote.split(/[。；;.!?！？\n]/u).some(clause=>{
+    if (!preference.test(clause) || !relevant.every(pattern=>pattern.test(clause))) return false;
+    const denied=/不(?:会|享有|予以)?(?:优先|偏好)|无优先|not preferred|no preference|no priority/iu.test(clause);
+    return denied===(draft.status==="violated");
+  }));
+}
+
 function groundRow(request:OpportunityAssessmentRequest, condition:Condition,
   drafts:ScopedDraft[], risk?:ScopedRow):ScopedRow {
   if (risk) return risk;
@@ -95,6 +117,12 @@ function groundRow(request:OpportunityAssessmentRequest, condition:Condition,
     return unknown("缺少唯一、可定位的评估依据，需核实。");
   const eligibility = draft.citations.filter(k=>k==="eligibility" || k==="prerequisites").map(key=>evidenceOf(request.target,key)!.quote);
   if (draft.status==="met" || draft.status==="violated") {
+    const quotes=draft.citations.map(key=>evidenceOf(request.target,key)!.quote);
+    if ((draft.status==="violated" && missingInformation.test(draft.reason)) ||
+        unsupportedPreference(condition,draft,quotes)) {
+      return {requirementId,status:"unknown",basis:"guardrail",citations:draft.citations,
+        reason:"引文没有明确说明该条件是否适用。未提及不等于不符合。"};
+    }
     const year = targetYear(condition.description);
     if (year && !draft.citations.some(key=>(key==="title" || key==="timing") && evidenceOf(request.target,key)?.quote.includes(year)))
       return unknown("未引用明确期次，申请截止时间不能证明参与时间。");

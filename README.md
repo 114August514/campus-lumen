@@ -190,3 +190,11 @@ This is a provisional comparison with no automatic exclusion.
 Use 取消机会评估 to stop and 继续未完成的机会评估 to retry interrupted,
 failed or model-unavailable members. Save and restore the workspace explicitly.
 Changed inputs require a fresh assessment. See [ADR 0008](docs/adr/0008-scoped-assessment.md).
+
+## Sprint 2 acceptance
+
+[Public opportunity acceptance](docs/experiments/opportunity-acceptance.md)
+documents pinned inputs, offline checks, recorded replay and opt-in configured
+model and browser runs. `bun run experiment:opportunities` performs local
+table checks only. It requires the two pinned snapshots and never fetches
+missing documents automatically.

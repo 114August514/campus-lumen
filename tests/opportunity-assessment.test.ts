@@ -244,3 +244,37 @@ test("revoking one prose attribution keeps other independent results",async()=>{
   expect(remaining.run?.results).toHaveLength(1);
   expect(validWorkspace(value,remaining)).toBe(true);
 });
+
+test("omission in an actual requirements cell cannot establish a negative preference or prohibition",async()=>{
+  const c=save("omission",header+"\n| Imaging | A | Physics/Optics | |");
+  const target=(await targets(c))[0]!;
+  const request={target,requirements:[req("pref","明确写明计算机背景优先"),req("remote","允许远程参加")]};
+  const r=await assessOpportunity(c,request,async()=>({assessments:[
+    {...draft("pref","violated","eligibility"),reason:"列举物理和光学"},
+    {...draft("remote","violated","eligibility"),reason:"申请条件未明确写明远程安排。"},
+  ]}));
+  expect(r.rows.map(v=>v.status)).toEqual(["unknown","unknown"]);
+  expect(r.rows.every(v=>v.basis==="guardrail" && v.citations.includes("eligibility"))).toBe(true);
+  expect(retryConditions(r)).toHaveLength(0);
+});
+
+test("omission and unrelated obligations cannot prove or disprove an advertised preference",async()=>{
+  for (const quote of ["Physics/Optics","Must be a student. Physics and optics.","Only enrolled students. Physics preferred."]) {
+    const c=save("ambiguous",header+"\n| Imaging | A | "+quote+" | |");
+    const target=(await targets(c))[0]!;
+    const requirements=[req("yes","计算机背景优先"),req("no","计算机背景优先"),req("remote","允许远程参加")];
+    const result=await assessOpportunity(c,{target,requirements},async()=>({assessments:[
+      draft("yes","met","eligibility"),draft("no","violated","eligibility"),
+      {...draft("remote","violated","eligibility"),reason:"未规定远程参加事宜"},
+    ]}));
+    expect(result.rows.map(r=>r.status)).toEqual(["unknown","unknown","unknown"]);
+    expect(result.rows.every(r=>r.basis==="guardrail")).toBe(true);
+  }
+  const c=save("clear",header+"\n| Networks | B | Computer science background is preferred. Remote work available. | |");
+  const target=(await targets(c))[0]!;
+  const requirements=[req("pref","计算机背景优先"),{...req("remote","个人偏好远程工作"),importance:"soft" as const}];
+  const result=await assessOpportunity(c,{target,requirements},async()=>({assessments:[
+    draft("pref","met","eligibility"),draft("remote","met","eligibility"),
+  ]}));
+  expect(result.rows.map(r=>r.status)).toEqual(["met","met"]);
+});

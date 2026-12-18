@@ -1,3 +1,4 @@
+import { validCapacity } from "./opportunity-table";
 import { z } from "zod";
 import { Evidence, Opportunity, type SourceVersion } from "./domain";
 import { CandidateSource } from "./comparison";
@@ -39,7 +40,7 @@ export const OpportunityProposal = Opportunity.pick({id:true,title:true,kind:tru
   mentions: z.array(OpportunityMention).min(1),
 });
 export type OpportunityProposal = z.infer<typeof OpportunityProposal>;
-export const OpportunityResolution = z.object({
+const StoredResolution = z.object({
   versionIds: z.array(versionId).min(1).max(4),
   sources: z.array(z.object({
     source: CandidateSource,
@@ -60,11 +61,13 @@ export const OpportunityResolution = z.object({
   if (ids.size !== value.versionIds.length || sourceIds.length !== ids.size || new Set(sourceIds).size !== ids.size ||
     sourceIds.some(id=>!ids.has(id)) || new Set(proposalIds).size !== proposalIds.length ||
     new Set(mentions.map(mentionKey)).size !== mentions.length ||
-    value.proposals.some(p => p.mentions.some(m=>!ids.has(m.source.versionId) || m.kind !== p.kind ||
+    value.proposals.some(p => !consistentProposal(p) || p.mentions.some(m=>!ids.has(m.source.versionId) || m.kind !== p.kind ||
       !value.sources.some(s=>s.source.versionId===m.source.versionId && s.source.url===m.source.url)))) {
     ctx.addIssue({code:"custom",message:"Opportunity provenance mismatch"});
   }
 });
+export const OpportunityResolution = StoredResolution.refine(r=>r.proposals.every(validSuggestion),
+  "Ambiguous or conflicting opportunity grouping");
 export type OpportunityResolution = z.infer<typeof OpportunityResolution>;
 
 export function mentionKey(m: OpportunityMention) {
@@ -74,9 +77,25 @@ export function mentionKey(m: OpportunityMention) {
 /** A repeated prose title needs unique local corroboration. Draft order alone
  * cannot tell which occurrence the model meant. */
 function locateTitle(source: SourceVersion, draft: z.infer<typeof OpportunityDrafts>["opportunities"][number],
-  from: number, through: number) {
+  from: number, through: number, single: boolean) {
   const title = anchor(source, draft.titleQuote, from, through, true);
   if (title) return title;
+  // A single notice can repeat its name in the body. A unique heading is
+  // an exact title anchor, never a license to merge several roles.
+  if (single && draft.kind!=="position") {
+    const headings = source.content.slice(from,through).matchAll(/^[^\n]+/gmu);
+    let heading:Evidence|null=null;
+    for (const line of headings) {
+      const text=line[0].trim();
+      if (!(text===draft.titleQuote || /^#{1,6}\s/u.test(text) || /^关于.+的通知$/u.test(text))) continue;
+      const start=from+line.index;
+      const found=anchor(source,draft.titleQuote,start,start+line[0].length,true);
+      if (!found) continue;
+      if (heading) return null;
+      heading=found;
+    }
+    if (heading) return heading;
+  }
   const hints = [draft.organizerQuote, draft.periodQuote, ...Object.values(draft.fields ?? {})].filter(Boolean);
   if (!hints.length) return null;
   let match: Evidence | null = null;
@@ -103,7 +122,7 @@ export function groundOpportunityMentions(
   const seen = new Set<string>();
   const mentions: OpportunityMention[] = [];
   for (const draft of drafts) {
-    const title = locateTitle(source, draft, from, through);
+    const title = locateTitle(source, draft, from, through, drafts.length===1);
     const organizer = anchor(source, draft.organizerQuote, from, through);
     const period = anchor(source, draft.periodQuote, from, through);
     if (!title || (draft.organizerQuote && !organizer) || (draft.periodQuote && !period)) {
@@ -153,26 +172,61 @@ export function groupOpportunityMentions(mentions: OpportunityMention[], stableI
   return [...byIdentity.values()].flatMap(group => {
     const sorted = [...group.values()].sort(order);
     // A repeated title in one listing cannot safely acquire a cross-source review.
-    const unique = new Set(sorted.map(m=>m.source.url)).size === sorted.length;
-    return (unique ? [sorted] : sorted.map(m=>[m])).map(members => OpportunityProposal.parse({
+    return (canGroupAliases(sorted) ? [sorted] : sorted.map(m=>[m])).map(members => OpportunityProposal.parse({
       id:stableId(members.map(mentionKey).join("|")), title:members[0]!.title.quote, kind:members[0]!.kind,
       status:members.length > 1 ? "possible-match" : "single-source", mentions:members,
     }));
   }).sort((a,b)=>order(a.mentions[0]!, b.mentions[0]!));
 }
 
+function distinctSources(members: OpportunityMention[]) {
+  return members.length>=2 && members.length<=4 && new Set(members.map(m=>m.kind)).size===1 &&
+    new Set(members.map(m=>m.source.url)).size===members.length;
+}
+
+/** Compare title and period together. An edition is a closed range: two
+ * different academic years do not become one by sharing a boundary year. */
 export function canGroupAliases(members: OpportunityMention[]) {
-  const cycles = members.flatMap(m=>m.period ? [normalized(m.period.quote)] : []);
-  return members.length >= 2 && members.length <= 4 && new Set(members.map(m=>m.kind)).size === 1 &&
-    new Set(members.map(m=>m.source.url)).size === members.length && new Set(cycles).size <= 1;
+  if (!distinctSources(members)) return false;
+  const periods=members.flatMap(m=>m.period ? [normalized(m.period.quote)] : []);
+  const yearOnly=/^20\d{2}\s*年?(?:\s*(?:[-–—/至到~～]|to)\s*20\d{2}\s*年?)?$/u;
+  const precise=periods.filter(p=>!yearOnly.test(p));
+  if (new Set(precise).size>1 || (new Set(periods).size>1 && precise.some(p=>!/20\d{2}/u.test(p)))) return false;
+
+  let edition: [number,number] | undefined;
+  const years=new Set<number>();
+  const texts=[...periods,...members.map(m=>m.title.quote)];
+  for (const text of texts) {
+    for (const match of text.matchAll(/(?<!\d)(20\d{2})(?:\s*年?\s*(?:[-–—/至到~～]|to)\s*(20\d{2}))?(?!\d)/giu)) {
+      const start=Number(match[1]), end=Number(match[2]??match[1]);
+      if (start===end) years.add(start);
+      else if (start>end || (edition && (edition[0]!==start || edition[1]!==end))) return false;
+      else edition=[start,end];
+    }
+  }
+  if (!edition) return years.size<=1;
+  const [start,end]=edition;
+  return [...years].every(year=>year>=start && year<=end);
+}
+
+function consistentProposal(p:OpportunityProposal) {
+  const first=p.mentions[0];
+  if (!first || p.title!==first.title.quote) return false;
+  if (p.status==="single-source") return p.mentions.every(m=>m.source.url===first.source.url);
+  const identity=proposalIdentity(first);
+  return !!identity && p.mentions.length>=2 && p.mentions.every(m=>proposalIdentity(m)===identity);
+}
+
+function validSuggestion(p:OpportunityProposal) {
+  return p.status!=="possible-match" || canGroupAliases(p.mentions);
 }
 
 export function resolutionMentions(resolution: OpportunityResolution) {
   return resolution.proposals.flatMap(p=>p.mentions);
 }
 
-export const OpportunityCheckpoint = z.object({
-  resolution: OpportunityResolution,
+export const StoredOpportunityCheckpoint = z.object({
+  resolution: StoredResolution,
   reviews: z.record(z.string(),z.enum(["same-opportunity","keep-separate"])),
   aliases: z.array(z.array(z.string()).min(2).max(4)).optional(),
   accepted: z.array(z.string()).optional(),
@@ -184,12 +238,45 @@ export const OpportunityCheckpoint = z.object({
     value.accepted?.every(id=>mentions.some(m=>mentionKey(m)===id && m.scope?.origin==="prose")) !== false &&
     value.aliases?.every(group=>{
       const members = mentions.filter(m=>group.includes(mentionKey(m)));
-      return members.length === group.length && canGroupAliases(members);
+      return members.length === group.length && distinctSources(members);
     }) !== false &&
     Object.keys(value.reviews).every(id=>proposals.some(p=>p.id===id && p.status==="possible-match" &&
       !p.mentions.some(m=>keys.includes(mentionKey(m)))));
 }, "Invalid opportunity review");
-export type OpportunityCheckpoint = z.infer<typeof OpportunityCheckpoint>;
+export type OpportunityCheckpoint = z.infer<typeof StoredOpportunityCheckpoint>;
+
+function compatibleAliases(value:OpportunityCheckpoint, group:string[]) {
+  return canGroupAliases(resolutionMentions(value.resolution).filter(m=>group.includes(mentionKey(m))));
+}
+
+export const OpportunityCheckpoint = StoredOpportunityCheckpoint.refine(v=>
+  v.resolution.proposals.every(validSuggestion) && v.aliases?.every(group=>compatibleAliases(v,group))!==false,
+  "Conflicting saved groups");
+
+/** Old checkpoints could contain aliases with conflicting title years and
+ * shifted count cells. Keep the rest of the workspace, without transferring
+ * the affected decision to different members or to a new set of fields. */
+export function reconcileStoredOpportunity(value:OpportunityCheckpoint):OpportunityCheckpoint {
+  const aliases=value.aliases?.filter(group=>compatibleAliases(value,group));
+  let changed=aliases?.length!==value.aliases?.length;
+  const reviews={...value.reviews};
+  const proposals=value.resolution.proposals.flatMap(p=>{
+    const members=p.mentions.map(m=>{
+      const scope=m.scope;
+      if (scope?.origin!=="table-row" || !scope.fields.capacity || validCapacity(scope.fields.capacity.quote)) return m;
+      const fields={...scope.fields};
+      delete fields.capacity;
+      changed=true;
+      return {...m,scope:{...scope,fields,rejectedCount:scope.rejectedCount+1}};
+    });
+    if (validSuggestion(p)) return [{...p,mentions:members}];
+    changed=true;
+    delete reviews[p.id];
+    return members.map(m=>({id:mentionKey(m),kind:m.kind,title:m.title.quote,status:"single-source" as const,mentions:[m]}));
+  });
+  if (!changed) return value;
+  return OpportunityCheckpoint.parse({...value,aliases,reviews,resolution:{...value.resolution,proposals}});
+}
 export type OpportunityReview = OpportunityCheckpoint["reviews"][string];
 
 export type OpportunityCandidate = {

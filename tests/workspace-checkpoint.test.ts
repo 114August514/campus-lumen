@@ -1,3 +1,6 @@
+import { createSourceVersionFromText } from "../src/acquisition";
+import { mentionKey, resolutionMentions } from "../src/opportunities";
+import { resolveOpportunities } from "../src/server/opportunities";
 import { expect, test } from "bun:test";
 import { createCheckpoint, restoreCheckpoint } from "../src/workspace-checkpoint";
 import type { Requirement } from "../src/domain";
@@ -23,4 +26,25 @@ test("checkpoint rejects unsupported formats, inferred confirmed conditions, and
   expect(()=>createCheckpoint({...requirement,confirmed:[{...condition,origin:"inferred",importance:"unresolved"}]},comparison)).toThrow();
   expect(()=>createCheckpoint(requirement,{...comparison,evaluatedRequirements:[{...condition,description:"different"}]})).toThrow();
   expect(()=>restoreCheckpoint({...saved,comparison:{...saved.comparison,results:[{source,state:"done"}]}})).toThrow();
+});
+
+test("restoring formerly valid aliases separates conflicting editions without losing unrelated work",async()=>{
+  const captures=["2026年暑期","2027年暑期","另一个项目"].map((title,i)=>createSourceVersionFromText(
+    {url:"https://example.org/groups/"+i,title,kind:"notice"},"| 岗位 | 导师 |\n| --- | --- |\n| "+title+" | Mentor |"));
+  const resolution=await resolveOpportunities(captures);
+  const keys=captures.map(c=>mentionKey(resolutionMentions(resolution).find(m=>m.source.versionId===c.version.id)!));
+  const aliases=[keys.slice(0,2)];
+  const selected=[aliases[0]!.join("|"),keys[2]!];
+  const raw={...createCheckpoint(requirement,comparison),comparison:{...comparison,opportunity:{resolution,reviews:{},aliases},
+    opportunityAssessment:{selected,run:{selected,requirements:[condition],results:keys.map(key=>({key,state:"pending"}))}}}};
+  const saved=restoreCheckpoint(raw);
+  expect(saved.requirement.text).toBe(requirement.text);
+  expect(saved.opportunityReviewChanged).toBe(true);
+  expect(saved.comparison.opportunity?.aliases).toEqual([]);
+  expect(saved.comparison.opportunityAssessment?.selected).toEqual([keys[2]!]);
+  expect(saved.comparison.opportunityAssessment?.run?.results).toEqual([{key:keys[2]!,state:"interrupted"}]);
+  expect(raw.comparison.opportunity.aliases[0]).toHaveLength(2);
+  const invalid=structuredClone(raw);
+  invalid.comparison.opportunity.aliases[0]![1]="missing";
+  expect(()=>restoreCheckpoint(invalid)).toThrow();
 });

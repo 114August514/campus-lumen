@@ -69,6 +69,15 @@ export function opportunityTable(content: string) {
   return recognized ? {rows, incompleteTail} : null;
 }
 
+// Require an entire count expression, not a numeric prefix from a title.
+export function validCapacity(value:string) {
+  return /^(?:(?:up to|at most|about|约|最多)\s*)?(?:\d+(?:\s*[-–—~至]\s*\d+)?|[一二两三四五六七八九十百]+|若干|不限|one|two|three|four|five|six|seven|eight|nine|ten|unlimited)(?:\s*(?:人|位|名|名学生|interns?|students?|positions?|places?))?$/iu.test(value);
+}
+
+export function heldTableRow(member:OpportunityMention) {
+  return member.scope?.origin==="table-row" && member.scope.rejectedCount>0;
+}
+
 export function groundTableRow(row: Row, source: SourceVersion, metadata: CandidateSource): OpportunityMention | null {
   if (!row.text.endsWith("|") || row.text.includes("\\|")) return null;
   const cells = row.text.slice(1, -1).split("|");
@@ -77,6 +86,7 @@ export function groundTableRow(row: Row, source: SourceVersion, metadata: Candid
   let title: Evidence | null = null;
   let organizer: Evidence | null = null;
   const fields: OpportunityScope["fields"] = {};
+  let rejectedCount = 0;
   for (const [index, cell] of cells.entries()) {
     const column = row.columns[index];
     const quote = cell.trim();
@@ -84,6 +94,13 @@ export function groundTableRow(row: Row, source: SourceVersion, metadata: Candid
     offset += cell.length + 1;
     if (!column || !quote || /^(?:[-—–]+|n\/?a|tbd|待定|暂无|未知)$/iu.test(quote)) continue;
     if (quote.length > 2048) return null;
+    // PDF extractors can shift part of a project title into the count
+    // column while leaving the number of cells unchanged. Do not repair it
+    // by inference or pass the suspicious row into assessment.
+    if (column==="capacity" && !validCapacity(quote)) {
+      rejectedCount++;
+      continue;
+    }
     const span = {sourceVersionId: source.id, start, end: start + quote.length, quote};
     if (column === "title") title = span;
     else if (column === "organizer") organizer = span;
@@ -92,6 +109,6 @@ export function groundTableRow(row: Row, source: SourceVersion, metadata: Candid
   if (!title) return null;
   return {
     source: metadata, kind: "position", title, organizer, period: fields.timing ?? null,
-    scope: {origin: "table-row", start: row.start, end: row.start + row.text.length, fields, rejectedCount: 0},
+    scope: {origin: "table-row", start: row.start, end: row.start + row.text.length, fields, rejectedCount},
   };
 }

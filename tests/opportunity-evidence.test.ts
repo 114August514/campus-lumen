@@ -2,6 +2,8 @@ import { test, expect } from "bun:test";
 import { createSourceVersionFromText } from "../src/acquisition";
 import { verifiesEvidence } from "../src/domain";
 import { appendOpportunityPage, deriveOpportunityCandidates, mentionKey, OpportunityCheckpoint, OpportunityResolution } from "../src/opportunities";
+import { targetFor } from "../src/opportunity-assessment";
+import { verifiesTarget } from "../src/server/opportunity-assessment";
 import { createApp } from "../src/server/app";
 import { resolveOpportunities } from "../src/server/opportunities";
 
@@ -170,4 +172,76 @@ test("missing model is explicit and never discards independently readable tables
   const mixed=OpportunityResolution.parse(await (await request([a.version.id,b.version.id])).json());
   expect(mixed.sources[0]?.failure).toBe("model-unconfigured");
   expect(mixed.sources[1]?.mentionCount).toBe(1);
+});
+
+test("one unambiguous notice heading survives a repeated body title without loosening position identity",async()=>{
+  for (const heading of ["# Summer Camp","关于举办Summer Camp的通知","Summer Camp"]) {
+    const c=save("notice",[heading,"The Summer Camp accepts applicants."].join("\n"));
+    const draft={...position("Summer Camp",{eligibility:"accepts applicants"}),kind:"program"};
+    const r=await resolveOpportunities([c],async()=>({opportunities:[draft]}));
+    expect(all(r)[0]?.title.start).toBe(heading.indexOf("Summer Camp"));
+    expect(all(r)[0]?.scope?.fields.eligibility?.quote).toBe("accepts applicants");
+  }
+  const ambiguous=save("two","# Summer Camp\nOne\n# Summer Camp\nTwo");
+  const r=await resolveOpportunities([ambiguous],async()=>({opportunities:[{...position("Summer Camp"),kind:"program"}]}));
+  expect(all(r)).toHaveLength(0);
+});
+
+test("a shifted count cell with an intact column count stays visible but cannot enter assessment",async()=>{
+  const text="| Position | Supervisor | Number of Interns |\n| --- | --- | --- |\n| Synthesis of | A | crystals Two |\n| Growth | B | Two |";
+  const c=save("shift",text);
+  const resolution=await resolveOpportunities([c]);
+  const [first,second]=all(resolution);
+  const value={resolution,reviews:{}};
+  expect(first?.scope?.rejectedCount).toBe(1);
+  expect(first?.scope?.fields.capacity).toBeUndefined();
+  expect(targetFor(first!,value)).toBeNull();
+  expect(targetFor(second!,value)?.scope.fields.capacity?.quote).toBe("Two");
+  expect(verifiesTarget(c,{kind:"position",title:first!.title,scope:{...first!.scope!,rejectedCount:0},proseReviewed:false})).toBe(false);
+});
+
+test("user alias may connect a coarse edition with a date inside it but cannot cross editions",async()=>{
+  const cases=["2026-2027年","2027年3月26日","2028年3月26日"].map((cycle,i)=>
+    save("time"+i,[header,row(i+1).replace("Summer 2027",cycle)].join("\n")));
+  const resolution=await resolveOpportunities(cases);
+  const keys=[1,2,3].map(n=>mentionKey(all(resolution).find(m=>m.title.quote==="Project "+n)!));
+  const valid=(other:number)=>OpportunityCheckpoint.safeParse({resolution,reviews:{},aliases:[[keys[0],keys[other]]]}).success;
+  expect(valid(1)).toBe(true);
+  expect(valid(2)).toBe(false);
+});
+
+test("aliases compare whole editions, dates within a range and years across title and period",async()=>{
+  async function compatible(a:string,b:string,titleA="First",titleB="Second") {
+    const resolution=await resolveOpportunities([a,b].map((cycle,i)=>save("t"+i,
+      [header,row(i+1).replace("Summer 2027",cycle).replace("Project "+(i+1),i?titleB:titleA)].join("\n"))));
+    return OpportunityCheckpoint.safeParse({resolution,reviews:{},aliases:[all(resolution).map(mentionKey)]}).success;
+  }
+  expect(await compatible("2025–2026 年","2026–2027 年")).toBe(false);
+  expect(await compatible("2026 年至 2028 年","2027 年 3 月 1 日")).toBe(true);
+  expect(await compatible("2026-2028","2028/2029")).toBe(false);
+  expect(await compatible("","2026年3月","2025年暑研")).toBe(false);
+  expect(await compatible("","", "2026年寒假","2027年寒假")).toBe(false);
+  expect(await compatible("2026年秋","2026年秋","项目甲","2027年项目乙")).toBe(false);
+  expect(await compatible("2026–2027年","2027年03月26日","2026-2027年大赛","2026-2027年比赛")).toBe(true);
+});
+
+test("a possible match needs independent and consistent identity evidence",async()=>{
+  const a=save("first",header+"\n"+row(1)), b=save("second",header+"\n"+row(2));
+  const r=await resolveOpportunities([a,b]);
+  const forged={...r,proposals:[{...r.proposals[0]!,status:"possible-match",mentions:all(r)}]};
+  expect(OpportunityResolution.safeParse(forged).success).toBe(false);
+  const table="| Position | School | Period |\n| --- | --- | --- |\n| Summer 2027 | University | 2026 |";
+  const conflicting=await resolveOpportunities([save("first",table),save("second",table)]);
+  expect(conflicting.proposals.every(p=>p.status==="single-source")).toBe(true);
+});
+
+test("capacity checks the whole cell, including when shifted text starts with a number",async()=>{
+  const values=["2D materials Two","One project fragment Two","二氧化硅 2","2–4","最多 3 名","Two","up to 5 interns","若干人"];
+  const c=save("counts",["| 岗位 | 名额 |","| --- | --- |",...values.map((v,i)=>"| Job "+i+" | "+v+" |")].join("\n"));
+  const resolution=await resolveOpportunities([c]);
+  expect(all(resolution)).toHaveLength(values.length);
+  for (const [i,m] of all(resolution).entries()) {
+    expect(targetFor(m,{resolution,reviews:{}})?.scope.fields.capacity?.quote).toBe(i<3?undefined:values[i]);
+    expect(verifiesTarget(c,{kind:"position",title:m.title,scope:{...m.scope!,rejectedCount:0},proseReviewed:false})).toBe(i>=3);
+  }
 });

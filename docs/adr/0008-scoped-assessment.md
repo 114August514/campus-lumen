@@ -28,7 +28,10 @@ that set. The application resolves references back to the original offsets,
 rejects nonexistent or duplicate citations, and requires two distinct
 excerpts for a conflict. The source comparison endpoint remains separate.
 
-Scoped year and visitor checks use only relevant named fields. Model failure
+Scoped year and visitor checks use only relevant named fields. If a model
+asserts a violation because information was not stated, preserve uncertainty.
+An unrelated list of backgrounds does not settle an explicit preference.
+These language checks are conservative heuristics. Model failure
 keeps those warnings and leaves the other judgments unknown. Timeout or
 cancellation does not guarantee a refund or upstream cancellation.
 

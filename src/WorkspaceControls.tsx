@@ -26,7 +26,10 @@ export function WorkspaceControls({requirements, comparison, onRestore}: {
       requirements.restore(value.requirement);
       comparison.restore(value.comparison);
       onRestore(value.requirement.text);
-      setError(false);setNotice("已恢复保存的工作区。未完成的候选可以继续评估。");
+      setError(!!value.opportunityReviewChanged);
+      setNotice(value.opportunityReviewChanged ?
+        "已恢复工作区。期次冲突的分组已拆开，名额可疑的行暂停评估。受影响的结果已移除，请重新核对。" :
+        "已恢复保存的工作区。未完成的候选可以继续评估。");
     } catch {setError(true);setNotice("无法读取保存的工作区，当前状态未被替换。");}
   }
   function clear() {

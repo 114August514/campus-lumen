@@ -1,3 +1,4 @@
+import { heldTableRow } from "./opportunity-table";
 import { z } from "zod";
 import { Evidence, Requirement } from "./domain";
 import { Field, insideScope, OpportunityScope } from "./opportunity-evidence";
@@ -28,7 +29,7 @@ export const OpportunityAssessmentRequest = z.object({
 export type OpportunityAssessmentRequest = z.infer<typeof OpportunityAssessmentRequest>;
 
 export function targetFor(m:OpportunityMention, value:OpportunityCheckpoint): AssessmentTarget | null {
-  if (!m.scope) return null;
+  if (!m.scope || heldTableRow(m)) return null;
   const proseReviewed = m.scope.origin==="prose";
   if (proseReviewed && !value.accepted?.includes(mentionKey(m))) return null;
   return {kind:m.kind,title:m.title,scope:m.scope,proseReviewed};

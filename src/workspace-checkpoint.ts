@@ -1,9 +1,9 @@
-import { AssessmentWorkspace, interruptRun, validWorkspace } from "./opportunity-assessment";
+import { AssessmentWorkspace, interruptRun, reconcileWorkspace, validWorkspace } from "./opportunity-assessment";
 import { z } from "zod";
 import { Requirement } from "./domain";
 import { IntentProposal } from "./requirements";
 import { CandidateSource, CandidateComparison } from "./comparison";
-import { OpportunityCheckpoint } from "./opportunities";
+import { OpportunityCheckpoint, reconcileStoredOpportunity, StoredOpportunityCheckpoint } from "./opportunities";
 
 const confirmedRequirement = Requirement.refine(r => r.origin === "user");
 export const RequirementCheckpoint = z.object({
@@ -24,12 +24,12 @@ export const ComparisonResult = z.object({
 "Comparison result state mismatch");
 export type ComparisonResult = z.infer<typeof ComparisonResult>;
 
-export const ComparisonCheckpoint = z.object({
+const StoredComparison = z.object({
   sources: z.array(CandidateSource).max(1000),
   selected: z.array(z.string()).max(4),
   results: z.array(ComparisonResult).max(4),
   evaluatedRequirements: z.array(confirmedRequirement).max(12),
-  opportunity: OpportunityCheckpoint.optional(),
+  opportunity: StoredOpportunityCheckpoint.optional(),
   opportunityAssessment: AssessmentWorkspace.optional(),
 }).superRefine((v, ctx) => {
   if (v.opportunityAssessment && (!v.opportunity || !validWorkspace(v.opportunity,v.opportunityAssessment))) {
@@ -41,26 +41,38 @@ export const ComparisonCheckpoint = z.object({
     ctx.addIssue({code:"custom",message:"Saved result conditions or sources mismatch"});
   }
 });
-export const WorkspaceCheckpoint = z.object({
+export const ComparisonCheckpoint = StoredComparison.safeExtend({opportunity:OpportunityCheckpoint.optional()});
+const StoredWorkspace = z.object({
   format: z.literal("campus-lumen-workspace-v1"),
   savedAt: z.iso.datetime({offset:true}),
   requirement: RequirementCheckpoint,
-  comparison: ComparisonCheckpoint,
+  comparison: StoredComparison,
 });
+export const WorkspaceCheckpoint = StoredWorkspace.extend({comparison:ComparisonCheckpoint});
 export type RequirementCheckpoint = z.infer<typeof RequirementCheckpoint>;
 export type ComparisonCheckpoint = z.infer<typeof ComparisonCheckpoint>;
 export type WorkspaceCheckpoint = z.infer<typeof WorkspaceCheckpoint>;
 export const CHECKPOINT_KEY = "campus-lumen.workspace.v1";
 
 /** Restoring a checkpoint cannot resurrect an in-flight HTTP request. */
-export function restoreCheckpoint(raw: unknown): WorkspaceCheckpoint {
-  const value = WorkspaceCheckpoint.parse(raw);
+export function restoreCheckpoint(raw: unknown): WorkspaceCheckpoint & {opportunityReviewChanged?:boolean} {
+  // First validate the original associations, including all saved results.
+  // Only a change in edition or column rules is eligible for recovery.
+  const value = StoredWorkspace.parse(raw);
+  const previous=value.comparison.opportunity;
+  const opportunity=previous && reconcileStoredOpportunity(previous);
+  const changed=opportunity!==previous;
+  if (opportunity && changed) {
+    value.comparison.opportunity=opportunity;
+    if (value.comparison.opportunityAssessment)
+      value.comparison.opportunityAssessment=reconcileWorkspace(opportunity,value.comparison.opportunityAssessment);
+  }
   const state = value.comparison.opportunityAssessment;
   if (state?.run) state.run = interruptRun(state.run);
-  return {...value, comparison: {...value.comparison, results: value.comparison.results.map(r =>
+  return {...value, ...(changed?{opportunityReviewChanged:true}:{}), comparison: {...value.comparison, results: value.comparison.results.map(r =>
     r.state === "pending" ? {...r,state:"cancelled" as const} : r)}};
 }
 
 export function createCheckpoint(requirement: RequirementCheckpoint, comparison: ComparisonCheckpoint, now = new Date().toISOString()) {
-  return restoreCheckpoint({format:"campus-lumen-workspace-v1",savedAt:now,requirement,comparison});
+  return restoreCheckpoint(WorkspaceCheckpoint.parse({format:"campus-lumen-workspace-v1",savedAt:now,requirement,comparison}));
 }

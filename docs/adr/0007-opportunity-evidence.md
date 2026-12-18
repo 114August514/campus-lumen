@@ -13,11 +13,13 @@ separate. A source judgment cannot be attached to a member of a group.
   Column boundaries supply offsets, even for repeated strings. The parser
   requires an explicit title heading, another recognized heading and a
   delimiter. It ignores surrounding prose, including page-wide dates.
-  Incomplete or ambiguous rows count as skipped. A list of subtopics within
+  Incomplete rows count as skipped. A suspect count column leaves a visible
+  candidate pending source correction and blocks assessment. A list of subtopics within
   one cell remains part of that position.
 - For other documents the configured model suggests contiguous excerpts.
   The application verifies them against the bounded input window and drops
-  ambiguous or missing fields. Position fields and multi-mention fields are
+  ambiguous or missing fields. For a single non-position notice a unique
+  heading can locate a title repeated in the body. Position fields and multi-mention fields are
   restricted to the title line. A single non-position proposal can include
   excerpts on different lines. Users must review prose attribution before
   assessment. The range from first to last excerpt is never permission to
@@ -27,8 +29,13 @@ separate. A source judgment cannot be attached to a member of a group.
   period used to suggest identity are separate from the assessment fields.
 - Automatic suggestions require exact identity and unambiguous source
   membership. Explicit alias groups require distinct sources, matching kind
-  and no contradictory explicit cycles. A review concerns its exact member
-  set. Adding a new member cannot silently expand prior consent. Undo leaves
+  and no contradictory explicit cycles. A year range can include a more
+  precise date from another source. Two distinct precise periods remain
+  separate. Compare years in the title and period together. Distinct
+  academic-year ranges remain separate even when they overlap. Restoring
+  an earlier checkpoint splits incompatible groups and holds suspicious
+  count cells, retaining independent drafts and results with a warning.
+  A review concerns its exact member set. Adding a new member cannot silently expand prior consent. Undo leaves
   every piece of evidence on its original mention.
 - Resolution pages advance over physical rows or snapshot text. Continuing
   adds one version at a time to a browser checkpoint. It does not refresh,
