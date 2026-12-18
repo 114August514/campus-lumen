@@ -107,10 +107,13 @@ img.brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
   .composer-tools { gap: 2px; }
   .composer-tools .source-action { padding-inline: 7px; }
   .composer-tools .source-action .MuiButton-startIcon { display: none; }
+  .composer-tools .clarify-action { min-width: 34px; padding-inline: 5px; }
+  .composer-tools .clarify-action .MuiButton-startIcon { display: inline-flex; margin: 0; }
+  .composer-tools .clarify-action .clarify-label { display: none; }
 }
 @container (max-width: 348px) {
-  .composer-tools { flex-wrap: wrap; gap: 4px 2px; }
-  .composer-tools .source-action { padding-inline: 6px; font-size: 13px; }
+  .composer-tools { gap: 0; }
+  .composer-tools .source-action { padding-inline: 4px; font-size: 13px; }
 }
 .composer-tools .submit-question {
   border-radius: 50%;

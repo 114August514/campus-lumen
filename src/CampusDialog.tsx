@@ -5,8 +5,8 @@ import {CampusRead, CampusResult} from "./campus";
 import {Brief} from "./brief";
 import type { SelectedSource } from "./SourceAnalysis";
 
-export function CampusDialog({initial,onClose,onOpen,onPreview}:{
-  initial:string;onClose:()=>void;onOpen:(brief:Brief)=>void;onPreview:(source:SelectedSource)=>void;
+export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPreview}:{
+  initial:string;modelAvailable?:boolean;onClose:()=>void;onOpen:(brief:Brief)=>void;onPreview:(source:SelectedSource)=>void;
 }) {
   const [query,setQuery]=useState(initial);
   const [results,setResults]=useState<CampusResult>();
@@ -45,7 +45,7 @@ export function CampusDialog({initial,onClose,onOpen,onPreview}:{
   function read(urls:string[],preview=false) {
     if(!results || loading)return;
     const question=query.trim()||searched||results.results.find(s=>s.url===urls[0])?.title||"校内资料";
-    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview?{useModel:true}:{})});
+    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview && modelAvailable ? {useModel:true} : {})});
     if(!input.success){setError("请输入 300 字以内的问题，并选择 1 至 4 份资料。");return;}
     void request("read",input.data,raw=>{
       const brief=Brief.parse(raw);

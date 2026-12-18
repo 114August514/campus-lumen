@@ -117,13 +117,14 @@ function Workspace({projects}: {projects:Projects}) {
   const activeBatch = useRef<AbortController | null>(null);
   const [composer, setComposer] = useState("");
   const [campusAvailable,setCampusAvailable]=useState(false);
+  const [modelAvailable,setModelAvailable]=useState(false);
   const [campus,setCampus]=useState<string|null>(null);
   const [canImport,setCanImport]=useState(false);
   const [fileQuery,setFileQuery]=useState<string|null>(null);
   useEffect(()=>{
     const ctl=new AbortController();
     void fetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
-      if(!ctl.signal.aborted){setCampusAvailable(data.campusAvailable===true);setCanImport(data.fileImport===true);}
+      if(!ctl.signal.aborted){setCampusAvailable(data.campusAvailable===true);setCanImport(data.fileImport===true);setModelAvailable(data.modelConfigured===true);}
     }).catch(()=>{});
     return ()=>ctl.abort();
   },[]);
@@ -588,7 +589,7 @@ function Workspace({projects}: {projects:Projects}) {
       {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery}
         onClose={()=>setFileQuery(null)} onPreview={setSelectedSource}
         onReady={result=>{if(brief.show(result,true)){setFileQuery(null);setComposer("");}}}/>}
-      {campus!==null && <CampusDialog initial={campus} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
+      {campus!==null && <CampusDialog initial={campus} modelAvailable={modelAvailable} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
         onOpen={result=>{if(brief.show(result,true)){setCampus(null);setComposer("");}}}/>}
       {study && <StudyDialog initial={study} sources={comparison.sources} refreshing={comparison.refreshing}
         failed={!!comparison.error && !comparison.sources.length} onRefresh={()=>void comparison.refresh()}

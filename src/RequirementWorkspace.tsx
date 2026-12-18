@@ -126,7 +126,10 @@ export function RequirementPanel({workspace:w}:{workspace:RequirementWorkspace})
       </Box>;
     })}
     {!!(pending.length||w.pending.length) && <Stack spacing={1} sx={{p:1.25,bgcolor:"background.default",border:1,borderColor:"divider",borderRadius:1.25}}>
-      <Typography component="h3" className="property-label" sx={{m:0}}>待确认（一键设为条件，或点击编辑）</Typography>
+      <Stack direction="row" sx={{alignItems:"baseline",justifyContent:"space-between",gap:1}}>
+        <Typography component="h3" className="property-label" sx={{m:0}}>待确认</Typography>
+        <Typography variant="caption" color="text.secondary">一键确认或点击编辑</Typography>
+      </Stack>
       {w.pending.map(q=><ListItemButton className="property-value" key={q} onClick={()=>w.showDetails()}>
         <span className="clamp-two">{q}</span><ChevronRightRounded/>
       </ListItemButton>)}

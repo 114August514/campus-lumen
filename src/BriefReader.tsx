@@ -78,7 +78,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
           <Typography variant="body2" sx={{whiteSpace:"pre-wrap",my:1}}>{brief.goal}</Typography>
         </Box>}
         <Typography variant="body2" sx={{mt:0.75,color:"text.secondary"}}>
-          {localExcerpts ? (files?"按问题在本机摘录项目文件原句。":"按问题在本机摘录校内公开原文。") :
+          {localExcerpts ? (files?"按问题摘录项目文件，仅在本机处理。":"按问题摘录校内公开原文，仅在本机处理。") :
             brief.createdAt.slice(0,10)+"　模型依据 "+sources.length+" 份"+(files?"项目文件":campus?"校内公开快照":"公开快照")+"整理"}
         </Typography>
       </Box>

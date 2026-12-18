@@ -186,7 +186,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
 }) {
   const compact=useMediaQuery("(max-width:699px)");
   const stale = JSON.stringify(requirements) !== JSON.stringify(w.evaluatedRequirements);
-  const [warningsOpen, setWarningsOpen] = useState(false);
+  const [warningsOpen, setWarningsOpen] = useState(true);
   const allWarnings = w.results.flatMap(r => [
     ...(r.comparison?.modelStatus === "unavailable" ? [{
       key: r.source.versionId + ":unavailable",
@@ -277,19 +277,28 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                         sx={{bgcolor:"#FDF3E6",color:"#895A13",cursor:"pointer"}}/>}
                     </Stack>
                     <Typography variant="body2" sx={{lineHeight:1.6}}>{row.reason}</Typography>
-                    {row.evidence.length > 0 && <Box component="details" sx={{mt:0.25}}>
-                      <Typography component="summary" variant="caption" sx={{color:"primary.main",fontWeight:500}}>
-                        查看 {row.evidence.length} 处原文依据
-                      </Typography>
-                      <Stack spacing={0.75} sx={{mt:0.75}}>
-                        {row.evidence.map(e => <Box key={e.start + ":" + e.end}>
-                          <Typography component="blockquote" className="excerpt" sx={{fontSize:"0.875rem !important",my:"4px !important"}}>{e.quote}</Typography>
-                          <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
-                            <Typography variant="caption" color="text.secondary">原文 {e.start}–{e.end}</Typography>
-                            <Button size="small" onClick={()=>onOpenSnapshot(r.source,e)}>定位原文</Button>
-                          </Stack>
-                        </Box>)}
-                      </Stack>
+                    {row.evidence.length > 0 && <Box sx={{mt:0.25}}>
+                      <Box>
+                        <Typography component="blockquote" className="excerpt" sx={{fontSize:"0.85rem !important",lineHeight:"1.6 !important",my:"4px !important"}}>{row.evidence[0]!.quote}</Typography>
+                        <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
+                          <Typography variant="caption" color="text.secondary">原文 {row.evidence[0]!.start}–{row.evidence[0]!.end}</Typography>
+                          <Button size="small" onClick={()=>onOpenSnapshot(r.source,row.evidence[0]!)}>定位原文</Button>
+                        </Stack>
+                      </Box>
+                      {row.evidence.length > 1 && <Box component="details" sx={{mt:0.5}}>
+                        <Typography component="summary" variant="caption" sx={{color:"primary.main",fontWeight:500}}>
+                          展开其余 {row.evidence.length - 1} 处依据
+                        </Typography>
+                        <Stack spacing={0.75} sx={{mt:0.75}}>
+                          {row.evidence.slice(1).map(e => <Box key={e.start + ":" + e.end}>
+                            <Typography component="blockquote" className="excerpt" sx={{fontSize:"0.85rem !important",lineHeight:"1.6 !important",my:"4px !important"}}>{e.quote}</Typography>
+                            <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
+                              <Typography variant="caption" color="text.secondary">原文 {e.start}–{e.end}</Typography>
+                              <Button size="small" onClick={()=>onOpenSnapshot(r.source,e)}>定位原文</Button>
+                            </Stack>
+                          </Box>)}
+                        </Stack>
+                      </Box>}
                     </Box>}
                   </Stack> : <Typography variant="body2" color="text.secondary">{r.state === "pending" ? "评估中…" : r.state === "cancelled" ? "已取消 · 未评估" : "评估失败 · 可重试"}</Typography>}
                 </TableCell>;
