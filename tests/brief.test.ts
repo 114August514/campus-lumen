@@ -1,0 +1,106 @@
+import { expect, test } from "bun:test";
+import { createSourceVersionFromText } from "../src/acquisition";
+import { briefSources, choiceStatus, nextSteps, opportunityBrief, sourceBrief, type Brief } from "../src/brief";
+import { briefMarkdown, loadBriefs, removeBrief, saveBrief } from "../src/brief-file";
+import { mentionKey, resolutionMentions } from "../src/opportunities";
+import { targetFor } from "../src/opportunity-assessment";
+import { createApp } from "../src/server/app";
+import { candidateSource } from "../src/server/comparison";
+import { resolveOpportunities } from "../src/server/opportunities";
+import { assessOpportunity } from "../src/server/opportunity-assessment";
+import { entails } from "./semantic-fixture";
+import type { BriefResponder } from "../src/ai/brief";
+
+const c=createSourceVersionFromText({url:"https://example.org/projects",title:"研究机会",kind:"notice"},
+  "| 岗位 | 申请条件 | 导师 |\n| --- | --- | --- |\n| 视觉研究 | 本科在读 | 甲 |\n| 声学 | 其他岗位的要求 | 乙 |");
+const source=candidateSource(c);
+const requirements=[{id:"student",importance:"hard" as const,origin:"user" as const,description:"本科可申请"}];
+const answer={passages:[{text:"原文限定本科在读。",references:["1.3"]}],unanswered:["是否还有年级要求？"]};
+
+async function example() {
+  const value={resolution:await resolveOpportunities([c]),reviews:{}};
+  const m=resolutionMentions(value.resolution)[0]!;
+  const selected=[mentionKey(m)];
+  const target=targetFor(m,value)!;
+  const assessment=await assessOpportunity(c,{target,requirements},async()=>({assessments:[{
+    requirementId:"student",status:"met",interpretation:entails,reason:"允许本科在读学生",citations:["eligibility"],
+  }]}));
+  const brief=opportunityBrief("寻找暑研",value,{selected,requirements,results:[{key:selected[0]!,state:"completed",assessment}]});
+  brief.note="个人备忘，不发模型";
+  return {brief,target,contexts:briefSources(brief).map(s=>s.context!)};
+}
+function ask(respond:BriefResponder) {
+  const app=createApp({comparisonSources:{get:async id=>id===c.version.id?c:null,list:async()=>[c]},briefResponder:respond});
+  return (body:unknown)=>app.request("/api/brief/ask",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+}
+
+test("an opportunity brief can be saved, reopened and downloaded with exact provenance",async()=>{
+  const {brief}=await example();
+  expect(choiceStatus(brief.choices[0]!,0)).toBe("met");
+  expect(nextSteps(brief)).toHaveLength(1);
+  brief.completed=[0];
+  brief.turns=[{question:"条件是什么？",answer}];
+  let raw="";
+  const store={getItem:()=>raw||null,setItem:(_:string,v:string)=>{raw=v;}};
+  saveBrief(brief,store);
+  const saved=loadBriefs(store)[0]!;
+  expect(saved).toEqual(brief);
+  const content=briefMarkdown(saved);
+  for (const text of [source.url,c.version.id,"本科在读","个人备忘","[x]","是否还有年级要求？","追问"]) expect(content).toContain(text);
+  expect(content).not.toContain("其他岗位的要求");
+  expect(removeBrief(brief.id,store)).toHaveLength(0);
+  expect(loadBriefs(store)).toEqual([]);
+});
+
+test("a question sends only the selected verified scope and this question, rejecting new references",async()=>{
+  const {contexts,brief}=await example();
+  const question="这份资料列了哪些条件？";
+  let sent="";
+  const send=ask(async input=>{sent=JSON.stringify(input);return answer;});
+  expect((await send({question,contexts,note:brief.note})).status).toBe(400);
+  expect((await send({question,contexts})).status).toBe(200);
+  expect(sent).toContain("本科在读");
+  for (const secret of [brief.note,"其他岗位的要求","本科可申请","寻找暑研"]) expect(sent).not.toContain(secret);
+  const invented=ask(async()=>({passages:[{text:"无依据",references:["99.1"]}],unanswered:[]}));
+  expect((await invented({question,contexts})).status).toBe(502);
+});
+
+test("a changed quote or an unissued prose scope never reaches the model",async()=>{
+  const {target}=await example();
+  let calls=0;
+  const send=ask(async()=>{calls++;return answer;});
+  const check=(data:unknown)=>send({question:"核对",contexts:[{number:1,data}]});
+  const altered=structuredClone(target);
+  altered.scope.fields.eligibility!.quote="其他要求";
+  expect((await check({mode:"opportunity",target:altered})).status).toBe(422);
+  expect((await check({mode:"opportunity",target:{...target,proseReviewed:true,scope:{...target.scope,origin:"prose"}}})).status).toBe(422);
+  expect((await check({mode:"source",versionId:c.version.id,excerpts:[altered.scope.fields.eligibility]})).status).toBe(422);
+  expect(calls).toBe(0);
+});
+
+test("source brief keeps incomplete choices and plans next actions without asserting eligibility",async()=>{
+  const {target}=await example();
+  const second=candidateSource(createSourceVersionFromText({url:"https://example.org/unavailable",title:"缺失",kind:"notice"},"Old snapshot"));
+  const brief=sourceBrief("比较",requirements,[{source,comparison:{source,modelStatus:"complete",textCoverage:"full",
+    assessments:[{requirement:requirements[0]!,status:"unknown",reason:"需要核对",evidence:[target.title]}],warnings:[]}},{source:second}]);
+  expect(nextSteps(brief).some(s=>s.includes("补全"))).toBe(true);
+  expect(briefSources(brief)[1]?.context).toBeUndefined();
+  expect(briefMarkdown(brief)).toContain("待核验");
+  const good=briefSources(brief)[0]!.context!;
+  const send=ask(async input=>{
+    expect(input.sources[0]!.passages[0]!.quote).toBe("视觉研究");
+    return {passages:[],unanswered:["另需哪些材料？"]};
+  });
+  expect((await send({contexts:[good],question:"后续材料"})).status).toBe(200);
+});
+
+test("malformed local content cannot be overwritten on read failure or stored as a script link",async()=>{
+  const {brief}=await example();
+  let wrote=false;
+  const store={getItem:()=>"not valid",setItem:()=>{wrote=true;}};
+  expect(()=>saveBrief(brief,store)).toThrow();
+  expect(wrote).toBe(false);
+  const broken:Brief=structuredClone(brief);
+  broken.choices[0]!.members[0]!.source.url="javascript:void(0)";
+  expect(()=>loadBriefs({getItem:()=>JSON.stringify([broken]),setItem:()=>{}})).toThrow();
+});

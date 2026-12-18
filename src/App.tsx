@@ -1,3 +1,5 @@
+import { BriefLibrary, BriefReader } from "./BriefReader";
+import { useBrief, type BriefWorkspace } from "./useBrief";
 import { OpportunityDialog } from "./OpportunityWorkspace";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -271,6 +273,7 @@ function SourcePanel({
   requirements,
   comparison,
   onRestoreWorkspace,
+  brief,
   selectedSearchIds,
   batchResults,
   batchLoading,
@@ -289,6 +292,7 @@ function SourcePanel({
   searchMeta: SearchMeta | null;
   requirements: RequirementWorkspace;
   comparison: ComparisonWorkspace;
+  brief:BriefWorkspace;
   onRestoreWorkspace: (goal: string) => void;
   selectedSearchIds: string[];
   batchResults: SourceAnalysisBatchResponse["results"];
@@ -529,39 +533,17 @@ function SourcePanel({
       </>}
       {tab === "comparison" && <ComparisonPanel workspace={comparison} requirements={requirements.confirmed} />}
 
-      {tab === "artifacts" && (
-        <Box>
-          <Stack direction="row" sx={{ mb: 1.1, alignItems: "center", justifyContent: "space-between" }}>
-            <Typography className="panel-section-title">工作产物</Typography>
-            <Typography className="muted-count">尚无产物</Typography>
-          </Stack>
-          <Stack spacing={0.8}>
-            {[
-              { title: "机会对比表", detail: "按要求、时间、成本和证据比较", icon: <WorkspacesOutlined /> },
-              { title: "研究简报", detail: "整理发现、来源与未解决问题", icon: <LibraryBooksOutlined /> },
-              { title: "申请清单", detail: "材料、资格与关键时间节点", icon: <BookmarkBorderRounded /> },
-              { title: "时间线", detail: "重要日期、依赖关系与提醒", icon: <HistoryRounded /> },
-            ].map((artifact) => (
-              <Paper key={artifact.title} variant="outlined" className="artifact-row">
-                <Box className="source-icon">{artifact.icon}</Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography className="source-title">{artifact.title}</Typography>
-                  <Typography className="source-description">{artifact.detail}</Typography>
-                </Box>
-                <IconButton size="small" aria-label={"创建" + artifact.title} onClick={() => onConnect("创建：" + artifact.title)}>
-                  <AddRounded fontSize="small" />
-                </IconButton>
-              </Paper>
-            ))}
-          </Stack>
-          <Box className="prototype-note">
-            <Typography className="prototype-note-title">Studio / 产物</Typography>
-            <Typography className="prototype-note-text">
-              产物将与来源和对话保持关联。当前仅验证结构，尚未生成或保存文件。
-            </Typography>
-          </Box>
-        </Box>
-      )}
+      {tab === "artifacts" && <Stack spacing={1.5}>
+        <BriefLibrary w={brief}/>
+        <Divider/>
+        <Stack spacing={0.75}>
+          <Typography variant="subtitle2">机会对比表</Typography>
+          <Typography variant="body2">对照已确认条件，查看各候选的依据和差异。</Typography>
+          <Button variant="outlined" aria-label="创建机会对比表" onClick={()=>onConnect("创建：机会对比表")}>前往比较</Button>
+          <Typography variant="subtitle2">申请清单</Typography>
+          <Typography variant="body2">在研究简报的「核查与行动」中勾选待办，记录你的决定。</Typography>
+        </Stack>
+      </Stack>}
 
       <Divider sx={{ my: 2.2 }} />
       <Typography className="panel-section-title" sx={{ mb: 1.1 }}>工作原则</Typography>
@@ -604,6 +586,12 @@ export default function App() {
   const [composer, setComposer] = useState("");
   const requirements = useRequirementWorkspace();
   const comparison = useComparison();
+  const brief=useBrief(comparison,requirements);
+  const reveal=(tab:ContextTab)=>{
+    setContextTab(tab);
+    setSourcesVisible(true);
+    if (isMobile) setMobileSourcesOpen(true);
+  };
   const [messages, setMessages] = useState<Message[]>([]);
   const [sourceDialog, setSourceDialog] = useState("");
   const [selectedSource, setSelectedSource] = useState<SelectedSource | null>(null);
@@ -616,10 +604,10 @@ export default function App() {
   const navigate = (value: string) => {
     setActiveNav(value);
     setMobileNavOpen(false);
+    if (value==="saved") { reveal("artifacts"); return; }
     if (value !== "workspace") {
       setSourceDialog(
         value === "recent" ? "最近对话" :
-        value === "saved" ? "已保存内容" :
         value === "archive" ? "归档" :
         value === "projects" ? "项目空间" :
         value === "settings" ? "设置" : "使用帮助",
@@ -1052,6 +1040,11 @@ export default function App() {
                     {(requirements.loading || comparison.loading) && <Button size="small" onClick={() => {requirements.cancel();comparison.cancel();}}>停止分析</Button>}
                   </Stack>
                 </Paper>}
+                {(brief.canOpportunity || brief.canSource || brief.active) && <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",gap:1,mt:1}}>
+                  {brief.canOpportunity && <Button variant="contained" onClick={()=>brief.create("opportunity")}>生成机会简报</Button>}
+                  {brief.canSource && <Button variant="outlined" onClick={()=>brief.create("source")}>生成资料简报</Button>}
+                  {brief.active && <Button onClick={()=>brief.show(brief.active!)}>打开简报并追问</Button>}
+                </Stack>}
                 <Paper variant="outlined" className="composer-card conversation-composer">
                   <TextField
                     inputRef={composerRef}
@@ -1105,7 +1098,7 @@ export default function App() {
                 searchMeta={searchMeta}
                 requirements={requirements}
                 comparison={comparison}
-                onRestoreWorkspace={restoreWorkspaceView}
+                brief={brief} onRestoreWorkspace={restoreWorkspaceView}
                 selectedSearchIds={selectedSearchIds}
                 batchResults={batchResults}
                 batchLoading={batchLoading}
@@ -1141,7 +1134,7 @@ export default function App() {
           searchMeta={searchMeta}
                 requirements={requirements}
                 comparison={comparison}
-                onRestoreWorkspace={restoreWorkspaceView}
+                brief={brief} onRestoreWorkspace={restoreWorkspaceView}
                 selectedSearchIds={selectedSearchIds}
                 batchResults={batchResults}
                 batchLoading={batchLoading}
@@ -1152,11 +1145,13 @@ export default function App() {
         />
       </Drawer>
 
-      <OpportunityDialog sources={comparison.sources} requirements={requirements.confirmed} workspace={comparison.opportunities} selected={comparison.selected} onOpenSnapshot={(source,evidence)=>setSelectedSource({
+      <OpportunityDialog onBrief={brief.canOpportunity?()=>brief.create("opportunity"):undefined}
+        briefError={brief.error} sources={comparison.sources} requirements={requirements.confirmed} workspace={comparison.opportunities} selected={comparison.selected} onOpenSnapshot={(source,evidence)=>setSelectedSource({
         kind:"local",source:{versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0},
         focusEvidence:evidence,
       })} />
-      <ComparisonDialog workspace={comparison} requirements={requirements.confirmed} onOpenSnapshot={(source,evidence)=>setSelectedSource({
+      <ComparisonDialog onBrief={brief.canSource?()=>brief.create("source"):undefined}
+        briefError={brief.error} workspace={comparison} requirements={requirements.confirmed} onOpenSnapshot={(source,evidence)=>setSelectedSource({
         kind:"local",source:{versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0},
         focusEvidence:evidence,
       })} />
@@ -1181,6 +1176,11 @@ export default function App() {
           }}>确认并搜索</Button>
         </DialogActions>
       </Dialog>
+      {brief.open && brief.active && <BriefReader key={brief.active.id} w={brief} brief={brief.active}
+        onAdjust={()=>{comparison.setOpen(false);comparison.opportunities.setOpen(false);reveal("requirements");}}
+        onOpen={(source,evidence)=>setSelectedSource({kind:"local",source:{
+          versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0,
+        },...(evidence?{focusEvidence:evidence}:{})})}/>}
       <SourceAnalysisDialog selected={selectedSource} confirmedRequirements={requirements.confirmed} onClose={() => setSelectedSource(null)} />
       <Dialog open={Boolean(sourceDialog)} onClose={() => setSourceDialog("")} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -1190,7 +1190,10 @@ export default function App() {
           </IconButton>
         </DialogTitle>
         <DialogContent dividers>
-          {sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
+          {sourceDialog==="创建：机会对比表"? <Stack spacing={1.5}>
+            <Typography>选择两份资料，再按你已确认的条件比较。有多个岗位时，可先识别并选择具体岗位。</Typography>
+            <Button variant="contained" onClick={()=>{setSourceDialog("");reveal("comparison");if (!comparison.sources.length) void comparison.refresh();}}>选择候选并比较</Button>
+          </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
             <Chip label="当前检索配置 · 只读" size="small" color="success" sx={{alignSelf:"flex-start"}} />
             <Alert severity="info">
               AI 查询扩展默认关闭。这是此前真实搜索 Benchmark 的决策：模型扩展没有证明稳定提升检索质量，因此不默认增加请求、延迟和费用。

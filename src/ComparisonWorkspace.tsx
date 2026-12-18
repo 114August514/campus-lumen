@@ -126,6 +126,9 @@ export function ComparisonPanel({ workspace: w, requirements }: {workspace: Comp
     {!w.loading && w.results.some(shouldRetry) && <Button disabled={JSON.stringify(requirements) !== JSON.stringify(w.evaluatedRequirements)} onClick={() => w.resume(requirements)}>继续未完成评估</Button>}
     <Button variant="outlined" size="small" disabled={w.refreshing || w.loading} onClick={() => w.refresh()}>加载候选资料</Button>
     {w.error && <Alert severity="warning">{w.error}</Alert>}
+    {!w.loading && !!w.selected.length && <Typography variant="body2">
+      已选 {w.selected.length} 份。一个文件中有多个项目时，请先识别实际机会，再逐个选择。
+    </Typography>}
     {w.sources.map(s => <Paper key={s.versionId} variant="outlined" sx={{p:1}}>
       <FormControlLabel control={<Checkbox checked={w.selected.includes(s.versionId)} disabled={w.loading || (!w.selected.includes(s.versionId) && w.selected.length >= 4)} onChange={() => w.toggle(s.versionId)} />}
         label={<Box><Typography variant="body2">{s.title}</Typography><Typography variant="caption" color="text.secondary">{s.acquiredAt.slice(0,10)} 获取</Typography></Box>}/>
@@ -140,7 +143,8 @@ export function ComparisonPanel({ workspace: w, requirements }: {workspace: Comp
   </Stack>;
 }
 
-export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot}: {
+export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onBrief,briefError}: {
+  onBrief:(()=>void)|undefined;briefError:string;
   workspace: ComparisonWorkspace; requirements: Requirement[];
   onOpenSnapshot: (source:CandidateSource,evidence:{start:number;end:number;quote:string})=>void;
 }) {
@@ -196,7 +200,9 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot}: {
         <Typography variant="caption" color="text.secondary">导出包含评估时的条件、资料版本、原文位置及未完成状态；不会自动上传或保存到服务器。</Typography>
       </Stack>
     </DialogContent>
-    <DialogActions>
+    {briefError && <Alert severity="warning">{briefError}</Alert>}
+    <DialogActions sx={{flexWrap:"wrap"}}>
+      {onBrief && <Button variant="contained" onClick={onBrief}>生成研究简报</Button>}
       {w.loading && <Button onClick={w.cancel}>取消比较</Button>}
       <Button disabled={w.loading || !w.results.some(r => r.state === "done")} onClick={w.exportResult}>导出对比 JSON</Button>
       <Button onClick={() => w.setOpen(false)}>关闭</Button>

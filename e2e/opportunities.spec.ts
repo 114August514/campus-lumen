@@ -241,3 +241,66 @@ test("updating a comparison during an outage keeps the old warning and allows re
   await expect(dialog.getByText("需另行确认")).toBeVisible();
   expect(calls).toBe(3);
 });
+
+test("a student can check, question, save, download and reopen a scoped brief",async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  let asks=0;
+  await page.route("**/api/opportunities/assess",async route=>{
+    const request=OpportunityAssessmentRequest.parse(route.request().postDataJSON());
+    const i=tables.findIndex(t=>t.version.id===request.target.title.sourceVersionId);
+    const result=await assessOpportunity(tables[i]!,request,async()=>({assessments:[{
+      requirementId:request.requirements[0]!.id,status:i===0?"met":"violated",
+      interpretation:i===0?entails:denial("物理背景","No physics"),reason:i===0?"原文要求物理背景。":"这项明确排除物理背景。",
+      citations:["eligibility"],
+    }]}));
+    await route.fulfill({json:result});
+  });
+  await page.route("**/api/brief/ask",route=>{
+    asks++;
+    const body=route.request().postDataJSON();
+    expect(body.contexts).toHaveLength(1);
+    expect(JSON.stringify(body)).not.toContain("只保存在浏览器");
+    return route.fulfill({json:{passages:[{text:"这份材料列出了物理方向。",references:[body.contexts[0].number+".3"]}],
+      unanswered:["需要哪几门课程？"]}});
+  });
+  const {dialog,card}=await openTables(page,true);
+  for (const name of ["Alpha-1","Beta-1"]) await card(name).getByRole("checkbox",{name:"选择此机会"}).check();
+  await dialog.getByRole("button",{name:"评估所选机会"}).click();
+  await dialog.getByRole("button",{name:"生成研究简报"}).click();
+  const reader=page.getByRole("dialog",{name:"研究简报"});
+  await expect(reader.getByText(/先看判断有差异/)).toBeVisible();
+  expect(asks).toBe(0);
+  const sourceOne=reader.getByRole("button",{name:"原文 1.3",exact:true}).first();
+  await sourceOne.click();
+  const snapshot=page.getByRole("dialog",{name:"来源分析"});
+  await expect(snapshot.locator("mark")).toHaveCount(1);
+  await snapshot.getByRole("button",{name:"关闭",exact:true}).click();
+  await expect(snapshot).toBeHidden();
+  await reader.getByRole("textbox",{name:"我的决定与下一步"}).fill("只保存在浏览器");
+  await reader.getByRole("checkbox",{name:/追问包含来源 2/}).uncheck();
+  await reader.getByRole("textbox",{name:"向所选资料提问"}).fill("是否有明确的专业要求？");
+  await reader.getByRole("button",{name:"发送追问"}).click();
+  await expect(reader.getByText("这份材料列出了物理方向。")).toBeVisible();
+  await reader.getByRole("button",{name:"保存简报",exact:true}).click();
+  await expect(reader.getByText("已存本机")).toBeVisible();
+  const [download]=await Promise.all([page.waitForEvent("download"),reader.getByRole("button",{name:"下载简报"}).click()]);
+  expect(download.suggestedFilename()).toContain("研究简报");
+  await page.reload();
+  await page.getByText("已保存",{exact:true}).first().click();
+  await page.locator(".source-panel").getByRole("button",{name:/Alpha-1|Beta-1/}).first().click();
+  await expect(reader.getByRole("textbox",{name:"我的决定与下一步"})).toHaveValue("只保存在浏览器");
+  await expect(reader.getByText("这份材料列出了物理方向。")).toBeVisible();
+  await page.screenshot({animations:"disabled",path:"data/captures/ui-screenshots/brief-desktop.png"});
+  for (const width of [1015,390]) {
+    await page.setViewportSize({width,height:844});
+    for (const name of ["来源","追问","简报"]) {
+      await reader.getByRole("tab",{name,exact:true}).click();
+      await expect(reader.getByRole("button",{name:"返回任务"})).toBeInViewport();
+      expect(await reader.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    }
+    await page.screenshot({animations:"disabled",path:"data/captures/ui-screenshots/brief-"+width+".png"});
+  }
+  expect(asks).toBe(1);
+  await reader.getByRole("button",{name:"调整需求"}).click();
+  await expect(page.getByRole("textbox",{name:"你的目标与条件"})).toBeVisible();
+});
