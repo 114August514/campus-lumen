@@ -61,28 +61,28 @@ export function DecisionContent({brief,onQuote,wide,toggle,update,search}:{
 }) {
   const report=brief.synthesis;
   return <>
-    {report && <Box>
-      <Typography variant="h3" component="h1" sx={{mb:1.5}}>决策摘要</Typography>
+    {report && <Box sx={{p:2.25,bgcolor:"#F5F9FF",border:1,borderColor:"#D6E4F7",borderRadius:1.5}}>
+      <Typography variant="h4" component="h1" sx={{mb:1,color:"primary.dark"}}>决策摘要</Typography>
       <Typography component="div" variant="body1" sx={{fontSize:"1.02rem",lineHeight:1.8}}>
         {report.summary.text} <Citations refs={report.summary.refs} onQuote={onQuote}/>
       </Typography>
     </Box>}
     <DecisionTable brief={brief} wide={wide} {...(toggle?{toggle}:{})} onQuote={onQuote}/>
     {report && <>
-      <Box>
+      <Box sx={{p:2,bgcolor:"background.default",border:1,borderColor:"divider",borderRadius:1.5}}>
         <Typography variant="h4" component="h2" sx={{mb:1}}>优先行动</Typography>
-        {report.actions.map((a,i)=><Stack key={i} direction="row" spacing={0.5} sx={{py:1,alignItems:"flex-start"}}>
+        {report.actions.map((a,i)=><Stack key={i} direction="row" spacing={0.5} sx={{py:1,borderTop:i?1:0,borderColor:"divider",alignItems:"flex-start"}}>
           {update && <Checkbox size="small" sx={{p:0.5}} checked={brief.completed.includes(i)} slotProps={{input:{"aria-label":"完成行动 "+(i+1)}}}
             onChange={()=>update({completed:brief.completed.includes(i)?brief.completed.filter(n=>n!==i):[...brief.completed,i]})}/>}
           <Typography variant="body1" component="div">{i+1}. {a.text} <Citations refs={a.refs} onQuote={onQuote}/></Typography>
         </Stack>)}
       </Box>
-      {report.searches.length>0 && <Stack spacing={1.5}>
+      {report.searches.length>0 && <Stack spacing={1.25} sx={{p:2,bgcolor:"background.default",border:1,borderColor:"divider",borderRadius:1.5}}>
         <Typography variant="h4" component="h2">还需要查什么</Typography>
-        {report.searches.map((s,i)=><Box key={i}>
-          <Typography variant="body1">{s.question}</Typography>
+        {report.searches.map((s,i)=><Box key={i} sx={{pt:i?1:0,borderTop:i?1:0,borderColor:"divider"}}>
+          <Typography variant="body2" sx={{fontWeight:500}}>{s.question}</Typography>
           {search?<Button size="small" startIcon={<SearchRounded/>} onClick={()=>search(s.query)}
-            sx={{textAlign:"left",overflowWrap:"anywhere"}}>补查 · {s.query}</Button>:
+            sx={{mt:0.5,ml:-0.75,textAlign:"left",overflowWrap:"anywhere"}}>补查 · {s.query}</Button>:
             <Typography variant="body2" color="text.secondary">建议检索 · {s.query}</Typography>}
         </Box>)}
       </Stack>}

@@ -65,7 +65,7 @@ export const Brief=z.object({
   (!!b.reading?.files===(m.source.url===fileOrigin(m.source.versionId))) &&
   !(b.reading?.files && (b.reading.campus || b.investigation)) &&
   (b.mode==="reading" ? !!m.excerpts?.every(e=>e.sourceVersionId===m.source.versionId && e.end-e.start===e.quote.length) :
-    !m.excerpts) &&
+    !m.excerpts || (b.mode==="source" && m.excerpts.every(e=>e.sourceVersionId===m.source.versionId && e.end-e.start===e.quote.length))) &&
   (!m.target || (b.mode==="opportunity" && m.target.title.sourceVersionId===m.source.versionId)) &&
   (m.findings.length===b.requirements.length || (!m.findings.length && m.incomplete)) &&
   m.findings.every(f=>f.evidence.every(e=>e.sourceVersionId===m.source.versionId && e.end-e.start===e.quote.length)))),
@@ -85,12 +85,19 @@ function makeBrief(mode:Brief["mode"],goal:string,requirements:Brief["requiremen
 
 export function sourceBrief(goal:string,requirements:Brief["requirements"],results:{
   source:CandidateSource; comparison?:CandidateComparison|undefined;
-}[]) {
-  return makeBrief("source",goal,requirements,results.map(({source,comparison})=>({
-    name:source.title||source.url,
-    members:[{source,findings:comparison?.assessments??[],incomplete:!comparison ||
-      comparison.modelStatus==="unavailable" || comparison.textCoverage==="partial"}],
-  })));
+}[],extraEvidence?:Map<string,Evidence[]>) {
+  return makeBrief("source",goal,requirements,results.map(({source,comparison})=>{
+    const extras=[
+      ...(comparison?.warnings.flatMap(w=>w.evidence)??[]),
+      ...(extraEvidence?.get(source.versionId)??[]),
+    ].filter(e=>e.sourceVersionId===source.versionId && e.end-e.start===e.quote.length && e.quote.length<=800);
+    const deduped=[...new Map(extras.map(e=>[e.start+"-"+e.end,e])).values()].slice(0,16);
+    return {
+      name:source.title||source.url,
+      members:[{source,findings:comparison?.assessments??[],...(deduped.length?{excerpts:deduped}:{}),
+        incomplete:!comparison || comparison.modelStatus==="unavailable" || comparison.textCoverage==="partial"}],
+    };
+  }));
 }
 
 export function opportunityBrief(goal:string,value:OpportunityCheckpoint,run:AssessmentRun) {
@@ -127,9 +134,14 @@ const sourceContext=z.object({mode:z.literal("source"),versionId:CandidateSource
 const namedContext=z.object({mode:z.literal("opportunity"),target:AssessmentTarget}).strict();
 const Context=z.object({number:z.int().min(1).max(16),data:z.discriminatedUnion("mode",[sourceContext,namedContext])}).strict();
 export type Context=z.infer<typeof Context>;
+export const BriefHistoryTurn=z.object({
+  question:z.string().trim().min(1).max(1200),
+  answer:z.string().trim().min(1).max(2000),
+}).strict();
 export const BriefQuestion=z.object({
   question:z.string().trim().min(1).max(1200),
   contexts:z.array(Context).min(1).max(16),
+  history:z.array(BriefHistoryTurn).max(6).optional(),
 }).strict().refine(q=>new Set(q.contexts.map(c=>c.number)).size===q.contexts.length &&
   new Set(q.contexts.map(c=>c.data.mode)).size===1,"Mixed or repeated context");
 export type BriefQuestion=z.infer<typeof BriefQuestion>;
@@ -146,7 +158,8 @@ export function passages({number,data}:Context) {
 export function briefSources(brief:Brief) {
   return brief.choices.flatMap(choice=>choice.members.map(member=>({member,name:choice.name}))).map(({member,name},i)=>{
     const number=i+1;
-    const excerpts=member.excerpts??[...new Map(member.findings.flatMap(f=>f.evidence).map(e=>[e.start+"-"+e.end,e])).values()];
+    const combined=[...member.findings.flatMap(f=>f.evidence),...(member.excerpts??[])];
+    const excerpts=[...new Map(combined.map(e=>[e.start+"-"+e.end,e])).values()].slice(0,36);
     const context:Context|undefined=member.target ? {number,data:{mode:"opportunity",target:member.target}} :
       brief.mode!=="opportunity" && excerpts.length ? {number,data:{mode:"source",versionId:member.source.versionId,excerpts}} : undefined;
     return {member,name,number,context,quotes:context?passages(context):[]};

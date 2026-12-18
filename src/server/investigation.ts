@@ -58,7 +58,8 @@ export function investigator({model,search,content,store,read}:Services):Investi
               signal.throwIfAborted();
               const query=plan.queries[rounds.length]!;
               await send({kind:"progress",label:"第 "+(rounds.length+1)+" 轮检索 · "+focus});
-              const result=await search.search({query,limit:6,signal,excludeDomains:personal,objective:"Prefer independent primary sources and official documentation."});
+              const result=await search.search({query,limit:6,signal,excludeDomains:personal,
+                objective:("Prefer recent official primary sources and authoritative documentation for: "+focus).slice(0,400)});
               const chosen=[];
               for (const r of result.results) {
                 if(!URL.canParse(r.url))continue;

@@ -91,4 +91,20 @@ describe("intent proposals", () => {
       expect(result).toEqual(groundIntentDraft(text, draft));
     } finally { server.stop(true); }
   });
+
+  test("groundIntentDraft preserves quotes and newlines inside serialized chatContext JSON", () => {
+    const profile = '中科大"少院"大三\nGPA 3.7/4.3';
+    const latest = '寻找"人工智能"方向暑研\n免学费优先';
+    const serialized = JSON.stringify({ goal: "", profile, conditions: [], history: [], latest });
+    const result = groundIntentDraft(serialized, {
+      goal: "人工智能暑研",
+      background: [profile],
+      information: ['寻找"人工智能"方向暑研'],
+      suggestions: [{ description: "免学费优先", suggestedImportance: "soft", userQuote: "免学费优先" }],
+      questions: [],
+    });
+    expect(result.background).toEqual([profile]);
+    expect(result.information).toEqual(['寻找"人工智能"方向暑研']);
+    expect(result.suggestions[0]?.userQuote).toBe("免学费优先");
+  });
 });

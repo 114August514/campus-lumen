@@ -115,11 +115,11 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
           {p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={locate}/>
         </Typography>
       </Stack>)}
-      {answer.unanswered.length>0 && <Stack spacing={1}>
+      {answer.unanswered.length>0 && <Stack spacing={1.25} sx={{p:2,bgcolor:"background.default",border:1,borderColor:"divider",borderRadius:1.5}}>
         <Typography variant="h4" component="h2">还需核实</Typography>
-        {answer.unanswered.map((q,i)=><Box key={i}>
-          <Typography>{q}</Typography>
-          {!campus && !files && <Button size="small" onClick={()=>search(q)}>核对检索词并补查</Button>}
+        {answer.unanswered.map((q,i)=><Box key={i} sx={{pt:i?1:0,borderTop:i?1:0,borderColor:"divider"}}>
+          <Typography variant="body2">{q}</Typography>
+          {!campus && !files && <Button size="small" sx={{mt:0.5,ml:-0.75}} onClick={()=>search(q)}>核对检索词并补查</Button>}
         </Box>)}
       </Stack>}
       <TextField variant="standard" label="我的笔记" multiline minRows={1} value={brief.note} onChange={e=>update({note:e.target.value})}
@@ -220,14 +220,14 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
       <Stack direction="row" sx={{alignItems:"center",gap:{xs:0.25,sm:1}}}>
         <Tooltip title="返回任务"><IconButton aria-label="返回任务" onClick={close}><ArrowBackRounded fontSize="small"/></IconButton></Tooltip>
         <Typography id="brief-heading" variant="subtitle1" component="h2" sx={{flex:1}}>{briefType(brief)}</Typography>
-        <Typography role="status" variant="caption" sx={{color:"text.secondary"}}>{w.dirty?"未保存":"已存本机"}</Typography>
+        <Typography role="status" variant="caption" sx={{color:w.dirty?"warning.main":"success.main",fontWeight:500,whiteSpace:"nowrap"}}>{w.dirty?"未保存":"已存本机"}</Typography>
         <Tooltip title={brief.reading?"修改问题和来源":"调整需求"}>
           <IconButton aria-label={brief.reading?"修改问题和来源":"调整需求"} onClick={()=>{close();onAdjust();}}>
             <EditOutlined fontSize="small"/>
           </IconButton>
         </Tooltip>
         <Tooltip title="下载 Markdown 文件"><IconButton aria-label={brief.reading?"下载成果":"下载简报"} onClick={()=>downloadBrief(brief)}><DownloadRounded fontSize="small"/></IconButton></Tooltip>
-        <Button variant="contained" size="small" sx={{minWidth:56}} aria-label={brief.reading?"保存成果":"保存简报"} onClick={w.save} disabled={!w.dirty}>保存</Button>
+        <Button variant="contained" size="small" sx={{minWidth:64}} aria-label={brief.reading?"保存成果":"保存简报"} onClick={w.save} disabled={!w.dirty}>{w.dirty?"保存":"已保存"}</Button>
       </Stack>
       {w.error && <Alert severity="warning">{w.error}</Alert>}
     </>} panels={{
@@ -239,7 +239,7 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
       questions:(brief.reading?.campus||brief.reading?.files)?<Box sx={{pt:2}}>
         <Button variant="outlined" onClick={()=>{close();onAdjust();}}>{brief.reading?.files?"继续查找项目文件":"继续检索校内资料"}</Button>
       </Box>:<BriefQuestions brief={brief} contexts={contexts} onQuote={locate}
-        onAppend={turn=>w.update({turns:[...brief.turns,turn]})}/>,
+        onAppend={w.appendTurn}/>,
     }}/>
   </Dialog>;
 }

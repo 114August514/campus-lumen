@@ -17,7 +17,7 @@ import { CHECKPOINT_KEY, restoreCheckpoint, createCheckpoint } from "./workspace
 import { BriefReader } from "./BriefReader";
 import { useBrief } from "./useBrief";
 import { OpportunityDialog } from "./OpportunityWorkspace";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -96,6 +96,7 @@ function Workspace({projects}: {projects:Projects}) {
   const taskActions=useRef<HTMLDivElement>(null);
   const [editingProject,setEditingProject]=useState(false);
   const historyReady=useRef(false);
+  const restoring=useRef(Boolean(initial));
   const lastWrite=useRef("");
   const savedProgress=localKey(CHECKPOINT_KEY,project.id);
   const muiTheme = useTheme();
@@ -128,7 +129,17 @@ function Workspace({projects}: {projects:Projects}) {
   },[]);
   const requirements = useRequirementWorkspace();
   const comparison = useComparison();
-  const brief=useBrief(comparison,requirements,project.id);
+  const extraEvidence=useMemo(()=>{
+    const map=new Map<string,import("./domain").Evidence[]>();
+    for (const item of batchResults) {
+      const id=item.source?.sourceVersionId;
+      if (!id || !item.extraction?.proposals.length) continue;
+      const ev=item.extraction.proposals.flatMap(p=>p.evidence);
+      if (ev.length) map.set(id,[...(map.get(id)??[]),...ev]);
+    }
+    return map;
+  },[batchResults]);
+  const brief=useBrief(comparison,requirements,project.id,extraEvidence);
   const reveal=(tab:ContextTab)=>{
     setContextTab(tab);
     if((tab==="comparison" || tab==="sources") && !comparison.sources.length && !comparison.refreshing) void comparison.refresh();
@@ -223,7 +234,14 @@ function Workspace({projects}: {projects:Projects}) {
     historyReady.current=true;
   },[]);
   useEffect(()=>{
-    if(!historyReady.current||!project.keepHistory||state===lastWrite.current||searchState==="loading")return;
+    if(!historyReady.current)return;
+    if(restoring.current){
+      // First render after async restore populates state; sync baseline without overwriting task timestamp.
+      lastWrite.current=state;
+      restoring.current=false;
+      return;
+    }
+    if(!project.keepHistory||state===lastWrite.current||searchState==="loading")return;
     if(!messages.length && !requirements.text && !brief.dirty && !brief.active && !searchResults.length)return;
     lastWrite.current=state;
     try {
@@ -253,7 +271,8 @@ function Workspace({projects}: {projects:Projects}) {
     const goal = (input ?? composer).trim();
     if (!goal || goal.length > 8000 || requirements.loading || comparison.loading) return;
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
-    // Explicit task start; do not submit a live web search containing personal constraints.
+    // Explicit task start; clear any prior task brief so old actions never bleed into the new conversation.
+    brief.reset();
     setSelectedSource(null);setSourcesVisible(false);
     void converse(goal,[]);
     void comparison.refresh();
@@ -497,7 +516,7 @@ function Workspace({projects}: {projects:Projects}) {
                 </Stack>
                 <Box ref={taskActions}/>
                 {searchState==="loading" && <Button sx={{alignSelf:"flex-start"}} onClick={stopSearch}>停止搜索</Button>}
-                {showPlan && <Stack spacing={1.5} className="focus-preview">
+                {showPlan && <Stack spacing={1.5} className="focus-preview plan-surface">
                   {requirements.loading && <Stack direction="row" sx={{alignItems:"center",gap:1}}>
                     <CircularProgress size={16}/><Typography role="status">正在梳理你的问题…</Typography>
                     <Button size="small" onClick={requirements.cancel}>停止分析</Button>

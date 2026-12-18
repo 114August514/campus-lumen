@@ -146,3 +146,36 @@ test("one authorized synthesis excludes private content, validates references an
   report.summary={...statement,refs:["E8.1"]};
   expect((await post(data)).status).toBe(502);
 });
+
+test("brief follow-up forwards recent history while keeping strict evidence citation checks",async()=>{
+  const capture=createSourceVersionFromText({url:"https://example.edu/summer",title:"暑研通知",kind:"public-discovery"},
+    "本项目免学费，实习期为六星期，截止时间为5月10日。");
+  const excerpt={sourceVersionId:capture.version.id,start:0,end:26,quote:capture.version.content};
+  let seenHistory:unknown;
+  const app=createApp({
+    sourceStore:{get:async id=>id===capture.version.id?capture:null,save:async()=>({created:false})},
+    briefResponder:async input=>{
+      seenHistory=input.history;
+      return {passages:[{text:"报名截止时间为5月10日。",references:["1.1"]}],unanswered:[]};
+    },
+  });
+  const response=await app.request("/api/brief/ask",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({
+      question:"那刚才说的那个项目什么时候截止？",
+      history:[{question:"这个项目收学费吗？",answer:"该项目免学费，为期六周。"}],
+      contexts:[{number:1,data:{mode:"source",versionId:capture.version.id,excerpts:[excerpt]}}],
+    })});
+  expect(response.status).toBe(200);
+  expect(seenHistory).toEqual([{question:"这个项目收学费吗？",answer:"该项目免学费，为期六周。"}]);
+
+  const brief=sourceBrief("暑研比较",[{id:"c1",description:"免学费",origin:"user",importance:"hard"}],
+    [{source:{versionId:capture.version.id,url:capture.source.url,title:capture.source.title,acquiredAt:capture.version.acquiredAt},
+      comparison:{source:{versionId:capture.version.id,url:capture.source.url,title:capture.source.title,acquiredAt:capture.version.acquiredAt},
+        modelStatus:"complete",textCoverage:"full",warnings:[],
+        assessments:[{requirement:{id:"c1",description:"免学费",origin:"user",importance:"hard"},status:"met",reason:"免学费",
+          evidence:[{sourceVersionId:capture.version.id,start:0,end:6,quote:"本项目免学费"}]}]}}],
+    new Map([[capture.version.id,[{sourceVersionId:capture.version.id,start:7,end:15,quote:"实习期为六星期，"}]]]));
+  const quotes=briefSources(brief)[0]!.quotes.map(q=>q.evidence.quote);
+  expect(quotes).toContain("本项目免学费");
+  expect(quotes).toContain("实习期为六星期，");
+});

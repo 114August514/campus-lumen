@@ -23,7 +23,11 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
     setError("已停止等待回答，问题已保留。");
   }
   async function ask() {
-    const request=BriefQuestion.safeParse({question,contexts});
+    const history=brief.turns.slice(-4).map(t=>({
+      question:t.question,
+      answer:(t.answer.passages.map(p=>p.text).join("；") || t.answer.unanswered.join("；")).slice(0,1800),
+    })).filter(t=>t.answer);
+    const request=BriefQuestion.safeParse({question,contexts,...(history.length?{history}:{})});
     if (!request.success || tooLong || busy || brief.turns.length>=30) return;
     asked.current=true;
     const controller=new AbortController();
@@ -76,7 +80,7 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
             disabled={!question.trim()||blocked}><ArrowUpwardRounded fontSize="small"/></IconButton></Box>}
       </Stack>
       <Typography variant="caption" component="p" sx={{color:"text.secondary",mt:1,textAlign:"center"}}>
-        只发送本次问题和 {contexts.length} 份资料的标题与引文，不发送笔记。
+        发送本次问题{brief.turns.length?"、最近追问上下文":""}和 {contexts.length} 份资料的标题与引文，不发送笔记。
       </Typography>
     </Box>
   </>;
