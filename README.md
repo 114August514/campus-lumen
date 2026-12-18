@@ -176,3 +176,17 @@ includes selected evidence excerpts and can grow with long listings.
 
 See [evidence scope](docs/adr/0007-opportunity-evidence.md) and
 [resolution experiments](docs/experiments/opportunity-resolution.md).
+
+## Opportunity assessment (Sprint 2)
+
+In 需求 confirm hard conditions or preferences. In the opportunity dialog,
+select up to four individual or explicitly grouped opportunities. For prose,
+first expand the evidence and confirm the attribution of the quotations.
+Choose 评估所选机会 to send the selected excerpts and confirmed conditions to
+the configured model. Unknown questions remain local. Each reason links back
+to its own saved version. Conflicts and missing information remain visible.
+This is a provisional comparison with no automatic exclusion.
+
+Use 取消机会评估 to stop and 继续未完成的机会评估 to retry interrupted,
+failed or model-unavailable members. Save and restore the workspace explicitly.
+Changed inputs require a fresh assessment. See [ADR 0008](docs/adr/0008-scoped-assessment.md).

@@ -100,11 +100,12 @@ export function useComparison() {
   }
   function checkpoint(): ComparisonCheckpoint {
     const opportunity=opportunities.checkpoint();
-    return {sources,selected,results,evaluatedRequirements,...(opportunity?{opportunity}:{})};
+    const opportunityAssessment = opportunities.assessment.state;
+    return {sources,selected,results,evaluatedRequirements,...(opportunity?{opportunity,opportunityAssessment}:{})};
   }
   function restore(value: ComparisonCheckpoint) {
     opportunities.reset(); cancel(); listRequest.current?.abort(); setRefreshing(false); setError(""); setOpen(false);
-    opportunities.restore(value.opportunity);
+    opportunities.restore(value.opportunity,value.opportunityAssessment);
     setSources(value.sources); setSelected(value.selected); setEvaluatedRequirements(value.evaluatedRequirements);
     setResults(value.results.map(r => r.state === "pending" ? {...r,state:"cancelled"} : r));
   }
@@ -124,7 +125,7 @@ export function ComparisonPanel({ workspace: w, requirements }: {workspace: Comp
       <FormControlLabel control={<Checkbox checked={w.selected.includes(s.versionId)} disabled={w.loading || (!w.selected.includes(s.versionId) && w.selected.length >= 4)} onChange={() => w.toggle(s.versionId)} />}
         label={<Box><Typography variant="body2">{s.title}</Typography><Typography variant="caption" color="text.secondary">{s.acquiredAt.slice(0,10)} 获取</Typography></Box>}/>
     </Paper>)}
-    <Button variant="outlined" disabled={w.loading||w.opportunities.loading||!w.selected.length} onClick={()=>w.opportunities.run(w.selected)}>识别实际机会</Button>
+    <Button variant="outlined" disabled={w.loading||w.opportunities.loading||w.opportunities.assessment.loading||!w.selected.length} onClick={()=>w.opportunities.run(w.selected)}>识别实际机会</Button>
     {(w.opportunities.result||w.opportunities.loading)&&<Button onClick={()=>w.opportunities.setOpen(true)}>查看机会识别结果</Button>}
     <Button variant="contained" disabled={w.loading || !w.selected.length || !requirements.length || requirements.length > 12} onClick={() => w.run(requirements)}>开始候选比较</Button>
     {w.results.length > 0 && <Button onClick={() => w.setOpen(true)}>查看最近比较</Button>}

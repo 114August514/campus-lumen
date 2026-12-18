@@ -1,3 +1,5 @@
+import { useOpportunityAssessment } from "./useOpportunityAssessment";
+import type { AssessmentWorkspace } from "./opportunity-assessment";
 import { useEffect, useRef, useState } from "react";
 import { appendOpportunityPage, canGroupAliases, mentionKey, OpportunityResolution, resolutionMentions, type OpportunityCheckpoint,
   type OpportunityReview } from "./opportunities";
@@ -8,6 +10,7 @@ function toggle(keys: string[], key: string) {
 
 export function useOpportunityResolution() {
   const [value, setValue] = useState<OpportunityCheckpoint>();
+  const assessment = useOpportunityAssessment(value);
   const [aliasKeys, setAliasKeys] = useState<string[]>([]);
   const [loading,setLoading] = useState(false);
   const [error,setError] = useState("");
@@ -15,7 +18,12 @@ export function useOpportunityResolution() {
   const active = useRef<AbortController|null>(null);
   useEffect(()=>()=>active.current?.abort(),[]);
 
-  function restore(saved?: OpportunityCheckpoint) {
+  function replace(next:OpportunityCheckpoint) {
+    assessment.reconcile(next);
+    setValue(next);
+  }
+  function restore(saved?: OpportunityCheckpoint, evaluation?:AssessmentWorkspace) {
+    assessment.restore(evaluation);
     active.current?.abort();
     setLoading(false);
     setValue(saved);
@@ -29,7 +37,7 @@ export function useOpportunityResolution() {
     setError("已取消本次识别；此前结果仍保留。");
   }
   async function run(versionIds:string[], cursor?: number) {
-    if (!versionIds.length || versionIds.length > 4) return;
+    if (assessment.loading || !versionIds.length || versionIds.length > 4) return;
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
@@ -49,10 +57,10 @@ export function useOpportunityResolution() {
       const parsed = OpportunityResolution.parse(await response.json());
       if (JSON.stringify(parsed.versionIds)!==JSON.stringify(versionIds)) throw new Error("Source mismatch");
       if (controller.signal.aborted) return;
-      if (cursor && value) setValue(appendOpportunityPage(value,parsed));
+      if (cursor && value) replace(appendOpportunityPage(value,parsed));
       else {
         if (value && parsed.sources.every(s=>s.state==="failed")) throw new Error("Resolution failed");
-        setValue({resolution:parsed,reviews:{}});
+        replace({resolution:parsed,reviews:{}});
       }
       setAliasKeys([]);
     } catch {
@@ -72,22 +80,22 @@ export function useOpportunityResolution() {
     const reviews = {...value.reviews};
     if (decision===null) delete reviews[id];
     else reviews[id] = decision;
-    setValue({...value,reviews});
+    replace({...value,reviews});
     setAliasKeys([]);
   }
   function link() {
     if (!value || !canLink) return;
-    setValue({...value,aliases:[...(value.aliases??[]),selected.map(mentionKey)]});
+    replace({...value,aliases:[...(value.aliases??[]),selected.map(mentionKey)]});
     setAliasKeys([]);
   }
   function unlink(id: string) {
-    if (value) setValue({...value,aliases:(value.aliases??[]).filter(keys=>!keys.includes(id))});
+    if (value) replace({...value,aliases:(value.aliases??[]).filter(keys=>!keys.includes(id))});
   }
   function accept(id: string) {
-    if (value) setValue({...value,accepted:toggle(value.accepted??[],id)});
+    if (value) replace({...value,accepted:toggle(value.accepted??[],id)});
   }
   return {
-    result:value?.resolution, value, review, checkpoint:()=>value, restore, loading, error, open, setOpen, run, cancel,
+    assessment, busy:loading || assessment.loading, result:value?.resolution, value, review, checkpoint:()=>value, restore, loading, error, open, setOpen, run, cancel,
     reset:()=>restore(), linked, aliasKeys, selectAlias:(id:string)=>setAliasKeys(toggle(aliasKeys,id)),
     canLink, link, unlink, accept,
   };
