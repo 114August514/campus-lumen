@@ -1,6 +1,7 @@
 import { BriefQuestion } from "../brief";
 import type { BriefResponder } from "../ai/brief";
-import { askBrief, InvalidBriefEvidence } from "./brief";
+import { ZodError } from "zod";
+import { askBrief, InvalidBriefEvidence, InvalidBriefReference } from "./brief";
 import { scopeReceipts, type ScopeReceipts } from "./scope-receipts";
 import type { OpportunityAssessor } from "../ai/opportunity-assessment";
 import { OpportunityAssessmentRequest, type OpportunityAssessment } from "../opportunity-assessment";
@@ -103,7 +104,10 @@ export function createApp(dependencies: AppDependencies = {}) {
       return context.json(await askBrief(parsed.data,getSnapshot,receipts,dependencies.briefResponder,context.req.raw.signal));
     } catch (error) {
       if (error instanceof InvalidBriefEvidence) return context.json({error:"Cannot verify selected evidence"},422);
-      return context.json({error:"No verifiable answer returned"},502);
+      const code=error instanceof InvalidBriefReference ? "uncited" :
+        error instanceof ZodError ? "invalid-answer" :
+        error instanceof Error && error.name==="TimeoutError" ? "timeout" : "upstream";
+      return context.json({error:"No verifiable answer returned",code},502);
     }
   });
 

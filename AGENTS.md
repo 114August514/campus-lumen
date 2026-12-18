@@ -87,3 +87,17 @@ Google Drive and Material. Then follow this sequence.
 
 Keep the evidence and implementation constraints reusable. Never substitute
 memory for observed references or copy another product's branding.
+
+
+## Defense First — 答辩交付优先
+
+For the competition, prioritize one complete, credible student demonstration
+over isolated capability improvements. The first screen, the steps a judge
+can observe and the final cited, actionable brief are the acceptance surface.
+Protect privacy, evidence integrity and user control throughout.
+
+Keep a dated case, captured browser results, timings, known failures and an
+explicitly labelled offline replay. Distinguish new service calls, historical
+recordings and simulated inputs on screen and in the presentation. Rehearse
+the video fallback without network access. Record non-blocking refinements
+as issues so the demo is not held up by edge-case optimization.

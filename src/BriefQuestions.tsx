@@ -30,8 +30,14 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
     try {
       const response=await fetch("/api/brief/ask",{method:"POST",headers:{"content-type":"application/json"},
         signal:controller.signal,body:JSON.stringify(request.data)});
-      if (!response.ok) throw new Error(response.status===422?"所选引文已无法核对，请重新获取资料或取消勾选该来源。":
-        response.status===503?"模型暂不可用。仍可阅读简报、查看原文和下载。":"没有收到可核对的回答。请稍后重试。");
+      if (!response.ok) {
+        const problem=await response.json().catch(()=>({})) as {code?:string};
+        throw new Error(response.status===422?"所选引文已无法核对，请重新获取资料或取消勾选该来源。":
+          response.status===503?"模型暂不可用。仍可阅读简报、查看原文和下载。":
+          problem.code==="uncited"?"回答引用了未选资料，已拦截。请缩小问题范围后重试。":
+          problem.code==="invalid-answer"?"回答结构不完整，请重试本次提问。":
+          problem.code==="timeout"?"等待回答超时，可以重试本次提问。":"没有收到可核对的回答。请稍后重试。");
+      }
       const answer=Answer.parse(await response.json());
       if (!validAnswer(answer,contexts)) throw new Error("回答引用了未选来源，请重试。");
       if (controller.signal.aborted) return;

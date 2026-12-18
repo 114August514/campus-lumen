@@ -7,6 +7,7 @@ import { verifiesTarget } from "./opportunity-assessment";
 import type { ScopeReceipts } from "./scope-receipts";
 
 export class InvalidBriefEvidence extends Error {}
+export class InvalidBriefReference extends Error {}
 
 export async function askBrief(request:BriefQuestion,read:(id:string)=>Promise<Capture|null|undefined>,
   receipts:ScopeReceipts,respond:BriefResponder,signal?:AbortSignal) {
@@ -33,6 +34,6 @@ export async function askBrief(request:BriefQuestion,read:(id:string)=>Promise<C
   signal?.throwIfAborted();
   const answer=Answer.parse(await respond({question:request.question,sources},signal));
   signal?.throwIfAborted();
-  if (!validAnswer(answer,request.contexts)) throw new Error("Unrecognized citation");
+  if (!validAnswer(answer,request.contexts)) throw new InvalidBriefReference();
   return answer;
 }
