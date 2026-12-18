@@ -79,10 +79,11 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
     });
 
     test("reviewed aliases of the same competition preserve both real sources",async({page})=>{
-      const {dialog}=await begin(page,["允许个人报名"],[
+      const notices=[
         {name:/USTC 3D printing competition/u,id:versions.competition},
         {name:/3D 打印创新设计大赛校级公告/u,id:versions.announcement},
-      ]);
+      ];
+      const {dialog}=await begin(page,["允许个人报名"],notices);
       await expect(dialog.getByText(/2 个当前独立候选/)).toBeVisible();
       await expect(dialog.getByRole("checkbox",{name:"选择此机会"})).toHaveCount(0);
       const expand=dialog.getByRole("button",{name:"查看岗位证据"});
@@ -100,7 +101,35 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
       const answers=dialog.locator('[aria-label="机会级评估"]');
       await expect(answers.getByText(/允许个人报名 · 硬性条件 · 可能符合/)).toBeVisible({timeout:45_000});
       await expect(answers.getByRole("link")).toHaveCount(2);
-      await expect(answers.getByRole("button",{name:"定位原文"})).toHaveCount(2);
+      // Each notice may cite multiple applicable clauses. Open every citation
+      // and match its displayed range against the correct immutable version.
+      for (const notice of notices) {
+        const block=answers.getByRole("link",{name:notice.name}).locator("..");
+        const buttons=block.getByRole("button",{name:"定位原文"});
+        await expect(buttons.first()).toBeVisible();
+        const quotes:string[]=[];
+        for (const button of await buttons.all()) {
+          const box=button.locator("..");
+          const range=await box.getByText(/^原文 \d+–\d+$/u).textContent();
+          const [start,end]=range!.match(/\d+/gu)!.map(Number);
+          const quote=await box.locator("p").textContent();
+          const [response]=await Promise.all([
+            page.waitForResponse(r=>r.url().endsWith("/api/sources/local/"+notice.id)),
+            button.click(),
+          ]);
+          expect(response.ok()).toBe(true);
+          const data=await response.json() as {versionId:string;content:string};
+          expect(data.versionId).toBe(notice.id);
+          expect(quote).toBe(data.content.slice(start,end));
+          quotes.push(quote!);
+          const reader=page.getByRole("dialog",{name:"来源分析"});
+          await expect(reader.locator("mark")).toHaveText(quote!);
+          await expect(reader.locator("mark")).toBeInViewport();
+          await reader.getByRole("button",{name:"关闭",exact:true}).click();
+          await expect(reader).toBeHidden();
+        }
+        expect(quotes.some(q=>q.includes("个人报名"))).toBe(true);
+      }
       await page.screenshot({animations:"disabled",path:"data/captures/ui-screenshots/live-alias.png"});
     });
   });

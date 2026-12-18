@@ -54,18 +54,33 @@ export function confirmedConditions(requirements:Requirement[]) {
 export const ScopedRow = Match.extend({basis:z.enum(["guardrail","model","unknown"])});
 export type ScopedRow = z.infer<typeof ScopedRow>;
 
+/** Two labels can point to the same passage. Count its version and
+ * coordinates once, regardless of how many names the model gave it. */
+export function distinctCitations(target:AssessmentTarget, keys:Citation[]) {
+  const seen=new Set<string>();
+  return keys.filter(key=>{
+    const span=evidenceOf(target,key);
+    if (!span) return false;
+    const id=[span.sourceVersionId,span.start,span.end].join(":");
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
 export function validCitations(target:AssessmentTarget, row:z.infer<typeof Match>) {
+  if (distinctCitations(target,row.citations).length!==row.citations.length) return false;
   const excerpts = row.citations.map(id=>evidenceOf(target,id));
-  if (excerpts.some(e=>!e) || new Set(row.citations).size !== excerpts.length) return false;
   if (row.status==="unknown") return true;
   return row.status==="conflicting" ? new Set(excerpts.map(e=>e?.quote)).size>=2 : excerpts.length>0;
 }
 
-export const OpportunityAssessment = z.object({
+const AssessmentRecord = z.object({
   request:OpportunityAssessmentRequest,
   modelStatus:z.enum(["complete","partial","unavailable","not-needed"]),
   rows:z.array(ScopedRow).min(1).max(12),
-}).strict().refine(v => v.rows.length===v.request.requirements.length && v.rows.every((row,index)=>
+}).strict();
+export const OpportunityAssessment = AssessmentRecord.refine(v => v.rows.length===v.request.requirements.length && v.rows.every((row,index)=>
   row.requirementId===v.request.requirements[index]?.id && validCitations(v.request.target,row) &&
   (row.basis!=="unknown" || row.status==="unknown") && (v.modelStatus==="complete" || v.modelStatus==="partial" || row.basis!=="model") &&
   (v.modelStatus!=="not-needed" || row.basis==="guardrail")),
@@ -81,10 +96,24 @@ export function aggregateStatus(statuses: (MatchStatus | undefined)[]): MatchSta
 }
 
 const ids = z.array(z.string().min(1)).max(4).refine(values=>new Set(values).size===values.length);
+// Older checkpoints could cite one passage under different field names.
+// Keep a single copy only for identical spans. Missing keys, repeated keys
+// and conflicts without distinct evidence still fail normal validation.
+const StoredAssessment = AssessmentRecord.transform(value=>{
+  for (const row of value.rows) {
+    const keys=row.citations;
+    if (keys.length<2 || new Set(keys).size!==keys.length) continue;
+    const spans=keys.map(key=>evidenceOf(value.request.target,key));
+    if (spans.some(span=>!span)) continue;
+    row.citations=keys.filter((_,i)=>spans.findIndex(other=>other!.start===spans[i]!.start &&
+      other!.end===spans[i]!.end && other!.quote===spans[i]!.quote)===i);
+  }
+  return value;
+}).pipe(OpportunityAssessment);
 const MemberResult = z.object({
   key:z.string().min(1),
   state:z.enum(["pending","completed","failed","interrupted"]),
-  assessment:OpportunityAssessment.optional(),
+  assessment:StoredAssessment.optional(),
 }).refine(r=>(r.state==="completed")===Boolean(r.assessment));
 export type MemberResult = z.infer<typeof MemberResult>;
 export const AssessmentRun = z.object({

@@ -6,7 +6,7 @@ import { deriveOpportunityCandidates, mentionKey, OpportunityCheckpoint, Opportu
 import { aggregateStatus, evidenceOf, matchesRequest, OpportunityAssessment, targetFor, type Citation, type MatchStatus } from "../../src/opportunity-assessment";
 import { createCheckpoint, restoreCheckpoint } from "../../src/workspace-checkpoint";
 import { checkTables } from "./tables";
-import { provider } from "./provider";
+import { provider, type RunMode } from "./provider";
 import { snapshot, versions, type Scenario } from "./versions";
 
 const condition=(id:string,description:string):Requirement=>({id,description,importance:"hard",origin:"user"});
@@ -24,7 +24,7 @@ const checks = [
   {name:"announcement", title:/3D打印创新设计大赛/u, requirements:[individual,deadline]},
 ] satisfies {name:Scenario; title:RegExp; requirements:Requirement[]}[];
 
-async function exercise(mode:"--live"|"--replay",directory?:string) {
+async function exercise(mode:RunMode,directory?:string) {
   const table=await checkTables();
   const captures=await Promise.all([snapshot("complete"),...checks.map(c=>snapshot(c.name))]);
   const gateway=await provider(mode,directory);
@@ -143,7 +143,7 @@ async function exercise(mode:"--live"|"--replay",directory?:string) {
     if (afterRestore.some(status=>status!=="met")) failed.push("competition: restored status mismatch");
     console.log(JSON.stringify({manualGroup:"competition",afterRestore}));
   }
-  console.log(JSON.stringify({mode,elapsedMs:Math.round(performance.now()-start),firstMs,modelCalls:mode==="--live"?gateway.count():0,
+  console.log(JSON.stringify({mode,elapsedMs:Math.round(performance.now()-start),firstMs,...gateway.stats(),
     answers:answers.size,checked,failed}));
   if (failed.length || answers.size!==8) process.exitCode=1;
 }
@@ -151,8 +151,8 @@ async function exercise(mode:"--live"|"--replay",directory?:string) {
 const [mode,directory]=process.argv.slice(2);
 try {
   if (!mode || mode==="--tables") await checkTables();
-  else if (mode==="--live" || mode==="--replay") await exercise(mode,directory);
-  else throw new Error("Expected --tables, --live or --replay");
+  else if (mode==="--live" || mode==="--replay" || mode==="--live-missing") await exercise(mode,directory);
+  else throw new Error("Expected --tables, --live, --live-missing or --replay");
 } catch (error) {
   console.error(error instanceof Error ? error.message.slice(0,180) : "Acceptance check failed");
   process.exitCode=1;

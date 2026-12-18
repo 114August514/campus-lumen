@@ -14,7 +14,7 @@ the same PDF are different immutable versions of a single source.
 
 | Case | Public source | Version prefix | Check |
 | --- | --- | --- | --- |
-| Positions | [Westlake 2026 PDF](https://en.westlake.edu.cn/PDF/2026Summer_Research_Internship_Opportunities.pdf) | `04577105`, `25b0d6bd` | Partial vs full, 5 pages each |
+| Positions | [Westlake 2026 PDF](https://en.westlake.edu.cn/PDF/2026Summer_Research_Internship_Opportunities.pdf) | `04577105`, `25b0d6bd` | Partial and full versions, 5 extraction requests each |
 | Research | [FuSEP](https://fusep.ustc.edu.cn/fusep/) | `381dfb8c` | Fees and local-student uncertainty |
 | Historical | [USTC notice](https://www.teach.ustc.edu.cn/notice/notice-teaching/20163.html) | `d0ecb9e4` | Different summer, second-year eligibility |
 | Internship | [Technical studentship](https://careers.cern/jobs/tsc-co/) | `c1a02b52` | Study duration at selection |
@@ -52,6 +52,8 @@ bun run experiment:opportunities
 bun run experiment:opportunities --live
 # Use the directory name printed by that run, with no model or search calls
 bun run experiment:opportunities --replay opportunity-run-XXXXXX
+# Opt in to model calls only for missing inputs, preserving the original run
+bun run experiment:opportunities --live-missing opportunity-run-XXXXXX
 # Separate opt-in real Chromium workflow with configured model
 CAMPUS_LUMEN_LIVE_OPPORTUNITIES=1 bun run test:e2e --workers=1 e2e/opportunities.live.spec.ts
 ```
@@ -61,8 +63,11 @@ Stop other development servers first so the tests use the intended public
 stores. The application defaults to reading the selected store in
 `data/captures/selected`. Neither replay nor the regular test suite opts in
 to the live cases. Replay uses the local recorded responses keyed by their
-exact application inputs. No stored credential or provider transport data
-is needed.
+exact application inputs. A changed request fails offline replay instead
+of silently using an old assessment. `--live-missing` writes a new run,
+counts fresh and reused responses separately and can make up to 13 calls
+if all inputs have changed. It is a mixed run. Use `--live` for a fresh
+provider check, including after prompt or provider changes.
 
 ## Outcomes and limits
 
@@ -88,8 +93,28 @@ is needed.
   in 82.497 s, with a first assessment at 56.143 s. Checks now also require
   the relevant fields and selected supporting phrases, including supervisor,
   background, fees, study duration and registration deadline. Replaying the
-  first run passed these stricter checks too. No new Exa calls. Model credit
-  cost was unavailable.
+  first run passed these stricter checks too before the materials list
+  fix below. There were no new Exa calls. Model credit cost was unavailable.
+- Another 13-call run left FuSEP local eligibility unknown but failed one
+  of the 17 evidence checks. The proposed materials quote stopped at a
+  recommendation letter, omitting the next item about a passport. The
+  bounded list rule in [ADR 0007](../adr/0007-opportunity-evidence.md)
+  recovered this warning. The changed input correctly missed its previous
+  assessment in offline replay. A mixed check reused 12 recorded responses
+  and requested 1 new assessment. All 17 checks passed, then passed again
+  in offline replay of the new recording with zero model calls.
+- A separate fresh run after the first list fix passed all 17 checks
+  in 42.260 s, with a first completed assessment at 34.845 s. A review
+  using synthetic mixed-role and waiver examples found that extending
+  every list could wrongly include a different applicant's requirement.
+  The final rule extends only through adjacent unqualified document names.
+  Both affected recordings needed one updated assessment each. The first
+  two recordings still matched all request inputs without a new call.
+- The final end-to-end run used 13 fresh calls, with no reused responses.
+  It passed 17 checks on 8 assessed mentions. The first complete assessment
+  arrived at 48.184 s and the run took 56.887 s. The final five local
+  recordings (three fresh and two mixed) each replayed all 17 checks
+  offline. These repeat the same scenarios and are not independent samples.
 - The three checked positions retained their own supervisors. Row 1 stated
   a background preference, row 3 had no requirements and row 55 specified
   physical sciences or engineering. Row dates were absent, leaving 2027
@@ -98,7 +123,11 @@ is needed.
   internship study-duration evidence was located at selection time.
 - The two competition notices agreed on personal registration and the
   deadline. The operator manually grouped them, kept separate citations,
-  and restored both results. No automatic cross-source recall claim follows.
+  and restored both results. An initial browser assertion expected exactly
+  two citations. One run produced a third valid reference to submission
+  instructions. The browser now opens every result citation, checks its
+  version, text range and highlight, and requires individual registration
+  evidence from each source. No automatic cross-source recall claim follows.
 - A separate live browser check exposed a model treating unmentioned
   preferences as violations on row 55. Added an absence guard and retained
   the test. The browser cases cover explicit review, real model responses,

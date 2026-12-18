@@ -71,8 +71,9 @@ export async function resolveOpportunities(captures:Capture[], analyzer?:Opportu
           textCoverage:coverage.through < coverage.total || coverage.unit === "rows" ? "partial" : "full",
           state:page.mentions.length ? "complete" : "no-mentions"};
       } catch (error) {
-        if (error instanceof InvalidOpportunityCursor || signal?.aborted ||
-            (error instanceof Error && error.name === "AbortError")) throw error;
+        // A provider timeout can also be an AbortError. A user cancellation
+        // ends the batch, a failed provider request affects only its source.
+        if (error instanceof InvalidOpportunityCursor || signal?.aborted) throw error;
         mentions[index] = [];
         results[index] = {source,textCoverage:"partial",state:"failed",failure:analyzer ? "analysis-failed" : "model-unconfigured",mentionCount:0,unanchoredCount:0,limitReached:false};
       }

@@ -63,9 +63,16 @@ function firstMatches(source: SourceVersion, patterns: RegExp[], limit = 3): Evi
   return found;
 }
 
-export function targetYear(description: string): string | null {
+/** Only an unambiguous target can trigger a deterministic mismatch.
+ * Alternatives (e.g. Summer 2026 or 2027) need interpretation as a whole. */
+export function summerYears(description: string): string[] {
   const match = description.match(/\b(20\d{2})\s*年?\s*(?:暑期|暑假|夏季)|(?:暑期|暑假|夏季)\s*(20\d{2})\s*年?|\bsummer(?:\s+(?:research|program|programme|internship))?\s+(20\d{2})\b|\b(20\d{2})\s+summer(?:\s+(?:research|program|programme|internship))?\b/iu);
-  return match?.[1] ?? match?.[2] ?? match?.[3] ?? match?.[4] ?? null;
+  return match ? [...new Set(description.match(/(?<!\d)20\d{2}(?!\d)/gu))] : [];
+}
+
+export function targetYear(description: string): string | null {
+  const years=summerYears(description);
+  return years.length===1 ? years[0]! : null;
 }
 
 export function isLocalUndergraduate(description: string) {

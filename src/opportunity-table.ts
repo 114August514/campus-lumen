@@ -21,8 +21,14 @@ const headings: Record<Column, RegExp> = {
 
 type Line = {start: number; text: string};
 type Row = Line & {columns: (Column | undefined)[]};
-function header(line: string) {
-  const cells = line.slice(1, -1).split("|").map(h => h.trim().replace(/\s+/gu, " "));
+// Normalise only for recognising a repeated schema. Data cells and offsets
+// always refer to the unmodified line from the snapshot.
+function headingKey(line: string) {
+  return line.slice(1,-1).split("|").map(h=>h.trim().replace(/\s+/gu," ").toLowerCase()).join("|");
+}
+
+function header(key: string) {
+  const cells = key.split("|");
   const names = Object.keys(headings) as Column[];
   const columns = cells.map(cell => names.find(name => headings[name].test(cell)));
   const known = columns.filter(Boolean);
@@ -48,18 +54,19 @@ export function opportunityTable(content: string) {
     if (!text.startsWith("|")) { columns = undefined; continue; }
     const delimiter = /^(\|\s*:?-{3,}:?\s*)+\|$/u;
     const next = lines[index+1]?.trim() ?? "";
+    const key = text.endsWith("|") ? headingKey(text) : "";
     if (delimiter.test(next)) {
       // A following table always starts a new schema, even without a blank line.
-      columns = text.endsWith("|") && text.split("|").length === next.split("|").length ? header(text) : undefined;
+      columns = key && text.split("|").length === next.split("|").length ? header(key) : undefined;
       if (columns) {
-        knownHeaders.set(text, columns);
+        knownHeaders.set(key, columns);
         recognized = true;
       }
       continue;
     }
     if (delimiter.test(text)) continue;
-    if (knownHeaders.has(text)) {
-      columns = knownHeaders.get(text);
+    if (knownHeaders.has(key)) {
+      columns = knownHeaders.get(key);
       continue;
     }
     if (!columns) continue;

@@ -245,3 +245,94 @@ test("capacity checks the whole cell, including when shifted text starts with a 
     expect(verifiesTarget(c,{kind:"position",title:m.title,scope:{...m.scope!,rejectedCount:0},proseReviewed:false})).toBe(i>=3);
   }
 });
+
+test("repeated headers tolerate cell spacing and case across page breaks without changing offsets",async()=>{
+  const c=save("headers",["| Position | Host Professor |","| --- | --- |","| A | First |",
+    "|position|HOST  PROFESSOR|","| B | Second |","Page 2","|  Position|Host Professor|","| C | Third |"].join("\n"));
+  const page=await resolveOpportunities([c]);
+  expect(page.sources[0]?.coverage).toMatchObject({total:3,through:3,skipped:0});
+  expect(all(page).map(m=>m.title.quote)).toEqual(["A","B","C"]);
+  expect(all(page).every(m=>verifiesEvidence(m.scope!.fields.supervisor!,c.version))).toBe(true);
+});
+
+test("provider abort keeps independently resolved opportunity sources and the queue",async()=>{
+  const captures=[save("stopped","Network failure"),save("table",header+"\n"+row(1)),save("later","Continue")];
+  const page=await resolveOpportunities(captures,async source=>{
+    if (source.content==="Network failure") throw new DOMException("upstream","AbortError");
+    return {opportunities:[position("Continue")]};
+  },new AbortController().signal);
+  expect(page.sources.map(s=>s.state)).toEqual(["failed","complete","complete"]);
+  expect(page.sources[0]?.failure).toBe("analysis-failed");
+  expect(all(page).map(m=>m.title.quote).sort()).toEqual(["Continue","Project 1"]);
+});
+
+test("a broad edition cannot bridge conflicting titles, seasons or prose participation dates",async()=>{
+  const valid=async(titles:string[],times:string[])=>{
+    const captures=titles.map((title,i)=>save("edition"+i,title+" "+(times[i]??"")));
+    const resolution=await resolveOpportunities(captures,async v=>{
+      const i=captures.findIndex(c=>c.version.id===v.id);
+      return {opportunities:[position(titles[i]!,times[i]?{timing:times[i]!}:{})]};
+    });
+    expect(all(resolution)).toHaveLength(titles.length);
+    return OpportunityCheckpoint.safeParse({resolution,reviews:{},aliases:[all(resolution).map(mentionKey)]}).success;
+  };
+  expect(await valid(["A","B"],["2026年暑期","2027年暑期"])).toBe(false);
+  expect(await valid(["2026年暑期","2027年暑期","2026-2027年"],[])).toBe(false);
+  expect(await valid(["2026年暑期","2026年寒假"],[])).toBe(false);
+  expect(await valid(["2026 Winter School","冬令营"],["","2026年冬季"])).toBe(true);
+  expect(await valid(["A","B"],["2026年3月","2026年11月"])).toBe(false);
+});
+
+test("an ambiguous notice identity does not point to the first of repeated dates or organizers",async()=>{
+  const c=save("notice","Open project\nUniversity A deadline 2027\nUniversity A study period 2027");
+  const page=await resolveOpportunities([c],async()=>({opportunities:[{
+    kind:"program",titleQuote:"Open project",organizerQuote:"University A",periodQuote:"2027",
+    fields:{timing:"study period 2027"},
+  }]}));
+  expect(all(page)[0]).toMatchObject({organizer:null,period:null});
+  expect(all(page)[0]?.scope?.fields.timing?.quote).toBe("study period 2027");
+});
+
+test("a partial materials quote is completed only inside its explicit bounded list before prose review",async()=>{
+  const list="- Transcript\n- Letter\n- Passport copy\n- Consent form";
+  const draft={...position("Program",{documents:"Transcript\n- Letter"}),kind:"program"};
+  for (const heading of ["Please upload the following documents to complete your application:","申请材料："]) {
+    const c=save("materials","Program\n"+heading+"\n\n"+list+"\n\nNext program\n- Other documents");
+    const resolution=await resolveOpportunities([c],async()=>({opportunities:[draft]}));
+    const m=all(resolution)[0]!;
+    expect(m.scope!.fields.documents!.quote).toBe(list);
+    expect(verifiesEvidence(m.scope!.fields.documents!,c.version)).toBe(true);
+    expect(targetFor(m,{resolution,reviews:{}})).toBeNull();
+    expect(targetFor(m,{resolution,reviews:{},accepted:[mentionKey(m)]})?.scope.fields.documents?.quote).toBe(list);
+  }
+  for (const body of ["Program\nOther details:\n"+list,
+    "Program\nApplication documents:\n- Transcript\n- Letter\n\n- Other details",
+    "Program\n申请材料：\n"+list+"\n- "+"x".repeat(801)]) {
+    const c=save("other",body);
+    const r=await resolveOpportunities([c],async()=>({opportunities:[draft]}));
+    expect(all(r)[0]?.scope?.fields.documents?.quote?.replace(/^- /u,"")).toBe("Transcript\n- Letter");
+  }
+  const c=save("two","Program\nApplication documents:\n"+list+"\nOther");
+  const r=await resolveOpportunities([c],async()=>({opportunities:[draft,position("Other")]}));
+  expect(all(r)[0]?.scope?.fields.documents).toBeUndefined();
+});
+
+test("a partial list never absorbs another applicant's document, a waiver or an indented qualification",async()=>{
+  const documents=async(body:string,quote="成绩单")=>{
+    const c=save("roles","甲项目\n"+body);
+    const r=await resolveOpportunities([c],async()=>({opportunities:[{
+      ...position("甲项目",{documents:quote}),kind:"program",
+    }]}));
+    return all(r)[0]!.scope!;
+  };
+  for (const label of ["申请材料：\n- 甲项目申请者提交成绩单\n- 乙项目申请者提交护照",
+    "申请材料：\n- 成绩单\n- 乙项目另需护照","申请材料：\n- 成绩单\n- 护照\n  仅限国际访客",
+    "申请材料：\n- 成绩单\n- 护照（仅限来访人员）","申请材料：\n- 成绩单\n- 护照\n其他项目"]) {
+    expect((await documents(label)).fields.documents?.quote).not.toContain("护照");
+  }
+  const waived=await documents("无需提交的申请材料：\n- 成绩单\n- 护照");
+  expect(waived.fields.documents).toBeUndefined();
+  expect(waived.rejectedCount).toBe(1);
+  const bounded=await documents("请提交以下申请材料：\n- 成绩单\n- 护照复印件\n- 乙项目要求推荐信");
+  expect(bounded.fields.documents?.quote).toBe("- 成绩单\n- 护照复印件");
+});

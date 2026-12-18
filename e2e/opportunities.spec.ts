@@ -44,12 +44,12 @@ async function openTables(page:Page, withConditions=false, extraPreference=false
   await panel.getByRole("button",{name:"识别实际机会"}).click();
   const dialog=page.getByRole("dialog",{name:"识别实际机会"});
   await expect(dialog.getByText(/12 \/ 13 行/)).toBeVisible();
-  return {dialog,panel,calls};
+  const card=(name:string)=>dialog.locator(".MuiPaper-outlined").filter({hasText:new RegExp("^"+name+" ·")});
+  return {dialog,panel,calls,card};
 }
 
 test("table evidence, manual aliases and continuation survive checkpoint restore",async({page})=>{
-  const {dialog,panel,calls}=await openTables(page);
-  const card=(name:string)=>dialog.locator(".MuiPaper-outlined").filter({hasText:new RegExp("^"+name+" ·")});
+  const {dialog,panel,calls,card}=await openTables(page);
   await card("Alpha-2").getByRole("button",{name:"查看岗位证据"}).click();
   await expect(card("Alpha-2").getByText("申请条件：未知")).toBeVisible();
   await card("Alpha-2").getByText("导师：Mentor 2",{exact:true}).locator("..").getByRole("button").click();
@@ -89,8 +89,7 @@ test("opportunity assessment keeps partial work across cancellation, restore, co
     if (i===1 && counts[i]===1) await pause;
     await route.fulfill({json:answer}).catch(()=>{});
   });
-  const {dialog,panel}=await openTables(page,true);
-  const card=(name:string)=>dialog.locator(".MuiPaper-outlined").filter({hasText:new RegExp("^"+name+" ·")});
+  const {dialog,panel,card}=await openTables(page,true);
   for (const name of ["Alpha-1","Beta-1"]) await card(name).getByRole("checkbox",{name:"选择别名"}).check();
   await dialog.getByRole("button",{name:/确认别名归组/}).click();
   await card("Alpha-1").getByRole("checkbox",{name:"选择已归组机会"}).check();
@@ -134,8 +133,8 @@ test("incomplete model output can be retried by condition without discarding a s
     }]}));
     await route.fulfill({json:answer});
   });
-  const {dialog}=await openTables(page,true,true);
-  const first=dialog.locator(".MuiPaper-outlined").filter({hasText:/^Alpha-1 ·/});
+  const {dialog,card}=await openTables(page,true,true);
+  const first=card("Alpha-1");
   await first.getByRole("checkbox",{name:"选择此机会"}).check();
   await dialog.getByRole("button",{name:"评估所选机会"}).click();
   await expect(dialog.getByText(/部分回答缺失/)).toBeVisible();

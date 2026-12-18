@@ -7,7 +7,8 @@ export const fieldLabels = {
 } as const;
 export const Field = z.enum(Object.keys(fieldLabels) as (keyof typeof fieldLabels)[]);
 export type Field = z.infer<typeof Field>;
-export const FieldQuotes = z.partialRecord(Field, z.string().trim().min(1).max(800).nullable());
+export const PROSE_FIELD_LIMIT=800;
+export const FieldQuotes = z.partialRecord(Field, z.string().trim().min(1).max(PROSE_FIELD_LIMIT).nullable());
 
 export const OpportunityScope = z.object({
   origin: z.enum(["table-row", "prose"]),
@@ -44,6 +45,39 @@ export function anchor(source: SourceVersion, quote: string | null, start: numbe
   return verifiesEvidence(span, source) ? span : null;
 }
 
+// Only bare document names may complete an explicitly labelled list.
+// A qualifier, second applicant or new section may change who owes what.
+const materialName=/^(?:(?:an?|one)\s+)?(?:copy of\s+)?(?:passport(?: data page| copy)?|visa|(?:academic )?transcript|(?:recommendation|reference) letter|consent form|cv|resume|(?:护照(?:资料页)?|签证|成绩单|推荐信|同意书|简历)(?:复印件)?)$/iu;
+const materialIntro=/(?:^|[.!?。]\s*)(?:(?:please\s+)?(?:prepare and )?(?:upload|submit|provide) (?:the )?(?:following )?documents(?: to complete your application)?|(?:application|required) (?:documents|materials)|(?:请提交以下)?(?:申请材料|所需材料|提交材料))\s*[:：]$/iu;
+
+function documentList(source:SourceVersion, title:Evidence, excerpt:Evidence, through:number):Evidence|null {
+  const text=source.content.slice(title.end,through);
+  const bullets=/^[ \t]{0,3}[-*+][ \t]+[^\r\n]+(?:\r?\n[ \t]{0,3}[-*+][ \t]+[^\r\n]+)*/gmu;
+  for (const list of text.matchAll(bullets)) {
+    const start=title.end+list.index;
+    const end=start+list[0].length;
+    if (excerpt.start<start || excerpt.end>end) continue;
+    const intro=text.slice(0,list.index).trimEnd().split("\n").at(-1)?.trim()??"";
+    if (/无需|免交|不必|不要求|豁免|not required|do not (?:upload|submit)|waived/iu.test(intro)) return null;
+    if (!materialIntro.test(intro) || list[0].length>PROSE_FIELD_LIMIT) break;
+    const after=source.content.slice(end,through);
+    // Do not cut off a wrapped condition or treat a window edge as an end.
+    if (after.trim() ? !/^\r?\n[ \t]*\r?\n/u.test(after) : through<source.content.length) break;
+    const prefix=source.content.slice(start,excerpt.start);
+    if (prefix && !/^[ \t]*[-*+][ \t]+$/u.test(prefix)) break;
+    let extended=excerpt.end;
+    const rest=source.content.slice(extended,end);
+    if (!rest.startsWith("\n") && !rest.startsWith("\r\n")) break;
+    for (const item of rest.matchAll(/\r?\n[ \t]{0,3}[-*+][ \t]+([^\r\n]+)/gu)) {
+      if (!materialName.test(item[1]!.trim())) break;
+      extended+=item[0].length;
+    }
+    if (extended>excerpt.end) return {sourceVersionId:source.id,start,end:extended,quote:source.content.slice(start,extended)};
+    break;
+  }
+  return excerpt;
+}
+
 /** No implicit text between excerpts belongs to the opportunity. Only the
  * title and named spans can ever be assessed, after explicit prose review. */
 export function proseScope(
@@ -55,8 +89,9 @@ export function proseScope(
   for (const key of Field.options) {
     const quote = quotes[key];
     if (!quote) continue;
-    const evidence = !sharedLine && anchor(source, quote, bounds.start, bounds.end, true);
-    if (evidence) fields[key] = evidence;
+    let evidence = sharedLine ? null : anchor(source,quote,bounds.start,bounds.end,true);
+    if (evidence && key==="documents") evidence=documentList(source,title,evidence,bounds.end);
+    if (evidence) fields[key]=evidence;
     else rejectedCount++;
   }
   const spans = [title, ...Object.values(fields)];

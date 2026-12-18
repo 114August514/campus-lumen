@@ -138,8 +138,12 @@ export function groundOpportunityMentions(
     const ambiguous = drafts.some(other => other.titleQuote !== draft.titleQuote &&
       source.content.slice(line.start, line.end).includes(other.titleQuote));
     const scope = proseScope(source, title, localOnly ? line : {start: from, end: through}, draft.fields ?? {}, ambiguous);
-    const identity = (span: Evidence | null) => localOnly ?
-      (!ambiguous && span ? anchor(source,span.quote,line.start,line.end,true) : null) : span;
+    // Repeated organization names or years may refer to different events
+    // (e.g. a deadline and a participation date). Keep the anchored title.
+    const identity = (span: Evidence | null) => {
+      if (!span || (localOnly && ambiguous)) return null;
+      return localOnly ? anchor(source,span.quote,line.start,line.end,true) : anchor(source,span.quote,from,through,true);
+    };
     const mention = OpportunityMention.parse({
       source:metadata,kind:draft.kind,title,organizer:identity(organizer),period:identity(period),scope,
     });
@@ -184,18 +188,33 @@ function distinctSources(members: OpportunityMention[]) {
     new Set(members.map(m=>m.source.url)).size===members.length;
 }
 
-/** Compare title and period together. An edition is a closed range: two
- * different academic years do not become one by sharing a boundary year. */
+const seasons=[
+  /春季|春期|春令营|\bspring\b/iu, /暑期|暑假|夏季|夏令营|\bsummer\b/iu,
+  /秋季|秋期|\b(?:autumn|fall)\b/iu, /寒假|冬季|冬令营|\bwinter\b/iu,
+];
+const yearOnly=/^20\d{2}\s*年?(?:\s*(?:[-–—/至到~～]|to)\s*20\d{2}\s*年?)?$/u;
+
+/** Compare the title, identity period and scoped participation time together.
+ * Different editions cannot be bridged by a third, less specific source. */
 export function canGroupAliases(members: OpportunityMention[]) {
   if (!distinctSources(members)) return false;
-  const periods=members.flatMap(m=>m.period ? [normalized(m.period.quote)] : []);
-  const yearOnly=/^20\d{2}\s*年?(?:\s*(?:[-–—/至到~～]|to)\s*20\d{2}\s*年?)?$/u;
+  const periods:string[]=[];
+  const texts:string[]=[];
+  for (const m of members) {
+    const timing=m.scope?.fields.timing?.quote;
+    const period=m.period?.quote;
+    // Compare one precise label per source. A prose excerpt and its short
+    // identity label can refer to the very same date in different words.
+    const label=period && !yearOnly.test(normalized(period)) ? period : timing ?? period;
+    if (label) periods.push(normalized(label));
+    texts.push(m.title.quote,period??"",timing??"");
+  }
   const precise=periods.filter(p=>!yearOnly.test(p));
   if (new Set(precise).size>1 || (new Set(periods).size>1 && precise.some(p=>!/20\d{2}/u.test(p)))) return false;
+  if (seasons.filter(pattern=>texts.some(t=>pattern.test(t))).length>1) return false;
 
   let edition: [number,number] | undefined;
   const years=new Set<number>();
-  const texts=[...periods,...members.map(m=>m.title.quote)];
   for (const text of texts) {
     for (const match of text.matchAll(/(?<!\d)(20\d{2})(?:\s*年?\s*(?:[-–—/至到~～]|to)\s*(20\d{2}))?(?!\d)/giu)) {
       const start=Number(match[1]), end=Number(match[2]??match[1]);
@@ -204,9 +223,9 @@ export function canGroupAliases(members: OpportunityMention[]) {
       else edition=[start,end];
     }
   }
-  if (!edition) return years.size<=1;
-  const [start,end]=edition;
-  return [...years].every(year=>year>=start && year<=end);
+  if (years.size>1) return false;
+  const year=years.values().next().value;
+  return !year || !edition || (year>=edition[0] && year<=edition[1]);
 }
 
 function consistentProposal(p:OpportunityProposal) {
