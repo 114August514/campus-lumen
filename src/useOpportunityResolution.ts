@@ -1,7 +1,7 @@
 import { useOpportunityAssessment } from "./useOpportunityAssessment";
 import type { AssessmentWorkspace } from "./opportunity-assessment";
 import { useEffect, useRef, useState } from "react";
-import { appendOpportunityPage, canGroupAliases, mentionKey, OpportunityResolution, resolutionMentions, type OpportunityCheckpoint,
+import { retryFailedSource, appendOpportunityPage, canGroupAliases, mentionKey, OpportunityResolution, resolutionMentions, type OpportunityCheckpoint,
   type OpportunityReview } from "./opportunities";
 
 function toggle(keys: string[], key: string) {
@@ -36,7 +36,7 @@ export function useOpportunityResolution() {
     setLoading(false);
     setError("已取消本次识别；此前结果仍保留。");
   }
-  async function run(versionIds:string[], cursor?: number) {
+  async function run(versionIds:string[], cursor?: number, retry=false) {
     if (assessment.loading || !versionIds.length || versionIds.length > 4) return;
     active.current?.abort();
     const controller = new AbortController();
@@ -62,7 +62,8 @@ export function useOpportunityResolution() {
       const parsed = OpportunityResolution.parse(await response.json());
       if (JSON.stringify(parsed.versionIds)!==JSON.stringify(versionIds)) throw new Error("Source mismatch");
       if (controller.signal.aborted) return;
-      if (cursor && value) replace(appendOpportunityPage(value,parsed));
+      if (retry && value) replace(retryFailedSource(value,parsed));
+      else if (cursor && value) replace(appendOpportunityPage(value,parsed));
       else {
         if (value && parsed.sources.every(s=>s.state==="failed")) throw new Error("Resolution failed");
         replace({resolution:parsed,reviews:{}});
@@ -102,7 +103,7 @@ export function useOpportunityResolution() {
   return {
     assessment, busy:loading || assessment.loading, result:value?.resolution, value, review, checkpoint:()=>value, restore, loading, error, open, setOpen, run, cancel,
     reset:()=>restore(), linked, aliasKeys, selectAlias:(id:string)=>setAliasKeys(toggle(aliasKeys,id)),
-    canLink, link, unlink, accept,
+    canLink, link, unlink, accept, retry:(id:string)=>run([id],undefined,true),
   };
 }
 export type OpportunityWorkspace = ReturnType<typeof useOpportunityResolution>;

@@ -654,3 +654,47 @@ test("opportunity resolution shows evidence, separates model suggestions from us
   await expect(dialog.getByText("可能是同一机会 · 尚待核验")).toBeVisible();
   expect(calls).toBe(1);
 });
+
+test("a search can be edited and resumed with pending choices without another request",async({page})=>{
+  let searches=0;
+  await page.route("**/api/requirements/propose",r=>r.fulfill({json:{goal:"科研",suggestions:[],questions:["希望什么方向？"]}}));
+  await page.route("**/api/comparison/sources",r=>r.fulfill({json:{sources:[]}}));
+  await page.route("**/api/search/discover",r=>{
+    searches++;
+    const {query,confirmedRequirements}=r.request().postDataJSON();
+    expect(query).toBe("本科科研 计算机学院");
+    expect(confirmedRequirements).toMatchObject([{description:"仅限暑期",importance:"soft"}]);
+    return r.fulfill({json:{provider:"fixture",requestIds:["1"],strategy:"direct",queries:[{query,purpose:"检索"}],
+      searchTimeMs:5,resolvedSearchTypes:[],costUsd:null,warnings:[],notices:[],results:[{
+        rank:1,providerResultId:"1",url:"https://example.org/research",title:"本科科研项目",publishedAt:null,author:null,providerScore:null,
+        highlights:["参加科研项目"],matchedQueries:[query],providerRanks:[1],
+      }]}});
+  });
+  await page.goto("/");
+  const panel=page.locator(".source-panel");
+  await page.getByPlaceholder(/例如：我想找/).fill("我想找一个科研项目");
+  await page.getByRole("button",{name:"启动信息任务"}).click();
+  await panel.getByRole("textbox",{name:"希望什么方向？"}).fill("计算机");
+  await panel.getByRole("button",{name:"将回答补充到需求"}).click();
+  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("暑期");
+  await panel.getByRole("button",{name:"添加硬性条件"}).click();
+  await panel.getByRole("button",{name:"编辑 暑期"}).click();
+  await panel.getByRole("textbox",{name:"修改条件"}).fill("仅限暑期");
+  await panel.getByRole("button",{name:"软性偏好"}).click();
+  await panel.getByRole("button",{name:"保存修改"}).click();
+  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("私人未决问题");
+  await panel.getByRole("button",{name:"添加未知"}).click();
+  await panel.getByRole("button",{name:"用已确认条件搜索"}).click();
+  const consent=page.getByRole("dialog",{name:"确认发送检索请求"});
+  await consent.getByRole("button",{name:"编辑检索描述"}).click();
+  await consent.getByRole("textbox",{name:"本次检索描述"}).fill("本科科研 计算机学院");
+  await consent.getByRole("button",{name:"确认并搜索"}).click();
+  await panel.getByRole("checkbox",{name:"加入全文获取"}).check();
+  await panel.getByRole("button",{name:"保存工作区",exact:true}).click();
+  await expect(panel.getByText(/已保存此工作区/)).toBeVisible();
+  await page.reload();
+  await panel.getByRole("button",{name:"恢复工作区",exact:true}).click();
+  await expect(panel.getByRole("checkbox",{name:"加入全文获取"})).toBeChecked();
+  await expect(panel.getByRole("button",{name:"获取全文并分析（1/5）"})).toBeEnabled();
+  expect(searches).toBe(1);
+});

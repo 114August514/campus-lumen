@@ -56,6 +56,12 @@ export function useRequirementWorkspace() {
   function addManual(importance: Requirement["importance"]) {
     add(manual, importance); setManual("");
   }
+  function revise(id:string,description:string,importance:Requirement["importance"]) {
+    const clean=description.trim();
+    if (!clean || clean.length>500 || confirmed.some(r=>r.id!==id && r.description===clean)) return false;
+    setConfirmed(items=>items.map(r=>r.id===id?{...r,description:clean,importance}:r));
+    return true;
+  }
   function remove(id: string) { setConfirmed(current => current.filter(r => r.id !== id)); }
   function applyAnswers() {
     if (!proposal) return;
@@ -70,13 +76,16 @@ export function useRequirementWorkspace() {
     cancel(); setText(value.text); setProposal(value.proposal); setConfirmed(value.confirmed);
     setManual(value.manual); setAnswers(value.answers); setError("");
   }
-  return { checkpoint, restore, text, proposal, confirmed, loading, error, manual, answers, setManual, setAnswers, editText, generate, cancel, reset, add, addManual, remove, applyAnswers };
+  return { checkpoint, restore, text, proposal, confirmed, loading, error, manual, answers, setManual, setAnswers, editText, generate, cancel, reset, add, addManual, revise, remove, applyAnswers };
 }
 export type RequirementWorkspace = ReturnType<typeof useRequirementWorkspace>;
 
 const labels = { hard: "硬性条件", soft: "软性偏好", unresolved: "未知与冲突" } as const;
 
 export function RequirementPanel({ workspace: w }: { workspace: RequirementWorkspace }) {
+  const [allSuggestions,setAllSuggestions]=useState(false);
+  const [editing,setEditing]=useState<Requirement>();
+  const [duplicate,setDuplicate]=useState(false);
   return <Stack spacing={1.6}>
     <Typography className="panel-section-title">需求结构</Typography>
     <TextField label="你的目标与条件" multiline minRows={3} maxRows={8} fullWidth size="small"
@@ -92,7 +101,10 @@ export function RequirementPanel({ workspace: w }: { workspace: RequirementWorks
         <Typography variant="caption" color="text.secondary">模型建议的目标（待确认）</Typography>
         <Typography variant="body2">{w.proposal.goal}</Typography>
       </Paper>
-      {w.proposal.suggestions.map(s => <Paper key={s.requirement.id} variant="outlined" sx={{ p: 1.5 }}>
+      {w.proposal.suggestions.length>0 && <Typography variant="body2">
+        只确认你在意的条件，其余可跳过。确认后仍能编辑。
+      </Typography>}
+      {w.proposal.suggestions.slice(0,allSuggestions?undefined:3).map(s => <Paper key={s.requirement.id} variant="outlined" sx={{ p: 1.5 }}>
         <Typography variant="body2">{s.requirement.description}</Typography>
         <Chip size="small" label={"待确认 · 建议" + labels[s.suggestedImportance]} sx={{ my: 0.75 }} />
         {s.userQuote && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>原话：{s.userQuote}</Typography>}
@@ -102,6 +114,8 @@ export function RequirementPanel({ workspace: w }: { workspace: RequirementWorks
           <Button size="small" onClick={() => w.add(s.requirement.description, "unresolved", s.requirement.id)}>保留未知</Button>
         </Stack>
       </Paper>)}
+      {w.proposal.suggestions.length>3 && <Button variant="text" aria-expanded={allSuggestions}
+        onClick={()=>setAllSuggestions(open=>!open)}>{allSuggestions?"收起其他建议":"查看其余 "+(w.proposal.suggestions.length-3)+" 条建议"}</Button>}
       {w.proposal.questions.length > 0 && <Box>
         <Typography variant="subtitle2" sx={{ mb: 1 }}>可选澄清问题</Typography>
         <Stack spacing={1}>
@@ -120,9 +134,29 @@ export function RequirementPanel({ workspace: w }: { workspace: RequirementWorks
     {(["hard", "soft", "unresolved"] as const).map(importance => <Paper variant="outlined" key={importance} sx={{ p: 1.5 }}>
       <Typography className="requirement-title">{labels[importance]}</Typography>
       {w.confirmed.filter(r => r.importance === importance).length === 0 && <Typography variant="caption" color="text.secondary">尚未添加</Typography>}
-      {w.confirmed.filter(r => r.importance === importance).map(r => <Stack key={r.id} direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mt: 0.5 }}>
+      {w.confirmed.filter(r => r.importance === importance).map(r => editing?.id===r.id ?
+        <Stack key={r.id} spacing={1} sx={{mt:1}}>
+          <TextField autoFocus multiline size="small" label="修改条件" value={editing.description}
+            slotProps={{htmlInput:{maxLength:500}}} onChange={e=>{setEditing({...editing,description:e.target.value});setDuplicate(false);}}/>
+          <Stack direction="row" useFlexGap sx={{flexWrap:"wrap"}}>
+            {(["hard","soft","unresolved"] as const).map(value=><Button key={value} size="small" aria-pressed={value===editing.importance}
+              variant={value===editing.importance?"contained":"text"} onClick={()=>setEditing({...editing,importance:value})}>{labels[value]}</Button>)}
+          </Stack>
+          {duplicate && <Alert severity="warning">该条件已存在，请改用不同的描述。</Alert>}
+          <Stack direction="row">
+            <Button disabled={!editing.description.trim()} onClick={()=>{
+              if (w.revise(r.id,editing.description,editing.importance)) setEditing(undefined);
+              else setDuplicate(true);
+            }}>保存修改</Button>
+            <Button onClick={()=>setEditing(undefined)}>取消修改</Button>
+          </Stack>
+        </Stack> :
+        <Stack key={r.id} sx={{mt:0.5}}>
         <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>{r.description}</Typography>
-        <Button size="small" aria-label={"移除 " + r.description} onClick={() => w.remove(r.id)}>移除</Button>
+        <Stack direction="row">
+          <Button size="small" aria-label={"编辑 "+r.description} onClick={()=>{setEditing(r);setDuplicate(false);}}>编辑</Button>
+          <Button size="small" aria-label={"移除 " + r.description} onClick={() => w.remove(r.id)}>移除</Button>
+        </Stack>
       </Stack>)}
     </Paper>)}
     <TextField size="small" label="手动添加条件" value={w.manual} onChange={e => w.setManual(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} />

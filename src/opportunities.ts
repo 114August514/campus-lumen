@@ -311,7 +311,6 @@ export function appendOpportunityPage(current: OpportunityCheckpoint, page: Oppo
       a.unit !== b.unit || a.total !== b.total || a.through !== b.from || b.through <= a.through) {
     throw new Error("Failed or mismatched continuation");
   }
-  const proposals = groupOpportunityMentions([...prior.proposals,...page.proposals].flatMap(p=>p.mentions));
   const sources = prior.sources.map(s=>s !== old ? s : {
     ...next,
     coverage:{...b,from:a.from,skipped:a.skipped+b.skipped},
@@ -320,6 +319,22 @@ export function appendOpportunityPage(current: OpportunityCheckpoint, page: Oppo
     mentionCount:old.mentionCount+next.mentionCount,
     unanchoredCount:old.unanchoredCount+next.unanchoredCount,
   });
+  return mergePage(current,page,sources);
+}
+
+export function retryFailedSource(current:OpportunityCheckpoint,page:OpportunityResolution):OpportunityCheckpoint {
+  const next=page.sources[0];
+  const prior=current.resolution;
+  const failed=prior.sources.find(s=>s.source.versionId===next?.source.versionId);
+  if (page.versionIds.length!==1 || !next || next.state==="failed" || next.coverage?.from!==0 ||
+      failed?.state!=="failed" || failed.mentionCount!==0 || failed.source.url!==next.source.url)
+    throw new Error("Expected a new first page of a previously failed source");
+  return mergePage(current,page,prior.sources.map(s=>s===failed?next:s));
+}
+
+function mergePage(current:OpportunityCheckpoint,page:OpportunityResolution,sources:OpportunityResolution["sources"]) {
+  const prior=current.resolution;
+  const proposals=groupOpportunityMentions([...prior.proposals,...page.proposals].flatMap(p=>p.mentions));
   // Group IDs include all anchors. Never extend a previous review to new members.
   const reviews = Object.fromEntries(Object.entries(current.reviews).filter(([id])=>proposals.some(p=>p.id===id)));
   return OpportunityCheckpoint.parse({...current, resolution:{...prior,sources,proposals}, reviews});

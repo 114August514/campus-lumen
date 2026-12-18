@@ -66,8 +66,12 @@ function Reading({brief,sources,update,onOpen}:{
   return <Stack component="article" spacing={2} sx={{px:{xs:2,sm:3},py:2.5,overflowY:"auto",minHeight:0}}>
     <Box>
       <Typography component="h1" variant="h3" sx={{lineHeight:1.45}}>
-        {brief.goal.trim() || (brief.mode==="source"?"资料比较":"我的机会选择")}
+        {brief.goal.trim().split("\n")[0] || (brief.mode==="source"?"资料比较":"我的机会选择")}
       </Typography>
+      {brief.goal.includes("\n") && <Box component="details" sx={{mt:1}}>
+        <Typography component="summary" variant="body2" color="primary.dark" sx={{cursor:"pointer"}}>查看完整需求与补充回答</Typography>
+        <Typography variant="body2" sx={{whiteSpace:"pre-wrap",my:1}}>{brief.goal}</Typography>
+      </Box>}
       <Typography variant="body2" color="text.secondary" sx={{mt:0.75}}>
         {brief.createdAt.slice(0,10)} 生成 · {brief.choices.length} 个候选 · {brief.mode==="source"?"整份资料比较":"逐个机会评估"}
       </Typography>

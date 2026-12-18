@@ -42,11 +42,37 @@ const StoredComparison = z.object({
   }
 });
 export const ComparisonCheckpoint = StoredComparison.safeExtend({opportunity:OpportunityCheckpoint.optional()});
+// Save discovery metadata only on the explicit save action. Never repeat
+// a provider request or store a second copy of an acquired full document.
+export const DiscoveryCheckpoint=z.object({
+  results:z.array(z.object({
+    rank:z.number(),providerResultId:z.string(),url:z.string(),title:z.string().nullable(),publishedAt:z.string().nullable(),
+    author:z.string().nullable(),providerScore:z.number().nullable(),highlights:z.array(z.string()),
+    matchedQueries:z.array(z.string()),providerRanks:z.array(z.number()),
+  })),
+  selected:z.array(z.string()).max(5),
+  meta:z.object({
+    provider:z.string(),searchTimeMs:z.number(),warnings:z.array(z.string()),notices:z.array(z.string()),
+    strategy:z.enum(["model-expanded","direct","direct-fallback"]),
+    queries:z.array(z.object({query:z.string(),purpose:z.string()})),costUsd:z.number().nullable(),
+  }).nullable(),
+  acquired:z.array(z.object({
+    title:z.string(),url:z.string(),status:z.enum(["done","extraction-failed"]),
+    source:z.object({
+      sourceVersionId:CandidateSource.shape.versionId,sourceId:z.string(),title:z.string(),url:z.url({protocol:/^https$/}),
+      contentCharacters:z.int().nonnegative(),acquiredAt:CandidateSource.shape.acquiredAt,reportedPublishedAt:z.string().nullable(),
+      captureMethod:z.enum(["provider-extracted","direct-http","unknown"]),stored:z.boolean(),
+    }),
+  })),
+}).refine(d=>d.selected.every(url=>d.results.some(c=>c.url===url)),"Unknown selected discovery result");
+export type DiscoveryCheckpoint=z.infer<typeof DiscoveryCheckpoint>;
+
 const StoredWorkspace = z.object({
   format: z.literal("campus-lumen-workspace-v1"),
   savedAt: z.iso.datetime({offset:true}),
   requirement: RequirementCheckpoint,
   comparison: StoredComparison,
+  discovery:DiscoveryCheckpoint.optional(),
 });
 export const WorkspaceCheckpoint = StoredWorkspace.extend({comparison:ComparisonCheckpoint});
 export type RequirementCheckpoint = z.infer<typeof RequirementCheckpoint>;
@@ -73,6 +99,6 @@ export function restoreCheckpoint(raw: unknown): WorkspaceCheckpoint & {opportun
     r.state === "pending" ? {...r,state:"cancelled" as const} : r)}};
 }
 
-export function createCheckpoint(requirement: RequirementCheckpoint, comparison: ComparisonCheckpoint, now = new Date().toISOString()) {
-  return restoreCheckpoint(WorkspaceCheckpoint.parse({format:"campus-lumen-workspace-v1",savedAt:now,requirement,comparison}));
+export function createCheckpoint(requirement: RequirementCheckpoint, comparison: ComparisonCheckpoint, now = new Date().toISOString(),discovery?:DiscoveryCheckpoint) {
+  return restoreCheckpoint(WorkspaceCheckpoint.parse({format:"campus-lumen-workspace-v1",savedAt:now,requirement,comparison,discovery}));
 }

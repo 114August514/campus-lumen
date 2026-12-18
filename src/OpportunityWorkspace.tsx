@@ -24,6 +24,8 @@ function CoverageLine({row, workspace:w}: {row: OpportunityResolution["sources"]
       {row.unanchoredCount>0 && " · "+row.unanchoredCount+" 条未能定位原文"}
       {row.limitReached && " · 达到本轮上限"}
     </Typography>
+    {row.state==="failed" && <Button size="small" disabled={w.busy}
+      onClick={()=>w.retry(row.source.versionId)}>仅重试此来源</Button>}
     {coverage?.possiblyTruncated && <Typography variant="caption" component="div" color="warning.main">
       保存的快照可能被截断。继续提取仅覆盖现有内容，更多岗位需获取完整来源。
     </Typography>}
