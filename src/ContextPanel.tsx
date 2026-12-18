@@ -32,7 +32,7 @@ export function ContextPanel({onInfo,onClose,onRead,onSelect,tab,onTabChange,sea
         value={tab} onChange={(_,v:ContextTab)=>onTabChange(v)}>
         {tabs.map(t=><Tab key={t} id={"tab-"+t} aria-controls={"pane-"+t} label={names[t]} value={t}/>)}
       </Tabs>
-      <WorkspaceControls requirements={requirements} comparison={comparison} onRestore={onRestoreWorkspace}
+      <WorkspaceControls projectId={brief.projectId} requirements={requirements} comparison={comparison} onRestore={onRestoreWorkspace}
         discovery={discovery} onInfo={onInfo}/>
       <Tooltip title="关闭工作区"><IconButton size="small" onClick={onClose} aria-label="关闭工作区">
         <CloseRounded/>

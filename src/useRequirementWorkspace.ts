@@ -66,7 +66,7 @@ export function useRequirementWorkspace() {
       const next=IntentProposal.parse(await response.json());
       if (next.suggestions.some(s=>s.requirement.origin!=="inferred"||s.requirement.importance!=="unresolved"))
         throw new Error("无法确认建议的来源，请重试。");
-      if (!controller.signal.aborted) {setProposal(next);setLegacyAnswers({});}
+      if (!controller.signal.aborted) {setProposal(next);setLegacyAnswers({});return next;}
     } catch (e) {
       if (!controller.signal.aborted) setError(e instanceof Error && e.name==="Error"?e.message:"无法读取建议，请稍后重试。");
     } finally {if (!controller.signal.aborted)setLoading(false);}

@@ -313,3 +313,7 @@ img.brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
   .composer-tools:has(.campus-button) .MuiButton-startIcon { display: none; }
   .composer-tools:has(.campus-button) .MuiButton-root { padding-inline: 5px; font-size: 13px; }
 }
+
+.rail { min-height: 0; height: 100%; overflow-y: auto; }
+.rail .project-name { margin-bottom: 10px; color: var(--secondary); }
+.rail .MuiListItemButton-root { min-width: 0; }

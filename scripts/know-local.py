@@ -1,6 +1,6 @@
 """Local JSON adapter for the installed USTC-Know V2 operator tools.
 
-Only fresh, separately prepared Campus Lumen selections. No release switching,
+Only separately prepared, local-only Campus Lumen selections. No release switching,
 course corpus, account, network request or model. Strings arrive on stdin.
 """
 import json

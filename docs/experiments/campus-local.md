@@ -11,7 +11,17 @@
 也可以下载 Markdown。搜索结果的发布日期、采集时间、原始链接和版本各有不同含义。
 旧规定不能代表现行规则。没有相关摘录时仍可查看原文。
 
-## 实际范围
+## 授权的本机复用版本
+
+#48 开始，项目负责人明确允许本机研究复用既有全量语料。使用 USTC-Know 自带工具对照快照、
+SQLite 2 与知识层 8。运行 `uv run --offline --no-sync --project "$KNOW" python -B scripts/prepare-campus.py "$KNOW/data" "$ID" "$DEST"`。
+选择原全量 ba39fd4d 的完整快照 ID 和独立、尚不存在的输出目录。原件和原索引保持只读。
+本机子集在索引前剔除受限记录、标有访问说明的记录、未完成或空的解析、不符合当前来源链接约束的文档。
+沿用原系统的语料转换、检索排序、去重、日期和原文定位。没有重新爬取这些网站。
+来自校内库的资料只可在本机检索和查看，不得发给外部模型或对外发布。设置服务端
+CAMPUS_LUMEN_CAMPUS_STORE 指向这个子集。正文保留原有解析范围，不等于附件原件。
+
+## 保底版本的实际范围
 
 本次从校方公开页面重新采集，复用 USTC-Know 的站点配置、受限额约束的
 collect_site、Article 正文提取、快照、SQLite、Knowledge 和 ask。
@@ -24,13 +34,13 @@ collect_site、Article 正文提取、快照、SQLite、Knowledge 和 ask。
 ## 本机契约与复现
 
 1. 在独立的 USTC-Know 项目准备已安装依赖的 uv 环境。本轮使用的提交见上。
-   只使用操作者为本机研究逐项选定的全新公开材料。网页可达性本身不授予再发布或模型权限。
+   保底版本只使用当时新选定的公开材料。网页可达性本身不授予再发布或模型权限。
 2. 对选定材料使用 USTC-Know 的 snapshot-build、index-build 和 knowledge-build，
    保持各自的 full 快照目录布局。目录下分别为 snapshots、indexes、knowledge。
    仅使用专用本机目录。lumen.json 保存 version 字段 campus-public-local-v1、
    snapshot 字段的完整快照 ID、全量 document_id 列表 documents 和
    allowExternalModel 字段 false。它仅限定本次本机选择，不能用作发布审批回执。
-   不得为历史材料、受限内容或虚构演示语料补写准入文件。
+   不得把历史材料、受限内容或虚构演示语料伪装成经审批的公开发布版本。
 3. 在 Campus Lumen V2 设置 CAMPUS_LUMEN_KNOW_PROJECT 和
    CAMPUS_LUMEN_CAMPUS_STORE，分别指向上述项目和本机独立目录。
    使用回环地址运行 bun run server:start、bun run build 和 bun run preview。

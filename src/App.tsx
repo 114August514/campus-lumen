@@ -1,3 +1,6 @@
+import {ProjectDialog,TaskRows} from "./ProjectDialog";
+import {useProjects,type Projects} from "./useProjects";
+import {chatContext,localKey,taskKey,type Turn as Message,type Task} from "./projects";
 import { CampusDialog } from "./CampusDialog";
 import { ContextPanel, type ContextTab } from "./ContextPanel";
 import { DiscoveryResults, type SearchMeta } from "./DiscoveryResults";
@@ -5,7 +8,7 @@ import { BrandMark, Composer, ResearchHome, Sidebar, type Navigation } from "./R
 import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
 import { StudyDialog, type StudySelection } from "./StudyDialog";
 import { briefSources, briefType } from "./brief";
-import { CHECKPOINT_KEY, restoreCheckpoint } from "./workspace-checkpoint";
+import { CHECKPOINT_KEY, restoreCheckpoint, createCheckpoint } from "./workspace-checkpoint";
 import { BriefReader } from "./BriefReader";
 import { useBrief } from "./useBrief";
 import { OpportunityDialog } from "./OpportunityWorkspace";
@@ -42,13 +45,7 @@ import type { SourceAnalysisBatchResponse } from "./server/source-analysis-batch
 import { canonicalSearchResultKey, mergeDiscoveryResults } from "./search/merge-results";
 
 type SearchState = "idle" | "loading" | "success" | "error";
-type Message = {
-  id: number;
-  role: "user" | "assistant";
-  content: string;
-  task?: boolean;
-  search?: boolean;
-};
+
 
 function isSearchDiscoveryResponse(value: unknown): value is SearchDiscoveryResponse {
   if (!value || typeof value !== "object") return false;
@@ -82,6 +79,17 @@ function isSearchDiscoveryResponse(value: unknown): value is SearchDiscoveryResp
 }
 
 export default function App() {
+  const projects=useProjects();
+  return <Workspace key={projects.active.id} projects={projects}/>;
+}
+
+function Workspace({projects}: {projects:Projects}) {
+  const project=projects.current;
+  const initial=projects.active.initial;
+  const [editingProject,setEditingProject]=useState(false);
+  const historyReady=useRef(false);
+  const lastWrite=useRef("");
+  const savedProgress=localKey(CHECKPOINT_KEY,project.id);
   const muiTheme = useTheme();
   const isMobile = useMediaQuery(muiTheme.breakpoints.down("lg"));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -109,13 +117,13 @@ export default function App() {
   },[]);
   const requirements = useRequirementWorkspace();
   const comparison = useComparison();
-  const brief=useBrief(comparison,requirements);
+  const brief=useBrief(comparison,requirements,project.id);
   const reveal=(tab:ContextTab)=>{
     setContextTab(tab);
     if((tab==="comparison" || tab==="sources") && !comparison.sources.length && !comparison.refreshing) void comparison.refresh();
     setSourcesVisible(true);
   };
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(initial?.messages??[]);
   const [study,setStudy]=useState<StudySelection|null>(null);
   const [recent,setRecent]=useState<ReturnType<typeof restoreCheckpoint>|null>(null);
   const [includeCriteria,setIncludeCriteria]=useState(true);
@@ -140,7 +148,7 @@ export default function App() {
     if (value==="library") {readSources();return;}
     if (value==="recent") {
       try {
-        const raw=localStorage.getItem(CHECKPOINT_KEY);
+        const raw=localStorage.getItem(savedProgress);
         setRecent(raw?restoreCheckpoint(JSON.parse(raw)):null);
       } catch {setRecent(null);}
     }
@@ -153,23 +161,14 @@ export default function App() {
   };
 
   const newConversation = () => {
-    if (brief.dirty && !window.confirm("还有未保存的成果。要放弃草稿并新建对话吗？")) return;
-    brief.reset();setStudy(null);
-    activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
-    requirements.reset();
-    comparison.reset();
-    setSelectedSource(null);
-    setMessages([]);
-    setComposer("");
-    setSourcesVisible(false);
-    setMobileNavOpen(false);
-    setSearchState("idle");
-    setSearchResults([]);
-
-    setSearchMeta(null);
-    setSelectedSearchIds([]); setBatchResults([]); setBatchError("");
-    setContextTab("sources");
+    if (!project.keepHistory && brief.dirty && !window.confirm("还有未保存的成果，放弃并新建对话吗？")) return;
+    projects.reset();
   };
+  function openTask(task:Task){
+    if(!project.keepHistory && brief.dirty && !window.confirm("切换后将放弃未保存的成果，继续吗？"))return;
+    setSourceDialog("");setMobileNavOpen(false);
+    projects.open(task);
+  }
 
   const restoreWorkspaceView = (goal:string,discovery?:DiscoveryCheckpoint,hasComparison=false) => {
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
@@ -189,21 +188,59 @@ export default function App() {
     setSourcesVisible(!isMobile||hasComparison||!discovery);
   };
 
+  const discovery:DiscoveryCheckpoint={results:searchResults,selected:selectedSearchIds,meta:searchMeta,
+    acquired:batchResults.flatMap(item=>item.source && (item.status==="done"||item.status==="extraction-failed") ?
+      [{title:item.title,url:item.url,status:item.status,source:item.source}]:[])};
+  const state=JSON.stringify({
+    requirement:requirements.checkpoint(),comparison:comparison.checkpoint(),
+    discovery:discovery.results.length||discovery.acquired.length?discovery:undefined,
+    messages,artifactId:brief.active?.id,draft:brief.dirty?brief.active:undefined,
+  });
+  useEffect(()=>{
+    if(initial){
+      const c=initial.checkpoint;
+      requirements.restore(c.requirement);comparison.restore(c.comparison);
+      brief.restore(initial.artifactId,initial.draft);
+      if(c.discovery){
+        setSearchResults(c.discovery.results);setSearchMeta(c.discovery.meta);
+        setSelectedSearchIds(c.discovery.selected);setBatchResults(c.discovery.acquired);setSearchState("success");
+      }
+      setContextTab(c.discovery?"sources":"requirements");
+      lastWrite.current=state;
+    }
+    historyReady.current=true;
+  },[]);
+  useEffect(()=>{
+    if(!historyReady.current||!project.keepHistory||state===lastWrite.current||requirements.loading||searchState==="loading")return;
+    if(!messages.length && !requirements.text && !brief.dirty && !brief.active && !searchResults.length)return;
+    lastWrite.current=state;
+    try {
+      const v=JSON.parse(state);
+      const checkpoint=createCheckpoint(v.requirement,v.comparison,undefined,v.discovery);
+      const title=initial?.title || messages.find(m=>m.role==="user")?.content || requirements.text ||
+        brief.active?.goal || "资料研究";
+      projects.remember({id:projects.active.id,projectId:project.id,title:title.slice(0,128),updated:checkpoint.savedAt,
+        messages,checkpoint,...(brief.active?{artifactId:brief.active.id}:{}),...(brief.dirty&&brief.active?{draft:brief.active}:{})});
+    } catch { /* Manual workspace save remains available if the task is incomplete. */ }
+  },[state,project.keepHistory,requirements.loading,searchState]);
+
+  async function converse(goal:string,previous:Message[]) {
+    const now=Date.now();
+    const turn:Message={id:now,role:"user",task:true,content:goal,conversational:true};
+    setComposer("");
+    setMessages([...previous,turn]);setContextTab("requirements");
+    const history=chatContext(previous,goal,project,requirements.confirmed.filter(r=>r.importance!=="unresolved").map(r=>r.description),
+      previous.length?requirements.text:"");
+    const response=await requirements.generate(previous.length? [requirements.text,goal].filter(Boolean).join("\n").slice(-8000):goal,history);
+    if(response?.reply)setMessages(old=>[...old,{id:now+1,role:"assistant",content:response.reply!,conversational:true}]);
+  }
   const startInformationTask = (input?: string) => {
     const goal = (input ?? composer).trim();
     if (!goal || goal.length > 8000 || requirements.loading || comparison.loading) return;
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
     // Explicit task start; do not submit a live web search containing personal constraints.
-    requirements.reset();
-    comparison.reset();
-    setSelectedSource(null);
-    setSearchState("idle"); setSearchResults([]); setSearchMeta(null);
-    setSelectedSearchIds([]); setBatchResults([]); setBatchError("");
-    setComposer("");
-    setMessages([{id:Date.now(),role:"user",content:goal,task:true}]);
-    setContextTab("requirements");
-    setSourcesVisible(false);
-    void requirements.generate(goal);
+    setSelectedSource(null);setSourcesVisible(false);
+    void converse(goal,[]);
     void comparison.refresh();
   };
 
@@ -229,8 +266,7 @@ export default function App() {
       startInformationTask(content);
       return;
     }
-    if (comparison.selected.length) readSources(comparison.selected,content);
-    else requestSearchConfirmation(content);
+    void converse(content,messages);
   };
 
   const searchPublicSources = async (taskQuery?: string) => {
@@ -242,7 +278,7 @@ export default function App() {
     const now = Date.now();
     const assistantId = now + 1;
     setMessages((current) => [
-      ...current.filter(m=>!m.search),
+      ...current,
       ...(current.some(m=>m.role==="user" && m.content===query)?[]:[{id:now,role:"user" as const,content:query}]),
       { id: assistantId, role: "assistant", content: "正在搜索公开来源……",search:true },
     ]);
@@ -386,11 +422,9 @@ export default function App() {
   const workspace=<ContextPanel onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
-    discovery={{results:searchResults,selected:selectedSearchIds,meta:searchMeta,acquired:batchResults.flatMap(item=>
-      item.source && (item.status==="done"||item.status==="extraction-failed") ?
-        [{title:item.title,url:item.url,status:item.status,source:item.source}]:[])}}
+    discovery={discovery}
     onRestoreWorkspace={restoreWorkspaceView}/>;
-  const questionBox=<Composer home={home} value={composer} inputRef={composerRef} onChange={setComposer}
+  const questionBox=<Composer history={project.keepHistory} sharing={project.useForChat} home={home} value={composer} inputRef={composerRef} onChange={setComposer}
     onCampus={campusAvailable?()=>setCampus(composer.trim()):undefined} onSubmit={sendMessage} onRead={()=>readSources()} onSearch={()=>requestSearchConfirmation()} onClarify={openRequirements}
     busy={requirements.loading||comparison.loading} searching={searchState==="loading"} hasSelection={!!comparison.selected.length}/>;
   const showNav=!isMobile && navVisible;
@@ -404,7 +438,7 @@ export default function App() {
       <Drawer variant={isMobile?"temporary":"persistent"} open={isMobile?mobileNavOpen:navVisible}
         onClose={()=>setMobileNavOpen(false)} className="left-drawer"
         sx={{width:showNav?256:0,flexShrink:0,"& .MuiDrawer-paper":{width:isMobile?288:256}}}>
-        <Sidebar brief={brief} onNew={newConversation} onNavigate={navigate}
+        <Sidebar projects={projects} onProject={()=>{setMobileNavOpen(false);setEditingProject(true);}} onTask={openTask} brief={brief} onNew={newConversation} onNavigate={navigate}
           onCollapse={()=>isMobile?setMobileNavOpen(false):setNavVisible(false)}/>
       </Drawer>
       <Box component="main" className={showPanel?"main-shell with-context":"main-shell"}>
@@ -421,6 +455,7 @@ export default function App() {
         </Box>
         <Box className={showPanel?"workspace-content":"workspace-content no-sources"}>
           <Box className="center-column">
+            {projects.warning && <Alert severity="warning">{projects.warning}</Alert>}
             {home ? (
               <ResearchHome brief={brief} onExample={fillPrompt}>{questionBox}</ResearchHome>
             ) : (
@@ -501,6 +536,7 @@ export default function App() {
         {workspace}
       </Drawer>}
       <RequirementDetails workspace={requirements}/>
+      {editingProject && <ProjectDialog projects={projects} requirements={requirements} onClose={()=>setEditingProject(false)}/>}
 
       {campus!==null && <CampusDialog initial={campus} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
         onOpen={result=>{if(brief.show(result,true)){setCampus(null);setComposer("");}}}/>}
@@ -577,7 +613,8 @@ export default function App() {
         </DialogTitle>
         <DialogContent dividers>
           {sourceDialog==="最近对话"? <Stack spacing={1.5}>
-            {messages.length>0 && <Button variant="outlined" onClick={()=>setSourceDialog("")} sx={{textAlign:"left",justifyContent:"flex-start"}}>
+            <TaskRows projects={projects} onOpen={openTask} full/>
+            {!projects.tasks.length && messages.length>0 && <Button variant="outlined" onClick={()=>setSourceDialog("")} sx={{textAlign:"left",justifyContent:"flex-start"}}>
               返回当前对话 · {messages[0]?.content.slice(0,70)}
             </Button>}
             {recent ? <>
@@ -589,7 +626,7 @@ export default function App() {
                 requirements.restore(recent.requirement);comparison.restore(recent.comparison);
                 restoreWorkspaceView(recent.requirement.text,recent.discovery,!!recent.comparison.results.length||!!recent.comparison.opportunity);
               }}>继续上次保存的任务</Button>
-            </> : <Typography>当前浏览器还没有可恢复的任务。在工作区选择「保存工作区」，下次就能从这里继续。</Typography>}
+            </> : !projects.tasks.length && <Typography>这个项目还没有保存的对话。</Typography>}
             <Button onClick={()=>{setSourceDialog("");reveal("artifacts");}}>查看已保存的成果</Button>
           </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
             <Typography variant="body2">AI 查询扩展默认关闭。你可以在搜索前修改文字，决定是否附上已确认的条件。</Typography>

@@ -48,6 +48,11 @@ sources, reading and comparison. Keep one short property editor active.
 Full conversations, matrices, provenance and output content expand outside
 the supporting pane. Progress management belongs in its own menu.
 
+A project switcher anchors the rail. Recent research sits below its main
+actions. The question surface retains the #42 visual language. A reviewable
+plan, progress and cited result live with the conversation. Source, file
+and interest lists use the existing document rows and MUI dialogs.
+
 ## 6. Components
 
 Keep V2 React, Material UI and shared theme overrides. Use flat lists,
