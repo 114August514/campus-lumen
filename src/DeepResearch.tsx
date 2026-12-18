@@ -90,12 +90,15 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
   return <>
     <Stack spacing={1.25} className="investigation">
       {!state?<Button variant="contained" disabled={w.loading||!w.text.trim()} onClick={review} sx={{alignSelf:"flex-start"}}>深度研究</Button>:<>
-        <Typography variant="subtitle1" component="h2" role="status">{status}</Typography>
+        <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",alignItems:"center",gap:1}}>
+          <Typography variant="subtitle1" component="h2" role="status" sx={{flex:1}}>{status}</Typography>
+          {running&&<Button variant="outlined" onClick={pause}>暂停并补充要求</Button>}
+        </Stack>
         {running && <LinearProgress aria-label="深度研究进度"/>}
         {previous.map((r,i)=><Box key={i}>
           <Typography variant="subtitle2">第 {i+1} 轮　{r.query}</Typography>
           {r.gap && <Typography variant="body2" sx={{color:"text.secondary"}}>补查原因　{r.gap}</Typography>}
-          <Typography variant="body2">{r.focus}</Typography>
+          {r.focus!==r.query && <Typography variant="body2">{r.focus}</Typography>}
           {r.pages.map(p=><Button key={p.versionId} size="small" onClick={()=>onPreview(p)}
             sx={{display:"block",maxWidth:"100%",textAlign:"left",overflowWrap:"anywhere"}}>{p.title}</Button>)}
           {!r.pages.length&&<Typography variant="body2">本轮没有获得新的可读网页。</Typography>}
@@ -103,7 +106,7 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
         </Box>)}
         {error && <Alert severity="warning">{error}</Alert>}
         <Stack direction="row" sx={{gap:1,flexWrap:"wrap"}}>
-          {running?<Button variant="outlined" onClick={pause}>暂停并补充要求</Button>:<>
+          {!running && <>
             {!completed && <Button variant="contained" onClick={review}>调整并继续</Button>}
             <Button color="inherit" onClick={()=>{setState(undefined);save(undefined);setError("");}}>{completed?"收起过程":"结束本次研究"}</Button>
           </>}

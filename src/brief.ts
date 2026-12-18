@@ -1,3 +1,4 @@
+import {fileOrigin} from "./project-files";
 import { CampusProvenance } from "./campus";
 import { z } from "zod";
 import { CandidateSource, type CandidateComparison } from "./comparison";
@@ -12,7 +13,7 @@ const Finding=z.object({
 });
 const Member=z.object({
   excerpts:z.array(Evidence).max(36).optional(),
-  source:CandidateSource.refine(s=>new URL(s.url).protocol==="https:"), target:AssessmentTarget.optional(), findings:z.array(Finding).max(12),
+  source:CandidateSource.refine(s=>new URL(s.url).protocol==="https:" || s.url===fileOrigin(s.versionId)), target:AssessmentTarget.optional(), findings:z.array(Finding).max(12),
   incomplete:z.boolean(),
 });
 export type BriefMember=z.infer<typeof Member>;
@@ -51,7 +52,7 @@ export const Brief=z.object({
   investigation:z.object({
     queries:z.array(z.string().max(300)).min(1).max(2),gaps:z.array(z.string()).max(5),
   }).strict().optional(),
-  reading:z.object({format:ReadingFormat,answer:Answer,campus:CampusProvenance.optional()}).optional(),
+  reading:z.object({format:ReadingFormat,answer:Answer,files:z.literal(true).optional(),campus:CampusProvenance.optional()}).optional(),
   synthesis:Synthesis.optional(),
   goal:z.string().max(8000),requirements:z.array(confirmed).max(12),
   choices:z.array(Choice).min(1).max(4),
@@ -61,6 +62,8 @@ export const Brief=z.object({
     b.choices.every(c=>c.members.length===1) &&
     new Set(b.choices.map(c=>c.members[0]!.source.versionId)).size===b.choices.length :
   !b.reading && b.requirements.length>0) && b.choices.every(choice=>choice.members.every(m=>
+  (!!b.reading?.files===(m.source.url===fileOrigin(m.source.versionId))) &&
+  !(b.reading?.files && (b.reading.campus || b.investigation)) &&
   (b.mode==="reading" ? !!m.excerpts?.every(e=>e.sourceVersionId===m.source.versionId && e.end-e.start===e.quote.length) :
     !m.excerpts) &&
   (!m.target || (b.mode==="opportunity" && m.target.title.sourceVersionId===m.source.versionId)) &&
@@ -69,7 +72,7 @@ export const Brief=z.object({
   "Mismatched result or citation");
 export type Brief=z.infer<typeof Brief>;
 export function briefType(b:Brief) {
-  return b.investigation?"深度研究简报":b.reading?.campus?"校内资料摘录":b.reading ? readingTitles[b.reading.format] : "研究简报";
+  return b.reading?.files?"项目文件摘录":b.investigation?"深度研究简报":b.reading?.campus?"校内资料摘录":b.reading ? readingTitles[b.reading.format] : "研究简报";
 }
 
 export const statusLabels={met:"可能符合",violated:"可能不符合",unknown:"待核验",conflicting:"存在冲突"};

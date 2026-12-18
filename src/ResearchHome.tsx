@@ -9,6 +9,7 @@ import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
 import ArrowOutwardRounded from "@mui/icons-material/ArrowOutwardRounded";
 import BookmarkBorderRounded from "@mui/icons-material/BookmarkBorderRounded";
 import HelpOutlineRounded from "@mui/icons-material/HelpOutlineRounded";
+import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
 import HistoryRounded from "@mui/icons-material/HistoryRounded";
 import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import LanguageRounded from "@mui/icons-material/LanguageRounded";
@@ -22,14 +23,16 @@ export function BrandMark({size=32}:{size?:number}) {
   return <img className="brand-mark" src="/campus-lumen-mark.svg" alt="" width={size} height={size}/>;
 }
 
-export type Navigation="workspace"|"library"|"saved"|"recent"|"help"|"settings";
+export type Navigation="workspace"|"library"|"files"|"saved"|"recent"|"help"|"settings";
 const shortcuts=[
   {id:"library",text:"资料库",icon:<LibraryBooksOutlined/>},
+  {id:"files",text:"项目文件",icon:<InsertDriveFileOutlined/>},
   {id:"saved",text:"已保存",icon:<BookmarkBorderRounded/>},
   {id:"recent",text:"最近对话",icon:<HistoryRounded/>},
 ] as const;
 
-export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,onTask}:{
+export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,onTask,files}:{
+  files:boolean;
   projects:Projects;onProject:()=>void;onTask:(t:Task)=>void;
   brief:BriefWorkspace;onNew:()=>void;onNavigate:(id:Navigation)=>void;onCollapse:()=>void;
 }) {
@@ -45,7 +48,7 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
         <Typography variant="body2" noWrap sx={{flex:1,fontWeight:550}}>{projects.current.name}</Typography><UnfoldMoreRounded fontSize="small"/>
       </ListItemButton>
       <ListItemButton className="rail-new" onClick={onNew}><ListItemIcon><AddRounded/></ListItemIcon>新建对话</ListItemButton>
-      {shortcuts.map(s=><ListItemButton key={s.id} onClick={()=>onNavigate(s.id)}>
+      {shortcuts.filter(s=>s.id!=="files"||files).map(s=><ListItemButton key={s.id} onClick={()=>onNavigate(s.id)}>
         <ListItemIcon>{s.icon}</ListItemIcon>{s.text}
       </ListItemButton>)}
     </List>
@@ -117,7 +120,8 @@ const examples=[
   {title:"寻找适合本科生的暑期科研机会",prompt:"帮我寻找适合本科生的暑期科研机会，先从官方实验室和学院来源开始。"},
 ];
 
-export function ResearchHome({brief,onExample,children}:{
+export function ResearchHome({brief,onExample,children,feed}:{
+  feed?:ReactNode;
   brief:BriefWorkspace;onExample:(text:string)=>void;children:ReactNode;
 }) {
   return <Box className="home">
@@ -129,11 +133,11 @@ export function ResearchHome({brief,onExample,children}:{
     {brief.active && <Button sx={{mt:2,textAlign:"left"}} onClick={()=>brief.show(brief.active!)}>
       {brief.dirty?"继续编辑":"继续阅读"} · {brief.active.goal.slice(0,36)}
     </Button>}
-    <List aria-label="示例问题" disablePadding className="examples">
+    {feed??<List aria-label="示例问题" disablePadding className="examples">
       {examples.map(example=><ListItemButton key={example.title} onClick={()=>onExample(example.prompt)}>
         <Typography variant="body2">{example.title}</Typography>
         <ArrowOutwardRounded sx={{fontSize:16}}/>
       </ListItemButton>)}
-    </List>
+    </List>}
   </Box>;
 }

@@ -10,7 +10,7 @@ import RefreshRounded from "@mui/icons-material/RefreshRounded";
 
 type LocalSource = { versionId: string; title: string; url: string; kind: string; acquiredAt: string; characters: number };
 export type SelectedSource =
-  | { kind: "local"; source: LocalSource; preview?:boolean; analysis?: SourceAnalysisResponse; focusEvidence?: {start:number;end:number;quote:string} }
+  | { kind: "local"; source: LocalSource; preview?:boolean; fileText?:string; analysis?: SourceAnalysisResponse; focusEvidence?: {start:number;end:number;quote:string} }
   | { kind: "search"; source: SearchProviderResult };
 
 export function SourceRows({workspace:w,sources,onSelect,onRead}:{
@@ -99,7 +99,10 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
     setActiveEvidence(selected?.kind === "local" ? selected.focusEvidence ?? null : null);
     setSnapshotExpanded(inspect);
     const controller = new AbortController();
-    if (selected?.kind === "local") {
+    if(selected?.kind==="local" && selected.source.kind==="project-file"){
+      if(selected.fileText)setSnapshot(selected.fileText);
+      else setSnapshotError("此项目中已找不到原文件。已保存的摘录仍可阅读。");
+    }else if (selected?.kind === "local") {
       void fetch((selected.source.kind==="campus-local"?"/api/campus/versions/":"/api/sources/local/") + encodeURIComponent(selected.source.versionId), { signal: controller.signal })
         .then(async response => {
           if (!response.ok) throw new Error();
@@ -150,9 +153,10 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
         <Box>
           <Typography variant="h6">{selected?.source.title || selected?.source.url}</Typography>
           {selected && <Stack direction="row" useFlexGap sx={{alignItems:"center",gap:1.5,flexWrap:"wrap",mt:0.75}}>
+            {selected.kind==="local"&&selected.source.kind==="project-file"?<Typography variant="body2">本机文件</Typography>:
             <Typography component="a" variant="body2" href={selected.source.url} target="_blank" rel="noreferrer">
               {new URL(selected.source.url).hostname}
-            </Typography>
+            </Typography>}
             {selected.kind==="local" && <>
               <Typography variant="caption" sx={{color:"text.secondary"}}>{selected.source.acquiredAt.slice(0,10)} 获取</Typography>
               <Box component="details">

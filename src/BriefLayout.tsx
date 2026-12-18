@@ -13,7 +13,7 @@ type Props={
 
 export function BriefLayout({pane,setPane,toolbar,panels,wide,reading,local}:Props) {
   const compact=useMediaQuery("(max-width:1023px)");
-  const names:Record<BriefPane,string>={sources:"来源",brief:reading?"正文":"简报",questions:local?"校内检索":"追问"};
+  const names:Record<BriefPane,string>={sources:"来源",brief:reading?"正文":"简报",questions:local?"继续查找":"追问"};
   const main=wide || !compact || pane!=="sources";
   return <Box className={wide?"reader reader-wide":"reader"}>
     <Box component="header" className="reader-header">{toolbar}</Box>

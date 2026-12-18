@@ -11,6 +11,10 @@ import {analyzeSelectedSources} from "./source-analysis-batch";
 import type {SourceStore} from "./source-store";
 import {researchSources} from "./research";
 
+// Personal platforms require a dedicated user-authorized session. They are
+// outside the scope of public web research, including automated page reads.
+const personal=["xiaohongshu.com","xhslink.com","bilibili.com","b23.tv","linkedin.com","zhipin.com"];
+
 type Services={model:LanguageModel;search:SearchProvider;content:ContentProvider;store:SourceStore;read:Researcher};
 export type Investigate=(request:Investigation,send:(update:ResearchUpdate)=>Promise<void>,signal:AbortSignal)=>Promise<void>;
 
@@ -54,11 +58,12 @@ export function investigator({model,search,content,store,read}:Services):Investi
               signal.throwIfAborted();
               const query=plan.queries[rounds.length]!;
               await send({kind:"progress",label:"第 "+(rounds.length+1)+" 轮检索 · "+focus});
-              const result=await search.search({query,limit:6,signal,objective:"Prefer independent primary sources and official documentation."});
+              const result=await search.search({query,limit:6,signal,excludeDomains:personal,objective:"Prefer independent primary sources and official documentation."});
               const chosen=[];
               for (const r of result.results) {
                 if(!URL.canParse(r.url))continue;
                 const u=new URL(r.url);
+                if(personal.some(host=>u.hostname===host||u.hostname.endsWith("."+host)))continue;
                 if(u.protocol!=="https:"||u.port||u.username||u.password||seen.has(canonicalSearchResultKey(u.href)))continue;
                 u.hash="";
                 chosen.push({url:u.href,title:(r.title?.trim()||u.hostname).slice(0,200),kind:"research-web"});

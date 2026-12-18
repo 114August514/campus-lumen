@@ -1,3 +1,6 @@
+import {InterestFeed} from "./InterestFeed";
+import {ProjectFiles} from "./ProjectFiles";
+import {localFiles} from "./project-files";
 import {DeepResearch} from "./DeepResearch";
 import type {Investigation} from "./investigation";
 import {ProjectDialog,TaskRows} from "./ProjectDialog";
@@ -113,10 +116,12 @@ function Workspace({projects}: {projects:Projects}) {
   const [composer, setComposer] = useState("");
   const [campusAvailable,setCampusAvailable]=useState(false);
   const [campus,setCampus]=useState<string|null>(null);
+  const [canImport,setCanImport]=useState(false);
+  const [fileQuery,setFileQuery]=useState<string|null>(null);
   useEffect(()=>{
     const ctl=new AbortController();
     void fetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
-      if(!ctl.signal.aborted)setCampusAvailable(data.campusAvailable===true);
+      if(!ctl.signal.aborted){setCampusAvailable(data.campusAvailable===true);setCanImport(data.fileImport===true);}
     }).catch(()=>{});
     return ()=>ctl.abort();
   },[]);
@@ -150,6 +155,7 @@ function Workspace({projects}: {projects:Projects}) {
   const navigate = (value: Navigation) => {
     setMobileNavOpen(false);
     if (value==="saved") { reveal("artifacts"); return; }
+    if (value==="files") {setFileQuery(composer.trim());return;}
     if (value==="library") {readSources();return;}
     if (value==="recent") {
       try {
@@ -226,12 +232,12 @@ function Workspace({projects}: {projects:Projects}) {
         brief.active?.goal || "资料研究";
       projects.remember({id:projects.active.id,projectId:project.id,title:title.slice(0,128),updated:checkpoint.savedAt,
         messages,checkpoint,...(investigation?{investigation}:{}),...(brief.active?{artifactId:brief.active.id}:{}),...(brief.dirty&&brief.active?{draft:brief.active}:{})});
-    } catch { /* Manual workspace save remains available if the task is incomplete. */ }
+    } catch { projects.reportError("当前进度未能写入历史，请先保存成果。"); }
   },[state,project.keepHistory,requirements.loading,searchState]);
 
   useEffect(()=>{
-    if(messages.length>1 && !searchResults.length && !brief.open)taskActions.current?.scrollIntoView({block:"nearest"});
-  },[messages.length,requirements.loading]);
+    if((messages.length>1||researching) && !searchResults.length && !brief.open)taskActions.current?.scrollIntoView({block:"nearest"});
+  },[messages.length,requirements.loading,researching]);
   async function converse(goal:string,previous:Message[]) {
     const now=Date.now();
     const turn:Message={id:now,role:"user",task:true,content:goal,conversational:true};
@@ -439,14 +445,14 @@ function Workspace({projects}: {projects:Projects}) {
   const showPanel=!isMobile && sourcesVisible;
   // A newly mounted phone drawer must never cover an open reading or assessment dialog.
   const showDrawer=sourcesVisible && !brief.open && !comparison.open && !comparison.opportunities.open &&
-    !selectedSource && !study && campus===null && !searchConfirmOpen && !requirements.details && !sourceDialog;
+    !selectedSource && !study && fileQuery===null && campus===null && !searchConfirmOpen && !requirements.details && !sourceDialog;
 
   return (
     <Box className="app-shell">
       <Drawer variant={isMobile?"temporary":"persistent"} open={isMobile?mobileNavOpen:navVisible}
         onClose={()=>setMobileNavOpen(false)} className="left-drawer"
         sx={{width:showNav?256:0,flexShrink:0,"& .MuiDrawer-paper":{width:isMobile?288:256}}}>
-        <Sidebar projects={projects} onProject={()=>{setMobileNavOpen(false);setEditingProject(true);}} onTask={openTask} brief={brief} onNew={newConversation} onNavigate={navigate}
+        <Sidebar files={canImport} projects={projects} onProject={()=>{setMobileNavOpen(false);setEditingProject(true);}} onTask={openTask} brief={brief} onNew={newConversation} onNavigate={navigate}
           onCollapse={()=>isMobile?setMobileNavOpen(false):setNavVisible(false)}/>
       </Drawer>
       <Box component="main" className={showPanel?"main-shell with-context":"main-shell"}>
@@ -465,7 +471,8 @@ function Workspace({projects}: {projects:Projects}) {
           <Box className="center-column">
             {projects.warning && <Alert severity="warning">{projects.warning}</Alert>}
             {home ? (
-              <ResearchHome brief={brief} onExample={fillPrompt}>{questionBox}</ResearchHome>
+              <ResearchHome brief={brief} onExample={fillPrompt}
+                feed={campusAvailable&&project.interests.length?<InterestFeed topics={project.interests} open={setCampus} edit={()=>setEditingProject(true)}/>:null}>{questionBox}</ResearchHome>
             ) : (
               <Box className="conversation-area">
                 <Stack spacing={2.2}>
@@ -488,7 +495,7 @@ function Workspace({projects}: {projects:Projects}) {
                 </Stack>
                 <Box ref={taskActions}/>
                 {searchState==="loading" && <Button sx={{alignSelf:"flex-start"}} onClick={stopSearch}>停止搜索</Button>}
-                {messages.some(m=>m.task) && !searchResults.length && searchState!=="loading" && <Stack spacing={1.75} className="focus-preview">
+                {messages.some(m=>m.task) && !researching && !searchResults.length && searchState!=="loading" && <Stack spacing={1.75} className="focus-preview">
                   {requirements.loading && <Stack direction="row" sx={{alignItems:"center",gap:1}}>
                     <CircularProgress size={16}/><Typography role="status">正在梳理你的问题…</Typography>
                     <Button size="small" onClick={requirements.cancel}>停止分析</Button>
@@ -555,6 +562,9 @@ function Workspace({projects}: {projects:Projects}) {
       <RequirementDetails workspace={requirements}/>
       {editingProject && <ProjectDialog projects={projects} requirements={requirements} onClose={()=>setEditingProject(false)}/>}
 
+      {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery}
+        onClose={()=>setFileQuery(null)} onPreview={setSelectedSource}
+        onReady={result=>{if(brief.show(result,true)){setFileQuery(null);setComposer("");}}}/>}
       {campus!==null && <CampusDialog initial={campus} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
         onOpen={result=>{if(brief.show(result,true)){setCampus(null);setComposer("");}}}/>}
       {study && <StudyDialog initial={study} sources={comparison.sources} refreshing={comparison.refreshing}
@@ -613,13 +623,19 @@ function Workspace({projects}: {projects:Projects}) {
         onSearch={query=>{comparison.setOpen(false);comparison.opportunities.setOpen(false);requestSearchConfirmation(query,false);}}
         onAdjust={()=>{
           comparison.setOpen(false);comparison.opportunities.setOpen(false);
-          if(brief.active?.reading?.campus)setCampus(brief.active.goal);
+          if(brief.active?.reading?.files)setFileQuery(brief.active.goal);
+          else if(brief.active?.reading?.campus)setCampus(brief.active.goal);
           else if (brief.active?.reading) readSources(briefSources(brief.active).map(s=>s.member.source.versionId),brief.active.goal,brief.active.reading.format);
           else reveal("requirements");
         }}
-        onOpen={(source,evidence)=>setSelectedSource({kind:"local",preview:true,source:{
-          versionId:source.versionId,title:source.title,url:source.url,kind:brief.active?.reading?.campus?"campus-local":"public-discovery",acquiredAt:source.acquiredAt,characters:0,
-        },...(evidence?{focusEvidence:evidence}:{})})}/>}
+        onOpen={(source,evidence)=>{
+          const files=brief.active?.reading?.files;
+          let fileText:string|undefined;
+          if(files)try{fileText=localFiles(project.id).find(f=>f.versionId===source.versionId)?.text;}catch{}
+          setSelectedSource({kind:"local",preview:true,...(fileText?{fileText}:{}),source:{
+            ...source,kind:files?"project-file":brief.active?.reading?.campus?"campus-local":"public-discovery",characters:0,
+          },...(evidence?{focusEvidence:evidence}:{})});
+        }}/>}
       <SourceAnalysisDialog selected={selectedSource} confirmedRequirements={requirements.confirmed} onClose={() => setSelectedSource(null)} />
       <Dialog open={Boolean(sourceDialog)} onClose={() => setSourceDialog("")} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>

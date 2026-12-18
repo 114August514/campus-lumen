@@ -43,11 +43,11 @@ function Sources({sources,selected,toggle,onOpen,local}:{
             <Typography variant="body2">{member.source.title}</Typography>
           </Box>}
           <Typography variant="caption" sx={{color:"text.secondary"}}>
-            {new URL(member.source.url).hostname}<br/>{member.source.acquiredAt.slice(0,10)} 获取 · {quotes.length} 条引文
+            {new URL(member.source.url).hostname||"本机项目文件"}<br/>{member.source.acquiredAt.slice(0,10)} 获取 · {quotes.length} 条引文
           </Typography>
           <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",ml:-1}}>
             <Button size="small" onClick={()=>onOpen(member.source)}>查看快照</Button>
-            <Button component="a" size="small" href={member.source.url} target="_blank" rel="noopener noreferrer">访问原站</Button>
+            {new URL(member.source.url).protocol==="https:" && <Button component="a" size="small" href={member.source.url} target="_blank" rel="noopener noreferrer">访问原站</Button>}
           </Stack>
           {quotes.length>0 && <Box component="details">
             <Typography component="summary" variant="body2" sx={{cursor:"pointer",color:"text.secondary"}}>查看引文</Typography>
@@ -68,12 +68,12 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
   brief:Brief;sources:BriefSource[];update:BriefWorkspace["update"];onOpen:Open;
 }) {
   if (brief.reading) {
-    const {answer,format,campus}=brief.reading;
+    const {answer,format,campus,files}=brief.reading;
     return <Stack component="article" spacing={2.5}>
       <Box>
         <Typography component="h1" variant="h3" sx={{lineHeight:1.5,whiteSpace:"pre-wrap"}}>{brief.goal}</Typography>
         <Typography color="text.secondary" variant="body2" sx={{mt:0.75}}>
-          {campus?"按问题摘录校内公开原文，仅在本机处理。":brief.createdAt.slice(0,10)+"　模型依据 "+sources.length+" 份公开快照整理"}
+          {files?"按问题摘录项目文件，仅在本机处理。":campus?"按问题摘录校内公开原文，仅在本机处理。":brief.createdAt.slice(0,10)+"　模型依据 "+sources.length+" 份公开快照整理"}
         </Typography>
       </Box>
       {brief.investigation && <Box component="details">
@@ -83,24 +83,24 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
       </Box>}
       {brief.openQuestions.map(q=><Alert key={q} severity="warning">{q}</Alert>)}
       {sources.some(s=>s.member.incomplete) && <Alert severity="info">
-        来源 {sources.filter(s=>s.member.incomplete).map(s=>s.number).join("、")} 仅读取前 16,000 个字符。后文可能包含其他条件。
+        来源 {sources.filter(s=>s.member.incomplete).map(s=>s.number).join("、")} {files?"只解析了部分内容。":"仅读取前 16,000 个字符。后文可能包含其他条件。"}
       </Alert>}
       {!answer.passages.length && <Typography>所选资料还不足以回答这个问题。</Typography>}
-      {campus && sources.map(({member,number,name,quotes},i)=>{
-        const origin=campus.documents[i]!;
+      {(campus||files) && sources.map(({member,number,name,quotes},i)=>{
+        const origin=campus?.documents[i];
         return <Stack key={number} spacing={1.25} sx={{pt:2,borderTop:1,borderColor:"divider"}}>
           <Typography variant="h4" component="h2">{name}</Typography>
-          <Typography variant="caption" sx={{color:"text.secondary"}}>{origin.publisher}　{origin.publishedAt?origin.publishedAt+" 发布":"发布日期未知"}　{member.source.acquiredAt.slice(0,10)} 获取</Typography>
+          <Typography variant="caption" sx={{color:"text.secondary"}}>{origin?origin.publisher+"　"+(origin.publishedAt?origin.publishedAt+" 发布":"发布日期未知"):"项目文件"}　{member.source.acquiredAt.slice(0,10)} 获取</Typography>
           {quotes.map(q=><Typography key={q.id} component="blockquote" className="excerpt">
             {q.evidence.quote} <Citations refs={["E"+q.id]} onQuote={locate}/>
           </Typography>)}
           <Stack direction="row" spacing={1}>
             <Button size="small" onClick={()=>onOpen(member.source)}>查看原文快照</Button>
-            <Button size="small" component="a" href={member.source.url} target="_blank" rel="noreferrer">访问原站</Button>
+            {!files && <Button size="small" component="a" href={member.source.url} target="_blank" rel="noreferrer">访问原站</Button>}
           </Stack>
         </Stack>;
       })}
-      {!campus && answer.passages.map((p,i)=><Stack direction="row" key={i} spacing={1} sx={{alignItems:"flex-start"}}>
+      {!campus && !files && answer.passages.map((p,i)=><Stack direction="row" key={i} spacing={1} sx={{alignItems:"flex-start"}}>
         {format==="checklist" && <Checkbox checked={brief.completed.includes(i)} sx={{p:0.25}}
           slotProps={{input:{"aria-label":"完成步骤 "+(i+1)}}}
           onChange={()=>update({completed:brief.completed.includes(i)?brief.completed.filter(x=>x!==i):[...brief.completed,i]})}/>}
@@ -113,7 +113,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         <Typography variant="h4" component="h2">还需核实</Typography>
         {answer.unanswered.map((q,i)=><Box key={i}>
           <Typography>{q}</Typography>
-          {!campus && <Button size="small" onClick={()=>search(q)}>检查并补查公开来源</Button>}
+          {!campus && !files && <Button size="small" onClick={()=>search(q)}>检查并补查公开来源</Button>}
         </Box>)}
       </Stack>}
       <TextField variant="standard" label="我的笔记" multiline minRows={1} value={brief.note} onChange={e=>update({note:e.target.value})}
@@ -210,7 +210,7 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
   }
   const close=()=>w.setOpen(false);
   return <Dialog fullScreen open onClose={close} aria-labelledby="brief-heading">
-    <BriefLayout local={!!brief.reading?.campus} reading={!!brief.reading} wide={wide} pane={pane} setPane={setPane} toolbar={<>
+    <BriefLayout local={!!(brief.reading?.campus||brief.reading?.files)} reading={!!brief.reading} wide={wide} pane={pane} setPane={setPane} toolbar={<>
       <Stack direction="row" sx={{alignItems:"center",gap:{xs:0.25,sm:1}}}>
         <Tooltip title="返回任务"><IconButton aria-label="返回任务" onClick={close}><ArrowBackRounded fontSize="small"/></IconButton></Tooltip>
         <Typography id="brief-heading" variant="subtitle1" component="h2" sx={{flex:1}}>{briefType(brief)}</Typography>
@@ -225,13 +225,13 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
       </Stack>
       {w.error && <Alert severity="warning">{w.error}</Alert>}
     </>} panels={{
-      sources:<Sources local={!!brief.reading?.campus} sources={sources} selected={selected} onOpen={onOpen}
+      sources:<Sources local={!!(brief.reading?.campus||brief.reading?.files)} sources={sources} selected={selected} onOpen={onOpen}
         toggle={n=>setSelected(old=>old.includes(n)?old.filter(i=>i!==n):[...old,n])}/>,
       brief:<Reading brief={brief} sources={sources} update={w.update} onOpen={onOpen} wide={wide}
         toggle={()=>{setPane("brief");setWide(!wide);}} locate={locate}
         search={query=>{close();onSearch(query);}}/>,
-      questions:brief.reading?.campus?<Box sx={{pt:2}}>
-        <Button variant="outlined" onClick={()=>{close();onAdjust();}}>继续检索校内资料</Button>
+      questions:(brief.reading?.campus||brief.reading?.files)?<Box sx={{pt:2}}>
+        <Button variant="outlined" onClick={()=>{close();onAdjust();}}>{brief.reading?.files?"继续查找项目文件":"继续检索校内资料"}</Button>
       </Box>:<BriefQuestions brief={brief} contexts={contexts} onQuote={locate}
         onAppend={turn=>w.update({turns:[...brief.turns,turn]})}/>,
     }}/>

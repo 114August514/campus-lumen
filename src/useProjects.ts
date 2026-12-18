@@ -40,6 +40,6 @@ export function useProjects(){
       if(t.id===active.id)reset();
     } catch {setWarning("浏览器没有删除这段对话。");}
   }
-  return {current,tasks,items:record.items,active,warning,update,remember,open,reset,remove};
+  return {current,tasks,reportError:setWarning,items:record.items,active,warning,update,remember,open,reset,remove};
 }
 export type Projects=ReturnType<typeof useProjects>;

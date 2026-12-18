@@ -114,3 +114,18 @@ No cost trade-off overrides consent, privacy, evidence integrity or truthful
 status. A fallback comparison must be labelled and cannot stand in for a
 generated analysis. Make missing evidence actionable by proposing targeted
 searches. Wait for user confirmation before external retrieval.
+
+## Local data and personal retrieval
+
+- For campus research, reuse the authorized USTC-Know artifacts and
+  upstream modules read-only. Exclude restricted records before retrieval.
+  The local grant does not authorize publication, authentication proxies,
+  model processing of the historical corpus or edits to upstream data.
+- Treat account-based platforms as personal, explicit, on-demand retrieval
+  channels. No proactive collection, batching, shared corpus or preloaded
+  posts. Login stays in the operator's local tool. Keep these sites out
+  of automatic web research. Platform integration is deferred.
+- Limit automatic discovery to confirmed project interests in the local
+  campus index. A change in external research scope needs user approval.
+  The external model must never receive project-file text, private notes or
+  the campus corpus through automatic context selection.

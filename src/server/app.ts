@@ -1,3 +1,4 @@
+import {localFileRoutes} from "./project-files";
 import { stream } from "hono/streaming";
 import {AuthorizedInvestigation} from "../investigation";
 import type {Investigate} from "./investigation";
@@ -41,6 +42,7 @@ import {
 
 export type AppDependencies = {
   campus?: CampusProvider;
+  fileProject?:string;
   investigate?: Investigate;
   searchProvider?: SearchProvider;
   searchPlanner?: SearchPlanner;
@@ -63,11 +65,13 @@ export type AppDependencies = {
 
 export function createApp(dependencies: AppDependencies = {}) {
   const app = new Hono();
+  app.route("/api/files",localFileRoutes(dependencies.fileProject));
   app.route("/api/campus",campusRoutes(dependencies.campus));
   const receipts = dependencies.scopeReceipts ?? scopeReceipts();
 
   app.get("/api/health", (context) => context.json({
     status: "ok" as const,
+    ...(dependencies.fileProject?{fileImport:true}:{}),
     ...(dependencies.campus?{campusAvailable:true}:{}),
     searchProvider: dependencies.searchProvider?.name ?? null,
     searchPlannerConfigured: Boolean(dependencies.searchPlanner),
