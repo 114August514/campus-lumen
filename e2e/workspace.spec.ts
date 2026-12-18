@@ -119,7 +119,7 @@ test("workspace context switches between sources, requirements and artifacts", a
   await expect(panel.getByText("待核实", { exact: true })).toBeVisible();
   await panel.getByRole("tab", { name: "成果" }).click();
   await panel.getByRole("button",{name:"问资料或生成清单"}).click();
-  await expect(page.getByRole("dialog",{name:"问已有资料"}).getByRole("button",{name:"操作清单"})).toBeVisible();
+  await expect(page.getByRole("dialog",{name:"问资料"}).getByRole("button",{name:"操作清单"})).toBeVisible();
   await page.getByRole("button",{name:"返回",exact:true}).click();
   await panel.getByRole("button",{name:"比较资料或机会"}).click();
   await panel.getByRole("checkbox",{name:/公告/}).check();
@@ -159,7 +159,7 @@ test("search results are displayed as unverified discovery snippets", async ({ p
   }));
   await page.goto("/");
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("2027 USTC undergraduate summer research");
-  await page.getByRole("button", { name: "搜索公开来源" }).click();
+  await page.getByRole("form",{name:"提问"}).getByRole("button",{name:"搜索网页",exact:true}).click();
   const consent = page.getByRole("dialog");
   await expect(consent.getByRole("heading", {name:"确认发送检索请求"})).toBeVisible();
   await expect(consent.getByText("2027 USTC undergraduate summer research",{exact:true})).toBeVisible();
@@ -182,7 +182,7 @@ test("HTTP-only discovery links explain why full-text acquisition is unavailable
   }}));
   await page.goto("/");
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("CAS institute undergraduate research");
-  await page.getByRole("button",{name:"搜索公开来源"}).click();
+  await page.getByRole("form",{name:"提问"}).getByRole("button",{name:"搜索网页",exact:true}).click();
   await page.getByRole("dialog").getByRole("button",{name:"确认并搜索"}).click();
   const card=page.locator(".search-result-card");
   await expect(card.getByText(/暂不支持全文获取：目前仅接受公开 HTTPS 链接/)).toBeVisible();
@@ -198,7 +198,7 @@ test("search provider configuration failure is visible and does not invent resul
   }));
   await page.goto("/");
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("2027 USTC undergraduate summer research");
-  await page.getByRole("button", { name: "搜索公开来源" }).click();
+  await page.getByRole("form",{name:"提问"}).getByRole("button",{name:"搜索网页",exact:true}).click();
   await page.getByRole("dialog").getByRole("button", {name:"确认并搜索"}).click();
   await expect(page.getByText(/搜索服务尚未配置/).first()).toBeVisible();
   await expect(page.locator(".search-result-card")).toHaveCount(0);
@@ -211,7 +211,7 @@ test("live local API exposes missing provider configuration instead of fabricate
   test.skip(health.searchProvider !== null, "A live search provider is configured; mocked provider tests cover this UI state.");
   await page.goto("/");
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("2027 USTC undergraduate summer research");
-  await page.getByRole("button", { name: "搜索公开来源" }).click();
+  await page.getByRole("form",{name:"提问"}).getByRole("button",{name:"搜索网页",exact:true}).click();
   await page.getByRole("dialog").getByRole("button", {name:"确认并搜索"}).click();
   await expect(page.getByText(/搜索服务尚未配置/).first()).toBeVisible();
   await expect(page.locator(".search-result-card")).toHaveCount(0);
@@ -573,7 +573,7 @@ test("selected search results are batch-acquired into immutable snapshots with p
   const panel=page.locator(".source-panel");
   await panel.getByRole("button",{name:"允许本科生参加",exact:true}).click();
   await panel.getByRole("button",{name:"确认",exact:true}).click();
-  await page.getByRole("button",{name:"搜索网页",exact:true}).click();
+  await page.getByRole("button",{name:"核对检索词",exact:true}).click();
   const consent=page.getByRole("dialog");
   await expect(consent.getByText("允许本科生参加",{exact:false})).toBeVisible();
   await consent.getByRole("button",{name:"确认并搜索"}).click();
@@ -639,12 +639,12 @@ test("follow-up searches require confirmation and merge candidates instead of re
   });
   await page.goto("/");
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("2027 年暑期本科生 AI 科研");
-  await page.getByRole("button",{name:"搜索公开来源"}).click();
+  await page.getByRole("form",{name:"提问"}).getByRole("button",{name:"搜索网页",exact:true}).click();
   await page.getByRole("dialog").getByRole("button",{name:"确认并搜索"}).click();
   const panel=page.locator(".source-panel");
   await expect(page.getByText("First university lab")).toBeVisible();
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("再找其他高校和国家实验室");
-  await page.getByRole("button",{name:"搜索公开来源"}).last().click();
+  await page.getByRole("form",{name:"提问"}).getByRole("button",{name:"搜索网页",exact:true}).click();
   const consent=page.getByRole("dialog");
   await expect(consent.getByText("再找其他高校和国家实验室",{exact:true})).toBeVisible();
   await consent.getByRole("button",{name:"确认并搜索"}).click();

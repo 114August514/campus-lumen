@@ -62,7 +62,7 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
   }
   return <Dialog open fullWidth maxWidth="sm" fullScreen={mobile} onClose={busy?cancel:onClose}
     aria-labelledby="study-title">
-    <DialogTitle id="study-title" sx={{pb:1}}>问已有资料</DialogTitle>
+    <DialogTitle id="study-title" sx={{pb:1}}>问资料</DialogTitle>
     <DialogContent sx={{px:{xs:2,sm:3}}}>
       <Stack spacing={1.75} sx={{pt:1.25}}>
         <TextField multiline autoFocus={!question} minRows={1} maxRows={4} value={question}
@@ -104,9 +104,9 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
             })}
             {filter && !available.length && <Typography variant="body2">未找到匹配的资料。换一个标题或网站试试。</Typography>}
           </Box>
-          {!refreshing && !failed && !sources.length && <Typography variant="body2">这里还没有快照。先搜索公开来源，勾选可信的页面获取全文。</Typography>}
+          {!refreshing && !failed && !sources.length && <Typography variant="body2">还没有资料。先搜索网页，再勾选要获取的全文。</Typography>}
           {!refreshing && !selected.length && !sources.length && <Button size="small" sx={{mt:1}} disabled={busy||question.trim().length<2}
-            onClick={()=>onSearch(question)}>改用公开检索</Button>}
+            onClick={()=>onSearch(question)}>搜索网页</Button>}
         </Box>
         {selected.length>0 && filter.trim() && <Typography variant="body2">将使用 {sources.filter(s=>selected.includes(s.versionId)).map(s=>s.title).join("、")}</Typography>}
       </Stack>

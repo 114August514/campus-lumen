@@ -21,18 +21,23 @@ export function InterestFeed({topics,open,edit}:{topics:string[];open:(q:string)
     const timer=window.setTimeout(()=>void load(),0);
     return ()=>{window.clearTimeout(timer);active.abort();};
   },[topics]);
-  return <Box component="section" aria-label="关注主题的校内资料" sx={{mt:3}}>
-    <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between"}}>
-      <Typography variant="subtitle1" component="h2">关注主题的校内资料</Typography>
-      <Button size="small" color="inherit" onClick={edit}>调整关注</Button>
+  return <Box component="section" aria-label="关注主题的校内资料" className="interest-feed">
+    <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",mb:0.5}}>
+      <Typography variant="subtitle1" component="h2">关注的校内资料</Typography>
+      <Button size="small" color="secondary" onClick={edit}>调整关注</Button>
     </Stack>
-    {matches.map(({topic,data})=><ListItemButton className="document-title" key={topic} onClick={()=>open(topic)}
-      sx={{py:1.5,borderTop:1,borderColor:"divider",display:"block"}}>
-      <Typography variant="caption" sx={{color:"text.secondary"}}>{topic}　{data?data.total+" 份相关资料":"暂不可用，点击重试"}</Typography>
-      {data?.results[0] && <Typography variant="body2">{data.results[0].title}　{data.results[0].publishedAt??"日期未知"}</Typography>}
-      {data && !data.total && <Typography variant="body2">本机索引暂无匹配，试试更短的词。</Typography>}
-    </ListItemButton>)}
-    {matches.length<topics.length && <Typography role="status" variant="body2">正在查找相关公开资料…</Typography>}
-    <Typography variant="caption" sx={{color:"text.secondary"}}>来自本机已采集的版本。历史结果不代表当前开放。</Typography>
+    {matches.map(({topic,data})=>{
+      const first=data?.results[0];
+      return <ListItemButton className="interest-match" key={topic} onClick={()=>open(topic)}>
+        <Box className="interest-meta">
+          <span>{topic}</span><span>{data?data.total+" 份资料":"暂不可用，重试"}</span>
+          {first && (first.publishedAt?<time dateTime={first.publishedAt}>{first.publishedAt}</time>:<span>发布日期未知</span>)}
+        </Box>
+        {first && <Typography variant="body2" className="clamp-two">{first.title}</Typography>}
+        {data && !data.total && <Typography variant="body2">暂无匹配，试试更短的关键词。</Typography>}
+      </ListItemButton>;
+    })}
+    {matches.length<topics.length && <Typography role="status" variant="body2">正在查找校内资料…</Typography>}
+    <Typography variant="caption" component="p" sx={{color:"text.secondary",mt:1}}>来自本机快照，最新安排请核对原站。</Typography>
   </Box>;
 }

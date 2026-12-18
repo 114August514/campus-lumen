@@ -10,8 +10,8 @@ export function Citations({refs,onQuote}:{refs:string[];onQuote:(id:string)=>voi
       const id=ref.slice(1);
       return <Button key={ref} size="small" aria-label={"核查引文 "+id}
         onClick={()=>onQuote(id)}
-        sx={{minWidth:29,minHeight:26,px:0.5,py:0,mx:0.25,lineHeight:1.25,color:"primary.dark",
-          bgcolor:"primary.light",fontSize:"0.78rem",borderRadius:0.5,fontWeight:550,fontVariantNumeric:"tabular-nums"}}>{id}</Button>;
+        sx={{minWidth:{xs:36,sm:30},minHeight:{xs:34,sm:26},px:0.5,py:0,mx:0.25,lineHeight:1.25,color:"primary.dark",
+          bgcolor:"primary.light",fontSize:"0.8125rem",borderRadius:0.5,fontWeight:500,fontVariantNumeric:"tabular-nums"}}>{id}</Button>;
     })}
   </Box>;
 }
@@ -38,18 +38,18 @@ export function DecisionTable({brief,wide,toggle,onQuote}:{
         onClick={toggle} aria-pressed={wide}>{wide?"收起表格":"展开表格"}</Button>}
     </Stack>
     <TableContainer ref={table} tabIndex={0} aria-label="横向比较，左右滚动查看候选" sx={{maxHeight:wide?"calc(100dvh - 180px)":520,border:1,
-      borderColor:"divider",borderRadius:0.75,overscrollBehavior:"contain",scrollPaddingInlineStart:108}}>
+      borderColor:"divider",borderRadius:0.75,overscrollBehavior:"contain",scrollPaddingInlineStart:108,scrollPaddingBlockStart:48}}>
       <Table stickyHeader aria-label="候选横向比较" sx={{tableLayout:"fixed",minWidth:106+brief.choices.length*185,
-        "& .MuiTableCell-root":{p:wide?{xs:1.25,md:2}:1.4,fontSize:"0.875rem",lineHeight:1.65,verticalAlign:"top",overflowWrap:"anywhere"},
-        "& .MuiTableCell-root:nth-child(1)":{position:"sticky",left:0,bgcolor:"background.paper",zIndex:1,width:106,fontWeight:600},
-        "& .MuiTableCell-head":{bgcolor:"background.default",color:"text.primary",fontWeight:650},
-        "& thead .MuiTableCell-root:nth-child(1)":{bgcolor:"background.default",zIndex:3}}}>
+        "& .MuiTableCell-root":{p:wide?{xs:1.25,md:2}:1.4,verticalAlign:"top",overflowWrap:"anywhere"},
+        "& .MuiTableCell-root.dimension":{position:"sticky",left:0,bgcolor:"background.paper",zIndex:1,width:106,fontWeight:600},
+        "& .MuiTableCell-head":{bgcolor:"background.default",color:"text.primary",fontWeight:600},
+        "& thead .MuiTableCell-root.dimension":{bgcolor:"background.default",zIndex:3}}}>
         <TableHead><TableRow>
-          <TableCell scope="col">比较维度</TableCell>
+          <TableCell className="dimension" scope="col">比较维度</TableCell>
           {brief.choices.map((c,i)=><TableCell key={i} scope="col">{c.name}</TableCell>)}
         </TableRow></TableHead>
         <TableBody>{rows.map((row,i)=><TableRow key={i}>
-          <TableCell component="th" scope="row">{row.label}</TableCell>
+          <TableCell className="dimension" component="th" scope="row">{row.label}</TableCell>
           {row.cells.map((cell,j)=><TableCell key={j}>
             {cell ? <>{cell.text} <Citations refs={cell.refs} onQuote={onQuote}/></> :
               <Box component="span" color="text.secondary">待核验</Box>}

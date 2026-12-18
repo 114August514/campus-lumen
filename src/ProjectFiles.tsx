@@ -28,7 +28,7 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
     setBusy(label);setError("");
     try{await work(controller.signal);}
     catch(e){if(!controller.signal.aborted)setError(e instanceof DOMException && e.name==="QuotaExceededError"?
-      "本机空间不足，文件未保存。可先移除不需要的文件。":"未能完成本机读取，请检查格式或改用可复制文字的文件。");}
+      "本机空间不足，文件未保存。可先移除不需要的文件。":"读取失败，请检查格式或改用可复制文字的文件。");}
     finally{if(!controller.signal.aborted)setBusy("");}
   }
   function upload(file:File){
@@ -61,12 +61,12 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
     <DialogTitle id="files-title">项目文件</DialogTitle>
     <DialogContent dividers>
       <Stack spacing={2}>
-        <Typography variant="body2">文件由本机服务解析，提取的文字只保存在这个浏览器的当前项目，不发送给模型或搜索服务。</Typography>
+        <Typography variant="body2">文件在本机解析，文字仅存于此浏览器的当前项目，不发送给模型或搜索服务。</Typography>
         <input ref={input} type="file" hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx" aria-label="选择项目文件"
           onChange={event=>{const file=event.target.files?.[0];if(file)upload(file);event.target.value="";}}/>
         <Stack direction="row" sx={{gap:1,alignItems:"center",flexWrap:"wrap"}}>
           <Button variant="outlined" disabled={!!busy||!files} startIcon={<UploadFileRounded/>} onClick={()=>input.current?.click()}>导入文件</Button>
-          <Typography variant="caption" sx={{color:"text.secondary"}}>PDF、DOCX、XLSX、PPTX、TXT、MD、CSV，最大 10 MB</Typography>
+          <Typography variant="caption" sx={{color:"text.secondary"}}>PDF、DOCX、XLSX、PPTX、TXT、MD、CSV，单份限 10 MB</Typography>
         </Stack>
         {!files && <Alert severity="warning">无法读取此项目的文件，未覆盖原记录。</Alert>}
         {files && files.length>0 && <Box>
@@ -88,7 +88,7 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
         {busy && <><LinearProgress/><Typography variant="body2" role="status">{busy}…</Typography></>}
         {error && <Alert severity="warning">{error}</Alert>}
         <TextField label="在所选文件中查找" size="small" value={question} onChange={e=>setQuestion(e.target.value)}
-          slotProps={{htmlInput:{maxLength:300}}} placeholder="例如，报名截止时间" helperText="最多选择 4 份文件，根据关键词定位原句。"/>
+          slotProps={{htmlInput:{maxLength:300}}} placeholder="例如，报名截止时间" helperText="按关键词查找原句，最多选 4 份文件。"/>
       </Stack>
     </DialogContent>
     <DialogActions>

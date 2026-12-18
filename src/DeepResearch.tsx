@@ -55,14 +55,14 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
   }
   function pause(){
     active.current?.abort();
-    setRunning(false);onBusy(false);setStatus("已暂停。继续时复用已完成轮次。");
+    setRunning(false);onBusy(false);setStatus("已暂停，已完成的轮次会保留。");
   }
   async function start(input:Investigation){
     if(running)return;
     const controller=new AbortController();active.current=controller;
     setRunning(true);onBusy(true);setError("");setDraft(undefined);setCompleted(false);
     let latest=input;
-    setState(latest);save(latest);setStatus("正在开始研究…");
+    setState(latest);save(latest);setStatus("正在准备检索…");
     try{
       await runInvestigation(input,controller.signal,event=>{
         if(event.kind==="progress")setStatus(event.label);
@@ -88,8 +88,8 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
   const remaining=2-(draft?.completed.length??0);
   const previous=state?.completed??[];
   return <>
-    <Stack spacing={1.25} className="investigation">
-      {!state?<Button variant="contained" disabled={w.loading||!w.text.trim()} onClick={review} sx={{alignSelf:"flex-start"}}>深度研究</Button>:<>
+    <Stack spacing={1.5} className="investigation" sx={{minWidth:0,flexBasis:state?"100%":"auto"}}>
+      {!state?<Button size="small" variant="contained" disabled={w.loading||!w.text.trim()} onClick={review} sx={{alignSelf:"flex-start"}}>深度研究</Button>:<>
         <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",alignItems:"center",gap:1}}>
           <Typography variant="subtitle1" component="h2" role="status" sx={{flex:1}}>{status}</Typography>
           {running&&<Button variant="outlined" onClick={pause}>暂停并补充要求</Button>}
@@ -121,7 +121,7 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
             onChange={e=>setDraft({...draft,plan:{...draft.plan,goal:e.target.value}})}/>
           {state&&<TextField label="补充要求（发给模型）" multiline maxRows={4} size="small" value={draft.amendment}
             slotProps={{htmlInput:{maxLength:1000}}} onChange={e=>setDraft({...draft,amendment:e.target.value})}/>}
-          <Typography variant="body2">模型先阅读首轮资料，找出缺口，再按确认的第二条检索词补查。仅以下检索词和获取网页所需的网址会发给 Exa。</Typography>
+          <Typography variant="body2">模型根据首轮资料找出缺口，再用第二条检索词补查。Exa 仅收到下列检索词和要读取的网址。</Typography>
           {draft.plan.queries.map((q,i)=><TextField key={i} size="small" multiline value={q} disabled={i<draft.completed.length}
             label={(i===0?"首轮检索":"交叉核查")+(i<draft.completed.length?"（已完成）":"")}
             slotProps={{htmlInput:{maxLength:300}}}
@@ -130,8 +130,13 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
             onChange={e=>setDraft({...draft,plan:{...draft.plan,pages:Number(e.target.value)===1?1:2}})}>
             <MenuItem value={1}>1 个网页</MenuItem><MenuItem value={2}>2 个网页</MenuItem>
           </TextField>}
-          <Typography variant="body2">本次授权上限为 {remaining} 次检索、{remaining*draft.plan.pages} 个新网页和 {remaining+1} 次模型调用。仅自动读取公开网页，快照保存在本机。每份最多发送 16,000 字符给模型。</Typography>
-          <Typography variant="caption" sx={{color:"text.secondary"}}>不会读取校内库、导入文件或个人笔记。中断不能撤回已经发出的请求，恢复可能重新执行未完成的步骤。</Typography>
+          <Stack spacing={0.75}>
+            <Typography variant="subtitle2">本次最多检索 {remaining} 次，读取 {remaining*draft.plan.pages} 个新网页，调用模型 {remaining+1} 次。</Typography>
+            <Typography variant="caption" sx={{color:"text.secondary"}}>
+              只读取公开网页，每页最多发给模型 16,000 字符，快照保存在本机。不读取校内资料、项目文件或个人笔记。
+            </Typography>
+            <Typography variant="caption" sx={{color:"text.secondary"}}>暂停无法撤回已发出的请求。继续时可能重试未完成的步骤。</Typography>
+          </Stack>
           {!valid && <Alert severity="info">请填写两个检索词（每条 2 至 300 字），目标与补充合计不超过 3,999 字。</Alert>}
         </Stack>
       </DialogContent>

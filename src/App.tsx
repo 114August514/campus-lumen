@@ -193,7 +193,7 @@ function Workspace({projects}: {projects:Projects}) {
     setBatchResults(discovery?.acquired??[]); setBatchError("");
     const title=goal.split("\n")[0] || discovery?.meta?.queries[0]?.query;
     setMessages(title ? [{id:Date.now(),role:"user",content:title},{id:Date.now()+1,role:"assistant",task:true,
-      content:discovery?"已恢复上次保存的候选和选择。检索结果未自动刷新，确认后可继续获取。":"已恢复本地工作区。可以核对条件或继续未完成的评估。"}] : []);
+      content:discovery?"已恢复上次选择，检索结果尚未刷新。":"已恢复上次保存的进度。"}] : []);
     setComposer("");
     setContextTab(discovery && !hasComparison ? "sources" : "comparison");
     setSourcesVisible(!isMobile||hasComparison||!discovery);
@@ -294,7 +294,7 @@ function Workspace({projects}: {projects:Projects}) {
     setMessages((current) => [
       ...current,
       ...(current.some(m=>m.role==="user" && m.content===query)?[]:[{id:now,role:"user" as const,content:query}]),
-      { id: assistantId, role: "assistant", content: "正在搜索公开来源……",search:true },
+      { id: assistantId, role: "assistant", content: "正在搜索网页…",search:true },
     ]);
     if (composer.trim() === query) setComposer("");
     setSearchState("loading");
@@ -433,6 +433,7 @@ function Workspace({projects}: {projects:Projects}) {
 
   const home=messages.length===0;
   const plan=requirements.proposal?.plan;
+  const showPlan=messages.some(m=>m.task) && !researching && !searchResults.length && searchState!=="loading";
   const workspace=<ContextPanel onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
@@ -440,7 +441,7 @@ function Workspace({projects}: {projects:Projects}) {
     onRestoreWorkspace={restoreWorkspaceView}/>;
   const questionBox=<Composer history={project.keepHistory} sharing={project.useForChat} home={home} value={composer} inputRef={composerRef} onChange={setComposer}
     onCampus={campusAvailable?()=>setCampus(composer.trim()):undefined} onSubmit={sendMessage} onRead={()=>readSources()} onSearch={()=>requestSearchConfirmation()} onClarify={openRequirements}
-    busy={requirements.loading||comparison.loading||researching} searching={searchState==="loading"||researching} hasSelection={!!comparison.selected.length}/>;
+    busy={requirements.loading||comparison.loading||researching} searching={searchState==="loading"||researching}/>;
   const showNav=!isMobile && navVisible;
   const showPanel=!isMobile && sourcesVisible;
   // A newly mounted phone drawer must never cover an open reading or assessment dialog.
@@ -495,23 +496,25 @@ function Workspace({projects}: {projects:Projects}) {
                 </Stack>
                 <Box ref={taskActions}/>
                 {searchState==="loading" && <Button sx={{alignSelf:"flex-start"}} onClick={stopSearch}>停止搜索</Button>}
-                {messages.some(m=>m.task) && !researching && !searchResults.length && searchState!=="loading" && <Stack spacing={1.75} className="focus-preview">
+                {showPlan && <Stack spacing={1.5} className="focus-preview">
                   {requirements.loading && <Stack direction="row" sx={{alignItems:"center",gap:1}}>
                     <CircularProgress size={16}/><Typography role="status">正在梳理你的问题…</Typography>
                     <Button size="small" onClick={requirements.cancel}>停止分析</Button>
                   </Stack>}
                   {requirements.proposal && <Box>
-                    {(!showPanel || contextTab!=="requirements" || !plan) && <Typography variant="h3" component="h1">{requirements.proposal.goal}</Typography>}
-                    {plan && <Typography sx={{mt:1.5}}>{plan.approach}</Typography>}
+                    {(!showPanel || contextTab!=="requirements" || !plan) && <Typography variant="h4" component="h1">{requirements.proposal.goal}</Typography>}
+                    {plan && <Typography variant="body2" sx={{mt:0.75,color:"text.secondary"}}>{plan.approach}</Typography>}
                   </Box>}
                   {requirements.error && <Alert severity="info">{requirements.error}</Alert>}
                   {!!requirements.pending.length && (!showPanel || contextTab!=="requirements") &&
                     <Button sx={{textAlign:"left",alignSelf:"flex-start",p:0}} onClick={()=>requirements.showDetails()}>
                       {requirements.pending[0]}　补充回答
                     </Button>}
-                  <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
-                    <Button variant="outlined" size="small" disabled={requirements.loading||researching||requirements.text.trim().length<2}
-                      onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>搜索网页</Button>
+                </Stack>}
+                <Stack className="task-options" direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
+                  {showPlan && <>
+                    <Button variant="outlined" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
+                      onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>核对检索词</Button>
                     <Button size="small" color="inherit" onClick={()=>readSources()} disabled={comparison.refreshing}>
                       {comparison.refreshing?"读取资料库…":"公开资料："+comparison.sources.length+" 份"}
                     </Button>
@@ -520,16 +523,16 @@ function Workspace({projects}: {projects:Projects}) {
                     </Button>}
                     {(requirements.confirmed.some(r=>r.importance!=="unresolved")||plan?.format==="comparison") &&
                       <Button size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
-                  </Stack>
-                </Stack>}
-                {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
-                  requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
-                  profile={project.useForChat?profileText(project):""}
-                  onReady={b=>{
-                    const ids=briefSources(b).map(m=>m.member.source.versionId);
-                    void comparison.refresh(ids);
-                    brief.show(b,true);
-                  }} onPreview={s=>setSelectedSource({kind:"local",preview:true,source:{...s,kind:"research-web",characters:0}})}/>}
+                  </>}
+                  {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
+                    requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
+                    profile={project.useForChat?profileText(project):""}
+                    onReady={b=>{
+                      const ids=briefSources(b).map(m=>m.member.source.versionId);
+                      void comparison.refresh(ids);
+                      brief.show(b,true);
+                    }} onPreview={s=>setSelectedSource({kind:"local",preview:true,source:{...s,kind:"research-web",characters:0}})}/>}
+                </Stack>
                 {searchResults.length>0 && <DiscoveryResults results={searchResults} meta={searchMeta} checked={selectedSearchIds}
                   batch={batchResults} busy={batchLoading} error={batchError}
                   onToggle={toggleSearchResult} onCapture={analyzeSelectedSources}
@@ -662,19 +665,19 @@ function Workspace({projects}: {projects:Projects}) {
             </> : !projects.tasks.length && <Typography>这个项目还没有保存的对话。</Typography>}
             <Button onClick={()=>{setSourceDialog("");reveal("artifacts");}}>查看已保存的成果</Button>
           </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
-            <Typography variant="body2">AI 查询扩展默认关闭。你可以在搜索前修改文字，决定是否附上已确认的条件。</Typography>
-            <Typography variant="body2">勾选后，硬性条件和偏好会作为相关性上下文发送给 Exa。未确认的条件不会发送。</Typography>
+            <Typography variant="body2">AI 查询扩展默认关闭。搜索前可修改检索词，选择是否附上已确认的条件。</Typography>
+            <Typography variant="body2">勾选后，已确认的硬性条件和偏好会作为相关性上下文发送给 Exa。未确认的条件不会发送。</Typography>
             <Typography variant="body2">同一任务的检索结果按网址合并。获取的公开快照保存在本机，笔记和成果只保存在当前浏览器。</Typography>
             <Box component="details">
               <Typography component="summary" variant="body2" sx={{color:"text.secondary"}}>查询扩展与配置</Typography>
-              <Typography variant="body2" sx={{mt:1}}>此前的检索测试没有证明稳定提升检索质量，因此默认关闭。服务端可通过 CAMPUS_LUMEN_SEARCH_PLANNER 显式开启。</Typography>
+              <Typography variant="body2" sx={{mt:1}}>现有测试没有证明稳定提升检索质量。可通过服务端 CAMPUS_LUMEN_SEARCH_PLANNER 开启。</Typography>
             </Box>
           </Stack> : <Stack spacing={1.5}>
             <>
               <Typography>Campus Lumen 是独立开发的大学生信息工作台，并非学校官方服务。</Typography>
-              <Typography variant="body2">「问已有资料」可生成答复、要点或清单。点引文编号核对原文。</Typography>
+              <Typography variant="body2">「问资料」可生成答复、要点或清单。点引文编号核对原文。</Typography>
               <Typography variant="body2">「搜索网页」会先请你确认检索词。勾选网页获取全文，再研读或比较。</Typography>
-              <Typography variant="body2">按回车梳理需求。在工作区确认比较条件，或把当前进度保存在此浏览器。</Typography>
+              <Typography variant="body2">按回车发送问题，在工作区确认比较条件。</Typography>
               <Typography variant="body2">公开来源无需登录。不会在此处请求或保存你的账号凭据。</Typography>
             </>
           </Stack>}

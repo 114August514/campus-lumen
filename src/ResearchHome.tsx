@@ -6,13 +6,13 @@ import { type ReactNode, type RefObject } from "react";
 import { Box, Button, IconButton, List, ListItemButton, ListItemIcon, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import AddRounded from "@mui/icons-material/AddRounded";
 import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
-import ArrowOutwardRounded from "@mui/icons-material/ArrowOutwardRounded";
+import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
 import BookmarkBorderRounded from "@mui/icons-material/BookmarkBorderRounded";
 import HelpOutlineRounded from "@mui/icons-material/HelpOutlineRounded";
 import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
 import HistoryRounded from "@mui/icons-material/HistoryRounded";
 import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
-import LanguageRounded from "@mui/icons-material/LanguageRounded";
+import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import TuneRounded from "@mui/icons-material/TuneRounded";
 import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
@@ -37,27 +37,29 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
   brief:BriefWorkspace;onNew:()=>void;onNavigate:(id:Navigation)=>void;onCollapse:()=>void;
 }) {
   const recent=(brief.library??[]).filter(item=>!(brief.dirty && brief.active?.id===item.id)).slice(0,5);
+  // A saved result opened on its own already has an entry under recent work.
+  const conversations=projects.tasks.filter(t=>t.messages.length || t.draft || !recent.some(item=>item.id===t.artifactId));
   return <Box component="nav" aria-label="主导航" className="rail">
     <Stack direction="row" className="rail-heading" sx={{alignItems:"center"}}>
       <BrandMark/>
-      <Typography component="span" sx={{fontSize:16,fontWeight:650,ml:0.75,flex:1}}>Campus Lumen</Typography>
+      <Typography component="span" sx={{fontSize:16,fontWeight:600,ml:0.75,flex:1}}>Campus Lumen</Typography>
       <Tooltip title="收起导航"><IconButton size="small" aria-label="收起导航" onClick={onCollapse}><ViewSidebarOutlined fontSize="small"/></IconButton></Tooltip>
     </Stack>
     <List disablePadding>
       <ListItemButton onClick={onProject} aria-label={"项目与个人资料 "+projects.current.name} className="project-name">
-        <Typography variant="body2" noWrap sx={{flex:1,fontWeight:550}}>{projects.current.name}</Typography><UnfoldMoreRounded fontSize="small"/>
+        <Typography variant="body2" noWrap sx={{flex:1,fontWeight:600}}>{projects.current.name}</Typography><UnfoldMoreRounded fontSize="small"/>
       </ListItemButton>
       <ListItemButton className="rail-new" onClick={onNew}><ListItemIcon><AddRounded/></ListItemIcon>新建对话</ListItemButton>
       {shortcuts.filter(s=>s.id!=="files"||files).map(s=><ListItemButton key={s.id} onClick={()=>onNavigate(s.id)}>
         <ListItemIcon>{s.icon}</ListItemIcon>{s.text}
       </ListItemButton>)}
     </List>
-    {projects.tasks.length>0 && <Box sx={{mt:2}}>
-      <Typography variant="caption" sx={{pl:1.5,color:"text.secondary"}} component="h2">最近研究</Typography>
-      <TaskRows projects={projects} onOpen={onTask}/>
+    {conversations.length>0 && <Box sx={{mt:2.5}}>
+      <Typography variant="caption" sx={{pl:1.5,mb:0.5,color:"text.secondary"}} component="h2">继续研究</Typography>
+      <TaskRows projects={projects} tasks={conversations} onOpen={onTask}/>
     </Box>}
-    {(recent.length>0 || brief.dirty) && <Box sx={{mt:3}}>
-      <Typography variant="caption" component="h2" color="text.secondary" sx={{pl:1.5,mb:0.5}}>最近成果</Typography>
+    {(recent.length>0 || brief.dirty) && <Box sx={{mt:2.5}}>
+      <Typography variant="caption" component="h2" sx={{pl:1.5,mb:0.5,color:"text.secondary"}}>最近成果</Typography>
       <List disablePadding>
         {brief.active && brief.dirty && <ListItemButton onClick={()=>{onNavigate("workspace");brief.show(brief.active!);}}>
           <Typography variant="body2" noWrap>{briefType(brief.active)}（未保存）</Typography>
@@ -75,12 +77,17 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
   </Box>;
 }
 
-export function Composer({history,sharing,home,value,inputRef,onChange,onSubmit,onRead,onCampus,onSearch,onClarify,busy,searching,hasSelection}:{
+export function Composer({history,sharing,home,value,inputRef,onChange,onSubmit,onRead,onCampus,onSearch,onClarify,busy,searching}:{
   history:boolean;sharing:boolean;home:boolean;value:string;inputRef:RefObject<HTMLInputElement|null>;onChange:(v:string)=>void;onSubmit:()=>void;
-  onRead:()=>void;onCampus:(()=>void)|undefined;onSearch:()=>void;onClarify:()=>void;busy:boolean;searching:boolean;hasSelection:boolean;
+  onRead:()=>void;onCampus:(()=>void)|undefined;onSearch:()=>void;onClarify:()=>void;busy:boolean;searching:boolean;
 }) {
   const submit=home?"开始研究":"发送补充问题";
   const disabled=!value.trim()||busy||searching;
+  const actions=[
+    {label:"校内资料",icon:<AccountBalanceOutlined/>,open:onCampus},
+    {label:"问资料",icon:<LibraryBooksOutlined/>,open:onRead},
+    {label:"搜索网页",icon:<LanguageOutlined/>,open:onSearch,disabled:searching},
+  ];
   return <Box className="composer-wrap">
     <Box component="form" aria-label="提问" className="composer"
       onSubmit={e=>{e.preventDefault();if (!disabled)onSubmit();}}>
@@ -90,26 +97,24 @@ export function Composer({history,sharing,home,value,inputRef,onChange,onSubmit,
         onKeyDown={e=>{
           if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();if(!disabled)onSubmit();}
         }}
-        slotProps={{input:{disableUnderline:true},htmlInput:{"aria-label":"你的问题",maxLength:8000,"aria-describedby":home?"research-disclosure":undefined}}}/>
+        slotProps={{input:{disableUnderline:true},htmlInput:{"aria-label":"你的问题",maxLength:8000,"aria-describedby":"research-disclosure"}}}/>
       <Stack direction="row" className="composer-tools" sx={{alignItems:"center"}}>
-        {onCampus && <Button className="campus-button" size="small" onClick={onCampus}>校内资料</Button>}
-        <Button color="inherit" size="small" startIcon={<LibraryBooksOutlined/>} onClick={onRead}
-          aria-label="问已有资料">{hasSelection?"问所选":onCampus?"问资料":"问已有资料"}</Button>
-        <Button color="inherit" size="small" startIcon={<LanguageRounded/>} onClick={onSearch}
-          disabled={searching} aria-label="搜索公开来源">搜索网页</Button>
+        {actions.map(({label,icon,open,disabled})=>open &&
+          <Button key={label} className="source-action" color="inherit" size="small"
+            startIcon={icon} onClick={open} disabled={disabled}>{label}</Button>)}
         <Tooltip title="帮我明确需求">
           <IconButton size="small" aria-label="帮我明确需求" onClick={onClarify}><TuneRounded fontSize="small"/></IconButton>
         </Tooltip>
         <Box sx={{flex:1}}/>
         <Tooltip title={submit}>
-          <span><IconButton className="submit-question" aria-label={submit} type="submit" disabled={disabled}>
+          <span><IconButton className="submit-question" aria-label={submit} type="submit" disabled={disabled} aria-describedby="research-disclosure">
             <ArrowUpwardRounded fontSize="small"/>
           </IconButton></span>
         </Tooltip>
       </Stack>
     </Box>
     <Typography variant="caption" color="text.secondary" id="research-disclosure" component="p">
-      {home?"回车发给模型":"回车发给模型，带上本次对话上下文"}{sharing?"及已授权的项目资料":""}。{history?"对话保存在此浏览器。":"不自动保存对话。"}
+      回车将问题{home?"":"和当前对话"}{sharing?"及已授权的背景和偏好":""}发给模型。{history?"对话保存在此浏览器。":"对话不自动保存。"}
     </Typography>
   </Box>;
 }
@@ -136,7 +141,6 @@ export function ResearchHome({brief,onExample,children,feed}:{
     {feed??<List aria-label="示例问题" disablePadding className="examples">
       {examples.map(example=><ListItemButton key={example.title} onClick={()=>onExample(example.prompt)}>
         <Typography variant="body2">{example.title}</Typography>
-        <ArrowOutwardRounded sx={{fontSize:16}}/>
       </ListItemButton>)}
     </List>}
   </Box>;

@@ -27,7 +27,7 @@ function Sources({sources,selected,toggle,onOpen,local}:{
   return <>
     <Stack sx={{p:2.5,py:2}}>
       <Typography component="h2" variant="subtitle1">资料来源（{sources.length}）</Typography>
-      {!local && <Typography variant="caption" sx={{color:"text.secondary"}}>勾选要用于追问的引文来源</Typography>}
+      {!local && <Typography variant="caption" sx={{color:"text.secondary"}}>勾选追问时使用的资料</Typography>}
     </Stack>
     <Divider/>
     <Box>
@@ -46,7 +46,7 @@ function Sources({sources,selected,toggle,onOpen,local}:{
             {new URL(member.source.url).hostname||"本机项目文件"}<br/>{member.source.acquiredAt.slice(0,10)} 获取 · {quotes.length} 条引文
           </Typography>
           <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",ml:-1}}>
-            <Button size="small" onClick={()=>onOpen(member.source)}>查看快照</Button>
+            <Button size="small" onClick={()=>onOpen(member.source)}>查看原文快照</Button>
             {new URL(member.source.url).protocol==="https:" && <Button component="a" size="small" href={member.source.url} target="_blank" rel="noopener noreferrer">访问原站</Button>}
           </Stack>
           {quotes.length>0 && <Box component="details">
@@ -72,14 +72,14 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
     return <Stack component="article" spacing={2.5}>
       <Box>
         <Typography component="h1" variant="h3" sx={{lineHeight:1.5,whiteSpace:"pre-wrap"}}>{brief.goal}</Typography>
-        <Typography color="text.secondary" variant="body2" sx={{mt:0.75}}>
+        <Typography variant="body2" sx={{mt:0.75,color:"text.secondary"}}>
           {files?"按问题摘录项目文件，仅在本机处理。":campus?"按问题摘录校内公开原文，仅在本机处理。":brief.createdAt.slice(0,10)+"　模型依据 "+sources.length+" 份公开快照整理"}
         </Typography>
       </Box>
       {brief.investigation && <Box component="details">
         <Typography component="summary" variant="body2" sx={{color:"text.secondary"}}>查看检索与补查过程</Typography>
         {brief.investigation.queries.map((q,i)=><Typography key={i} variant="body2" sx={{mt:1}}>第 {i+1} 轮　{q}</Typography>)}
-        {brief.investigation.gaps.map((g,i)=><Typography key={i} variant="body2">当时的缺口　{g}</Typography>)}
+        {brief.investigation.gaps.map((g,i)=><Typography key={i} variant="body2">补查原因　{g}</Typography>)}
       </Box>}
       {brief.openQuestions.map(q=><Alert key={q} severity="warning">{q}</Alert>)}
       {sources.some(s=>s.member.incomplete) && <Alert severity="info">
@@ -104,7 +104,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         {format==="checklist" && <Checkbox checked={brief.completed.includes(i)} sx={{p:0.25}}
           slotProps={{input:{"aria-label":"完成步骤 "+(i+1)}}}
           onChange={()=>update({completed:brief.completed.includes(i)?brief.completed.filter(x=>x!==i):[...brief.completed,i]})}/>}
-        {format==="digest" && <Typography color="primary.main" sx={{minWidth:20,fontWeight:650}}>{i+1}.</Typography>}
+        {format==="digest" && <Typography color="primary.main" sx={{minWidth:20,fontWeight:600}}>{i+1}.</Typography>}
         <Typography component="div" sx={{whiteSpace:"pre-wrap",lineHeight:1.85,fontSize:"1rem",minWidth:0}}>
           {p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={locate}/>
         </Typography>
@@ -113,7 +113,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         <Typography variant="h4" component="h2">还需核实</Typography>
         {answer.unanswered.map((q,i)=><Box key={i}>
           <Typography>{q}</Typography>
-          {!campus && !files && <Button size="small" onClick={()=>search(q)}>检查并补查公开来源</Button>}
+          {!campus && !files && <Button size="small" onClick={()=>search(q)}>核对检索词并补查</Button>}
         </Box>)}
       </Stack>}
       <TextField variant="standard" label="我的笔记" multiline minRows={1} value={brief.note} onChange={e=>update({note:e.target.value})}
@@ -139,7 +139,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         {brief.createdAt.slice(0,10)}　{brief.choices.length} 个候选　{brief.synthesis?"模型基于引文给出建议":brief.mode==="source"?"整份资料比较":"逐个机会评估"}
       </Typography>
     </Box>
-    {partial && <Alert severity="info">部分资料读取或评估尚未完成。以下保留已有结果，未完成项仍需核实。</Alert>}
+    {partial && <Alert severity="info">部分资料尚未读完或评估，相关结论仍需核实。</Alert>}
     {!brief.synthesis && <AuthorControls brief={brief} update={update}/>}
     <DecisionContent brief={brief} onQuote={locate} wide={wide} toggle={toggle} update={update} search={search}/>
     <Divider/>

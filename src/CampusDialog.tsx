@@ -57,8 +57,8 @@ export function CampusDialog({initial,onClose,onOpen,onPreview}:{
     });
   }
   return <Dialog open fullScreen={mobile} fullWidth maxWidth="sm" onClose={onClose} aria-labelledby="local-title">
-    <DialogTitle id="local-title" sx={{pb:1}}>校内资料</DialogTitle>
-    <DialogContent sx={{pt:1}}>
+    <DialogTitle id="local-title">校内资料</DialogTitle>
+    <DialogContent dividers>
       <Stack spacing={1.5} sx={{pt:1}}>
         <Box component="form" onSubmit={e=>{e.preventDefault();search(query);}}>
           <Stack direction="row" spacing={1} sx={{alignItems:"flex-start"}}>
@@ -69,7 +69,7 @@ export function CampusDialog({initial,onClose,onOpen,onPreview}:{
           </Stack>
         </Box>
         <Typography component="p" variant="caption" sx={{color:"text.secondary"}}>
-          USTC-Know 本机索引{results?" · "+results.count+" 份公开资料":""}。仅搜索已采集的版本，不调用外部模型。
+          USTC-Know 本机快照{results?" · "+results.count+" 份公开资料":""}。仅在本机检索，不调用外部模型。
         </Typography>
         {error && <Alert severity="warning">{error}</Alert>}
         {loading && <LinearProgress aria-label="正在读取本机索引"/>}
@@ -78,7 +78,7 @@ export function CampusDialog({initial,onClose,onOpen,onPreview}:{
             {searched?"找到 "+results.total+" 份资料":"最近发布"}
             {results.total>results.results.length?"，显示前 "+results.results.length+" 份":""}
           </Typography>
-          {!results.total && <Typography variant="body2">试试较短的关键词。当前索引没有命中，不能据此判断学校没有相关规定。</Typography>}
+          {!results.total && <Typography variant="body2">本机快照中没有匹配项。可缩短关键词，或到学校官网核对。</Typography>}
           <Box>
             {results.results.map(r=>{
               const checked=selected.includes(r.url);
@@ -91,7 +91,7 @@ export function CampusDialog({initial,onClose,onOpen,onPreview}:{
                   <span>{r.title}</span>
                   <span className="row-hint">{r.author}　{r.publishedAt??"发布日期未知"}</span>
                 </ListItemButton>
-                <Button size="small" sx={{flexShrink:0}} disabled={loading} aria-label={"分析 "+r.title}
+                <Button size="small" color="secondary" sx={{flexShrink:0,minWidth:44}} disabled={loading} aria-label={"分析 "+r.title}
                   onClick={()=>read([r.url])}>分析</Button>
               </Stack>;
             })}

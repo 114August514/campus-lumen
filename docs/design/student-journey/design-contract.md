@@ -169,3 +169,12 @@ question surface, explicit approval with visible limits, and ordinary
 document rows. Use the existing reader for inspecting claims. Test switching
 tasks, editing scope before resuming, refresh, cancellation and imports in a
 fresh browser. Prior model approval never authorizes a different task.
+
+The home and conversation composers share one group of source actions.
+Use the same 14 px labels, medium weight, neutral ink and 18 px outline
+icons for 校内资料, 问资料 and 搜索网页. Hide the icons together when the
+composer is narrow. Keep labels visible and use a single primary send
+button. A proposed query has a separate 核对检索词 action. Preserve a
+visible focus ring and keep warnings, outbound scope and limits beside
+the relevant decision. Use plain replies without a greeting or a second
+copy of the plan. Project files and campus matches use flat document rows.
