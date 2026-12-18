@@ -32,7 +32,7 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
     return true;
   }
   function create(mode:"source"|"opportunity") {
-    const goal=requirements.text;
+    const goal=requirements.context;
     try {
       if (mode==="source" && canSource)
         show(sourceBrief(goal,w.evaluatedRequirements,w.results),true);

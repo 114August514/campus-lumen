@@ -1,11 +1,12 @@
+import { ContextPanel, type ContextTab } from "./ContextPanel";
 import { DiscoveryResults, type SearchMeta } from "./DiscoveryResults";
 import { BrandMark, Composer, ResearchHome, Sidebar, type Navigation } from "./ResearchHome";
 import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
 import { StudyDialog, type StudySelection } from "./StudyDialog";
 import { briefSources, briefType } from "./brief";
 import { CHECKPOINT_KEY, restoreCheckpoint } from "./workspace-checkpoint";
-import { BriefLibrary, BriefReader } from "./BriefReader";
-import { useBrief, type BriefWorkspace } from "./useBrief";
+import { BriefReader } from "./BriefReader";
+import { useBrief } from "./useBrief";
 import { OpportunityDialog } from "./OpportunityWorkspace";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -19,34 +20,26 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   Drawer,
   IconButton,
   Paper,
   Stack,
-  Tab,
-  Tabs,
   TextField,
-  Tooltip,
   Typography,
   useMediaQuery,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import AddRounded from "@mui/icons-material/AddRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
-import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import MenuRounded from "@mui/icons-material/MenuRounded";
-import TuneRounded from "@mui/icons-material/TuneRounded";
 import type { DiscoveryCheckpoint } from "./workspace-checkpoint";
-import { WorkspaceControls } from "./WorkspaceControls";
-import { ComparisonPanel, ComparisonDialog, useComparison, type ComparisonWorkspace } from "./ComparisonWorkspace";
-import { RequirementPanel, useRequirementWorkspace, type RequirementWorkspace } from "./RequirementWorkspace";
-import { LocalSources, SourceAnalysisDialog, type SelectedSource } from "./SourceAnalysis";
+import { hasWork, savedTitle } from "./WorkspaceControls";
+import { ComparisonDialog, useComparison } from "./ComparisonWorkspace";
+import { RequirementDetails, useRequirementWorkspace } from "./RequirementWorkspace";
+import { SourceAnalysisDialog, type SelectedSource } from "./SourceAnalysis";
 import type { SearchDiscoveryResponse, DiscoverySearchResult } from "./server/search-discovery";
 import type { SourceAnalysisBatchResponse } from "./server/source-analysis-batch";
 import { canonicalSearchResultKey, mergeDiscoveryResults } from "./search/merge-results";
 
-type ContextTab = "sources" | "requirements" | "comparison" | "artifacts";
 type SearchState = "idle" | "loading" | "success" | "error";
 type Message = {
   id: number;
@@ -87,49 +80,11 @@ function isSearchDiscoveryResponse(value: unknown): value is SearchDiscoveryResp
   });
 }
 
-function SourcePanel({onConnect,onRead,onSelect,tab,onTabChange,searching,discovery,requirements,comparison,
-  onRestoreWorkspace,brief,onSearchTask}:{
-  onConnect:(title:string)=>void;onRead:(ids?:string[])=>void;onSelect:(source:SelectedSource)=>void;
-  tab:ContextTab;onTabChange:(tab:ContextTab)=>void;searching:boolean;discovery:DiscoveryCheckpoint;
-  requirements:RequirementWorkspace;comparison:ComparisonWorkspace;brief:BriefWorkspace;
-  onRestoreWorkspace:(goal:string,discovery?:DiscoveryCheckpoint,hasComparison?:boolean)=>void;
-  onSearchTask:()=>void;
-}) {
-  return <Box className="source-panel">
-    <Stack className="workspace-tabs" direction="row" sx={{alignItems:"center"}}>
-      <Tabs variant="fullWidth" className="context-tabs" sx={{flex:1,minWidth:0}} aria-label="工作区面板"
-        value={tab} onChange={(_,v:ContextTab)=>onTabChange(v)}>
-        <Tab label="来源" value="sources"/>
-        <Tab label="需求" value="requirements"/>
-        <Tab label="比较" value="comparison"/>
-        <Tab label="成果" value="artifacts"/>
-      </Tabs>
-      <Tooltip title="工作区设置"><IconButton size="small" aria-label="工作区设置"
-        onClick={()=>onConnect("工作区设置")}><TuneRounded fontSize="small"/></IconButton></Tooltip>
-    </Stack>
-    {tab==="sources" && <>
-      <Button fullWidth variant="outlined" startIcon={<LibraryBooksOutlined/>} onClick={()=>onRead()}>选择资料研读</Button>
-      <LocalSources onSelect={onSelect} onRead={id=>onRead([id])}/>
-      <Button size="small" startIcon={<AddRounded/>} onClick={()=>onConnect("连接信息源")} sx={{mt:1}}>连接信息源</Button>
-    </>}
-    {tab==="requirements" && <Stack spacing={1.5}>
-      <RequirementPanel workspace={requirements}/>
-      {requirements.text.trim().length>=2 && <Button fullWidth variant="contained"
-        disabled={requirements.loading||searching} onClick={onSearchTask}>用已确认条件搜索</Button>}
-      <Button fullWidth variant="outlined" onClick={()=>onTabChange("comparison")}>进入候选比较</Button>
-    </Stack>}
-    {tab==="comparison" && <ComparisonPanel workspace={comparison} requirements={requirements.confirmed}/>}
-    {tab==="artifacts" && <BriefLibrary w={brief} onRead={()=>onRead()} onCompare={()=>onTabChange("comparison")}/>}
-    <Divider sx={{my:2}}/>
-    <WorkspaceControls requirements={requirements} comparison={comparison} onRestore={onRestoreWorkspace} discovery={discovery}/>
-  </Box>;
-}
-
 export default function App() {
   const muiTheme = useTheme();
   const isMobile = useMediaQuery(muiTheme.breakpoints.down("lg"));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [mobileSourcesOpen, setMobileSourcesOpen] = useState(false);
+  const trigger=useRef<HTMLButtonElement>(null);
   const [sourcesVisible, setSourcesVisible] = useState(false);
   const [navVisible,setNavVisible] = useState(true);
   const [contextTab, setContextTab] = useState<ContextTab>("sources");
@@ -147,16 +102,15 @@ export default function App() {
   const brief=useBrief(comparison,requirements);
   const reveal=(tab:ContextTab)=>{
     setContextTab(tab);
-    if(tab==="comparison" && !comparison.sources.length && !comparison.refreshing) void comparison.refresh();
+    if((tab==="comparison" || tab==="sources") && !comparison.sources.length && !comparison.refreshing) void comparison.refresh();
     setSourcesVisible(true);
-    if (isMobile) setMobileSourcesOpen(true);
   };
   const [messages, setMessages] = useState<Message[]>([]);
   const [study,setStudy]=useState<StudySelection|null>(null);
   const [recent,setRecent]=useState<ReturnType<typeof restoreCheckpoint>|null>(null);
   const [includeCriteria,setIncludeCriteria]=useState(true);
   const activeCriteria=includeCriteria?requirements.confirmed.filter(r=>r.importance!=="unresolved"):[];
-  const defaultQuestion=composer.trim() || requirements.text.trim() || messages.find(m=>m.role==="user")?.content || "";
+  const defaultQuestion=composer.trim() || requirements.context.trim() || messages.find(m=>m.role==="user")?.content || "";
   function readSources(ids=comparison.selected,question=defaultQuestion,format=requirements.proposal?.plan?.format) {
     setStudy({question,versionIds:ids,format:format && format!=="comparison"?format:"answer"});
     void comparison.refresh();
@@ -197,7 +151,7 @@ export default function App() {
     setSelectedSource(null);
     setMessages([]);
     setComposer("");
-    setSourcesVisible(false);setMobileSourcesOpen(false);
+    setSourcesVisible(false);
     setMobileNavOpen(false);
     setSearchState("idle");
     setSearchResults([]);
@@ -217,13 +171,12 @@ export default function App() {
     setSearchMeta(discovery?.meta??null);
     setSelectedSearchIds(discovery?.selected??[]);
     setBatchResults(discovery?.acquired??[]); setBatchError("");
-    const title=goal || discovery?.meta?.queries[0]?.query;
+    const title=goal.split("\n")[0] || discovery?.meta?.queries[0]?.query;
     setMessages(title ? [{id:Date.now(),role:"user",content:title},{id:Date.now()+1,role:"assistant",task:true,
       content:discovery?"已恢复上次保存的候选和选择。检索结果未自动刷新，确认后可继续获取。":"已恢复本地工作区。可以核对条件或继续未完成的评估。"}] : []);
     setComposer("");
     setContextTab(discovery && !hasComparison ? "sources" : "comparison");
-    setSourcesVisible(true);
-    if (isMobile) setMobileSourcesOpen(hasComparison || !discovery);
+    setSourcesVisible(!isMobile||hasComparison||!discovery);
   };
 
   const startInformationTask = (input?: string) => {
@@ -245,10 +198,9 @@ export default function App() {
   };
 
   const openRequirements = () => {
-    if (composer.trim()) requirements.editText([requirements.text.trim(),composer.trim()].filter((v,i,list)=>v && list.indexOf(v)===i).join("\n\n"));
+    requirements.showDetails(composer.trim() || undefined);
     setContextTab("requirements");
     setSourcesVisible(true);
-    if (isMobile) setMobileSourcesOpen(true);
   };
 
   const requestSearchConfirmation = (input?: string,withCriteria=true) => {
@@ -289,7 +241,6 @@ export default function App() {
 
     setContextTab("sources");
     setSourcesVisible(false);
-    setMobileSourcesOpen(false);
 
     try {
       const response = await fetch("/api/search/discover", {
@@ -415,16 +366,16 @@ export default function App() {
     composerRef.current?.focus();
   };
 
-  const openSourcePanel = () => {
-    if (isMobile) setMobileSourcesOpen(true);
-    else setSourcesVisible((visible) => !visible);
+  const closePanel=()=>{
+    setSourcesVisible(false);
+    requestAnimationFrame(()=>trigger.current?.focus());
   };
 
   const home=messages.length===0;
   const plan=requirements.proposal?.plan;
-  const workspace=<SourcePanel onConnect={setSourceDialog} onSelect={setSelectedSource} onRead={readSources}
+  const workspace=<ContextPanel onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
-    onSearchTask={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}
+    onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
     discovery={{results:searchResults,selected:selectedSearchIds,meta:searchMeta,acquired:batchResults.flatMap(item=>
       item.source && (item.status==="done"||item.status==="extraction-failed") ?
         [{title:item.title,url:item.url,status:item.status,source:item.source}]:[])}}
@@ -434,6 +385,9 @@ export default function App() {
     busy={requirements.loading||comparison.loading} searching={searchState==="loading"} hasSelection={!!comparison.selected.length}/>;
   const showNav=!isMobile && navVisible;
   const showPanel=!isMobile && sourcesVisible;
+  // A newly mounted phone drawer must never cover an open reading or assessment dialog.
+  const showDrawer=sourcesVisible && !brief.open && !comparison.open && !comparison.opportunities.open &&
+    !selectedSource && !study && !searchConfirmOpen && !requirements.details && !sourceDialog;
 
   return (
     <Box className="app-shell">
@@ -443,7 +397,7 @@ export default function App() {
         <Sidebar brief={brief} onNew={newConversation} onNavigate={navigate}
           onCollapse={()=>isMobile?setMobileNavOpen(false):setNavVisible(false)}/>
       </Drawer>
-      <Box component="main" className="main-shell">
+      <Box component="main" className={showPanel?"main-shell with-context":"main-shell"}>
         <Box component="header" className="topbar">
           {!showNav && <>
             <IconButton aria-label="打开导航" onClick={()=>isMobile?setMobileNavOpen(true):setNavVisible(true)}>
@@ -452,10 +406,8 @@ export default function App() {
             <Typography component="span" sx={{fontWeight:600,fontSize:15}}>Campus Lumen</Typography>
           </>}
           <Box sx={{flex:1}}/>
-          <Button color="inherit" aria-label="切换信息源面板" aria-expanded={isMobile?mobileSourcesOpen:sourcesVisible}
-            size="small" onClick={openSourcePanel} endIcon={<ViewSidebarOutlined/>}>
-            {showPanel?"收起工作区":"工作区"}
-          </Button>
+          {!showPanel && <Button color="inherit" ref={trigger} aria-label="打开工作区" aria-expanded={sourcesVisible}
+            size="small" onClick={()=>reveal(contextTab)} endIcon={<ViewSidebarOutlined/>}>工作区</Button>}
         </Box>
         <Box className={showPanel?"workspace-content":"workspace-content no-sources"}>
           <Box className="center-column">
@@ -471,7 +423,11 @@ export default function App() {
                         variant="outlined"
                         className={message.role === "user" ? "message-bubble user-message" : "message-bubble assistant-message"}
                       >
-                        <Typography>{message.content}</Typography>
+                        {message.role==="user" && (message.content.length>90||message.content.includes("\n"))?
+                          <Box component="details">
+                            <Typography component="summary" variant="body2">查看原始问题</Typography>
+                            <Typography sx={{mt:1}}>{message.content}</Typography>
+                          </Box>:<Typography>{message.content}</Typography>}
 
                       </Paper>
                     </Stack>
@@ -484,24 +440,24 @@ export default function App() {
                     <Button size="small" onClick={requirements.cancel}>停止分析</Button>
                   </Stack>}
                   {requirements.proposal && <Box>
-                    <Typography variant="h3" component="h1">{requirements.proposal.goal}</Typography>
+                    {(!showPanel || contextTab!=="requirements" || !plan) && <Typography variant="h3" component="h1">{requirements.proposal.goal}</Typography>}
                     {plan && <Typography sx={{mt:1.5}}>{plan.approach}</Typography>}
                   </Box>}
                   {requirements.error && <Alert severity="info">{requirements.error}</Alert>}
-                  {!!requirements.proposal?.questions.length &&
-                    <Button sx={{textAlign:"left",alignSelf:"flex-start",p:0}} onClick={()=>reveal("requirements")}>
-                      {requirements.proposal.questions[0]}　补充回答
+                  {!!requirements.pending.length && (!showPanel || contextTab!=="requirements") &&
+                    <Button sx={{textAlign:"left",alignSelf:"flex-start",p:0}} onClick={()=>requirements.showDetails()}>
+                      {requirements.pending[0]}　补充回答
                     </Button>}
                   <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
                     <Button variant="contained" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
-                      onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>搜索本任务公开来源</Button>
-                    <Button size="small" onClick={()=>readSources()} disabled={comparison.refreshing}>
+                      onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>搜索网页</Button>
+                    <Button size="small" color="inherit" onClick={()=>readSources()} disabled={comparison.refreshing}>
                       {comparison.refreshing?"读取资料库…":"公开资料："+comparison.sources.length+" 份"}
                     </Button>
-                    <Button size="small" onClick={()=>reveal("requirements")}>
-                      {requirements.confirmed.length?"已确认 "+requirements.confirmed.length+" 项条件":"确认需求"}
-                    </Button>
-                    {(requirements.confirmed.length>0||plan?.format==="comparison") &&
+                    {(!showPanel || contextTab!=="requirements") && <Button size="small" color="inherit" onClick={()=>reveal("requirements")}>
+                      {activeCriteria.length?"查看筛选条件":"确认需求"}
+                    </Button>}
+                    {(requirements.confirmed.some(r=>r.importance!=="unresolved")||plan?.format==="comparison") &&
                       <Button size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
                   </Stack>
                 </Stack>}
@@ -523,26 +479,18 @@ export default function App() {
           </Box>
 
           {showPanel && (
-            <Box component="aside" className="right-column">
+            <Box component="aside" aria-label="工作区" className="right-column">
               {workspace}
             </Box>
           )}
         </Box>
       </Box>
 
-      <Drawer
-        anchor="right"
-        open={mobileSourcesOpen}
-        onClose={() => setMobileSourcesOpen(false)}
-        sx={{ "& .MuiDrawer-paper": { width: "min(360px, 92vw)", p: 2.5 } }}
-      >
-        <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
-          <IconButton onClick={() => setMobileSourcesOpen(false)} aria-label="关闭信息源面板">
-            <CloseRounded />
-          </IconButton>
-        </Stack>
+      {isMobile && <Drawer anchor="right" open={showDrawer} onClose={closePanel}
+        slotProps={{paper:{"aria-label":"工作区",sx:{width:"min(392px,100vw)"}}}}>
         {workspace}
-      </Drawer>
+      </Drawer>}
+      <RequirementDetails workspace={requirements}/>
 
       {study && <StudyDialog initial={study} sources={comparison.sources} refreshing={comparison.refreshing}
         failed={!!comparison.error && !comparison.sources.length} onRefresh={()=>void comparison.refresh()}
@@ -551,7 +499,8 @@ export default function App() {
         onReady={result=>{
           if (!brief.show(result,true)) return;
           setStudy(null);
-          setMobileSourcesOpen(false);
+          comparison.setSelected(briefSources(result).map(s=>s.member.source.versionId));
+          if (isMobile) setSourcesVisible(false);
           if (composer.trim()===result.goal) setComposer("");
         }}/>}
       <OpportunityDialog onBrief={brief.canOpportunity?()=>brief.create("opportunity"):undefined}
@@ -620,7 +569,9 @@ export default function App() {
             </Button>}
             {recent ? <>
               <Typography variant="subtitle2">本机保存于 {new Date(recent.savedAt).toLocaleString("zh-CN")}</Typography>
-              <Typography>{recent.requirement.text || recent.discovery?.meta?.queries[0]?.query || "已保存的任务"}</Typography>
+              <Typography>{savedTitle(recent)}</Typography>
+              {(hasWork(requirements,comparison)||searchResults.length>0) &&
+                <Alert severity="warning">继续后将替换当前任务和未保存的修改。</Alert>}
               <Button variant="contained" onClick={()=>{
                 requirements.restore(recent.requirement);comparison.restore(recent.comparison);
                 restoreWorkspaceView(recent.requirement.text,recent.discovery,!!recent.comparison.results.length||!!recent.comparison.opportunity);
@@ -636,17 +587,13 @@ export default function App() {
               <Typography variant="body2" sx={{mt:1}}>此前的检索测试没有证明稳定提升检索质量，因此默认关闭。服务端可通过 CAMPUS_LUMEN_SEARCH_PLANNER 显式开启。</Typography>
             </Box>
           </Stack> : <Stack spacing={1.5}>
-            {sourceDialog==="连接信息源" ? <>
-              <Typography>可以读取本机已保存的公开快照，或检索新的公开页面。暂不支持登录私人账号。</Typography>
-              <Typography variant="body2" color="text.secondary">不会在此处请求或保存你的账号凭据。检索前可以编辑将要发送的内容。</Typography>
-              <Button variant="outlined" onClick={()=>{setSourceDialog("");readSources();}}>选择已有资料</Button>
-              <Button onClick={()=>{setSourceDialog("");setMobileSourcesOpen(false);composerRef.current?.focus();}}>回到输入框查找来源</Button>
-            </> : <>
+            <>
               <Typography>Campus Lumen 是独立开发的大学生信息工作台，并非学校官方服务。</Typography>
               <Typography variant="body2">「问已有资料」可生成答复、要点或清单。点引文编号核对原文。</Typography>
               <Typography variant="body2">「搜索网页」会先请你确认检索词。勾选网页获取全文，再研读或比较。</Typography>
               <Typography variant="body2">按回车梳理需求。在工作区确认比较条件，或把当前进度保存在此浏览器。</Typography>
-            </>}
+              <Typography variant="body2">公开来源无需登录。不会在此处请求或保存你的账号凭据。</Typography>
+            </>
           </Stack>}
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>

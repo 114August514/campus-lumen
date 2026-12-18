@@ -14,7 +14,12 @@ const researchPlan=z.object({
   approach:z.string().trim().min(1).max(300),
 });
 
+// Short verbatim excerpts distinguish who is asking and what they want to
+// learn from conditions that could rule an option in or out.
+const excerpts=z.array(z.string().trim().min(1).max(200)).max(8);
+const contextFields={background:excerpts.optional(),information:excerpts.optional()};
 export const IntentDraft = z.object({
+  ...contextFields,
   plan:researchPlan.optional(),
   goal: z.string().trim().min(1).max(500),
   suggestions: z.array(z.object({
@@ -33,6 +38,7 @@ export const RequirementSuggestion = z.object({
 });
 
 export const IntentProposal = z.object({
+  ...contextFields,
   plan:researchPlan.optional(),
   goal: z.string().trim().min(1).max(500),
   suggestions: z.array(RequirementSuggestion).max(12),
@@ -47,7 +53,10 @@ export type RequirementSuggestion = z.infer<typeof RequirementSuggestion>;
 export function groundIntentDraft(text: string, value: unknown): IntentProposal {
   const draft = IntentDraft.parse(value);
   const seen = new Set<string>();
+  const grounded=(values:string[])=>[...new Set(values.filter(value=>text.includes(value)))];
   return IntentProposal.parse({
+    ...(draft.background?{background:grounded(draft.background)}:{}),
+    ...(draft.information?{information:grounded(draft.information)}:{}),
     goal: draft.goal,
     ...(draft.plan ? { plan:draft.plan } : {}),
     suggestions: draft.suggestions.flatMap((item, index) => {

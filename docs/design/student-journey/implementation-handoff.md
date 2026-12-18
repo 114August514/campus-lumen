@@ -35,3 +35,9 @@ Saved public opportunity results were separately restored in an isolated
 profile with outgoing POSTs intercepted. The original selection, review,
 comparison and exact citation were inspected in desktop and phone layouts.
 That is a replay of saved results, not another external discovery run.
+
+For the right pane, reproduce Open Notebook's vertical source and note
+layout first. Test the left/right split, single scroll region and mobile
+drawer, then use flat Campus Lumen property rows. Check the long task,
+several sources, generated outputs, a clean browser and inline editing
+with touch and keyboard. Do not silently move old confirmed preferences.

@@ -40,6 +40,14 @@ the most width to the answer, with source selection and follow-up within
 reach. At narrow widths, show one reading pane at a time. Use drawers for
 the two workspace side panels and full-height dialogs for source selection.
 
+The right pane is for context, not the complete workflow. Use four fixed
+tabs over a single scrolling list. The task question, background, essential
+conditions, preferences, requested facts and unresolved items have different
+meanings. Show only present groups. The current selection is shared between
+sources, reading and comparison. Keep one short property editor active.
+Full conversations, matrices, provenance and output content expand outside
+the supporting pane. Progress management belongs in its own menu.
+
 ## 6. Components
 
 Keep V2 React, Material UI and shared theme overrides. Use flat lists,

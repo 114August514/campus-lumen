@@ -120,3 +120,32 @@ selection, question editing, consent, source highlighting, comparison,
 download, restoration, cancellation, keyboard focus and narrow screens.
 Old views are regression evidence. Preserve their functions, not their
 prototype wording. Ordinary student usability remains unmeasured.
+
+## Supporting pane · #42
+
+A university student should be able to glance at what the current question
+uses, change one property and get back to reading. The supporting pane has
+four views. Editing the full question, reading documents, reviewing a
+comparison and working on an output each need their own space.
+
+| Evidence | Confidence | Keep | Change | Do not copy |
+| --- | --- | --- | --- | --- |
+| [Linear issue properties](https://linear.app/docs/assigning-issues) | observed in the official walkthrough | Short sections and directly editable values beside an uncluttered main view | Use the value as the action, with one editor at a time | Issue states, icons, workspace links and dark marketing background |
+| [Notion layouts](https://www.notion.com/help/layouts) and [property panel examples](https://www.notion.com/help/guides/build-the-perfect-workflow-with-customizable-layouts) | observed in published screens | Keep compact property groups in a supporting pane and the long body on the page | Click or focus a property to adjust it. Keep full text reachable | Page templates, emoji and decorative badges |
+| [NotebookLM sources and Studio](https://blog.google/innovation-and-ai/models-and-research/google-labs/notebooklm-new-features-december-2024/) and [notebook walkthrough](https://goodroid.mediadoma.com/how-to-create-a-table-from-sources-in-gemini-notebook) | observed in official illustrations and public walkthrough | Selection per source, generated items before secondary actions | Share actual selected versions with the comparison and reading dialogs | An array of colorful generator buttons, unsupported file types or claims of cloud storage |
+| [Gemini Canvas](https://blog.google/products-and-platforms/products/gemini/gemini-collaboration-features/) and [ChatGPT Canvas](https://openai.com/index/introducing-canvas/) | observed in published examples and OpenAI text | Context-specific actions and full editing area | Keep brief and selection intact across openings | Implied unlimited context. Chromium returned 403 for the OpenAI page |
+| [Material supporting pane](https://developer.android.com/develop/ui/compose/layouts/adaptive/build-a-supporting-pane-layout), [lists](https://m3.material.io/components/lists/overview), [menus](https://m3.material.io/components/menus/overview) | observed | Main work remains prominent, one row per item, transient secondary actions | Full-height mobile drawer, focus return, keyboard and touch access | Android runtime or tertiary pane |
+| [Open Notebook sources](https://github.com/lfnovo/open-notebook/blob/main/frontend/src/app/%28dashboard%29/notebooks/components/SourcesColumn.tsx) and [notes](https://github.com/lfnovo/open-notebook/blob/main/frontend/src/app/%28dashboard%29/notebooks/components/NotesColumn.tsx) | observed in React source | Fixed header, one scrolling list, 8 px gaps, title wrap, 32 px overflow action | Reproduce layout in isolation. Adapt to flat MUI rows and always reachable actions | Upstream cards, color bars, account model and providers |
+| Real public task restore and long five-condition history | provided and observed | Keep original wording, provenance, explicit confirmation and unknowns | Split question, clarification and requirements; leave legacy classifications intact | Inferring a profile or converting missing data to a preference |
+
+Use a quiet four-tab inspector with one scroll area, 16–20 px insets,
+36–44 px interactive rows and a single menu for progress and secondary
+operations. Group by purpose. Show selected documents before the library,
+student-approved conditions separately from questions and generated work
+before creation tools. Avoid repeated edit/delete pairs and always-open
+text fields. This is an inferred layout, subject to real user review.
+
+Check long and short questions, multiple long conditions, missing evidence,
+empty and failed lists, resulting documents, keyboard editing, exact quote
+return, phone widths and draft preservation. Previous records have no
+structured background or information requests. Do not invent either.

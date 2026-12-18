@@ -1,10 +1,11 @@
+import { addCondition, progress, chooseGroup, editGoal } from "./workspace-actions";
 import { expect, test } from "@playwright/test";
 
 test("the first question stays central and the independent service disclosure is reachable", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "你想了解什么？" })).toBeVisible();
   await expect(page.getByRole("tablist",{name:"工作区面板"})).toBeHidden();
-  await expect(page.getByRole("button",{name:"切换信息源面板"})).toHaveAttribute("aria-expanded","false");
+  await expect(page.getByRole("button",{name:"打开工作区"})).toHaveAttribute("aria-expanded","false");
   await expect(page.locator('link[rel=icon]')).toHaveAttribute("href","/campus-lumen-mark.svg");
   await expect(page.locator(".rail img,.home-heading img")).toHaveCount(2);
   await page.getByRole("button",{name:"使用帮助"}).click();
@@ -29,18 +30,18 @@ test("suggested prompt enters a real information task instead of a local fake re
 
 test("desktop source context panel can be hidden and restored", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   await expect(page.getByRole("tablist",{name:"工作区面板"})).toBeVisible();
-  await page.getByRole("button", { name: "切换信息源面板" }).click();
+  await page.getByRole("button", { name: "关闭工作区" }).click();
   await expect(page.getByRole("tablist",{name:"工作区面板"})).toBeHidden();
-  await page.getByRole("button", { name: "切换信息源面板" }).click();
+  await page.getByRole("button", { name: "打开工作区" }).click();
   await expect(page.getByRole("tablist",{name:"工作区面板"})).toBeVisible();
 });
 
-test("source connection dialog explains authorization and prototype limits", async ({ page }) => {
+test("help explains authorization and the public source boundary", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
-  await page.getByRole("button", { name: "连接信息源" }).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
+  await page.getByRole("button",{name:"使用帮助"}).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(/不会在此处请求或保存你的账号凭据/)).toBeVisible();
@@ -50,8 +51,8 @@ test("source connection dialog explains authorization and prototype limits", asy
 
 test("workspace settings explain why query expansion is deliberately disabled",async({page})=>{
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
-  await page.getByRole("button",{name:"工作区设置"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
+  await progress(page,"检索与保存说明");
   const dialog=page.getByRole("dialog");
   await expect(dialog.getByText(/AI 查询扩展默认关闭/)).toBeVisible();
   await dialog.getByText("查询扩展与配置").click();
@@ -73,9 +74,9 @@ test("mobile navigation opens and routes to the previously saved conversation vi
 test("mobile source context opens in a drawer", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "切换信息源面板" }).click();
+  await page.getByRole("button", { name: "打开工作区" }).click();
   await expect(page.getByRole("tablist",{name:"工作区面板"})).toBeVisible();
-  await expect(page.getByRole("button", { name: "连接信息源" })).toBeVisible();
+  await expect(page.getByRole("button",{name:"刷新资料库"})).toBeVisible();
 });
 
 test("closing a comparison dialog keeps the mobile source workspace open",async({page})=>{
@@ -89,13 +90,12 @@ test("closing a comparison dialog keeps the mobile source workspace open",async(
       requirement,status:"unknown",reason:"待核验",evidence:[],
     }))}});
   });
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   const panel=page.locator(".source-panel");
   await panel.getByRole("tab",{name:"需求"}).click();
-  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("本科生可以参加");
-  await panel.getByRole("button",{name:"添加硬性条件"}).click();
+  await addCondition(page,"本科生可以参加");
   await panel.getByRole("tab",{name:"比较"}).click();
-  await panel.getByRole("button",{name:"加载候选资料"}).click();
+  await expect(panel.getByRole("checkbox").first()).toBeVisible();
   await panel.getByRole("checkbox",{name:/Mobile candidate/}).check();
   await panel.getByRole("button",{name:"开始候选比较"}).click();
   const dialog=page.getByRole("dialog");
@@ -106,21 +106,23 @@ test("closing a comparison dialog keeps the mobile source workspace open",async(
 });
 
 test("workspace context switches between sources, requirements and artifacts", async ({ page }) => {
+  await page.route("**/api/comparison/sources",r=>r.fulfill({json:{sources:[{
+    versionId:"f".repeat(64),title:"公告",url:"https://example.org/one",acquiredAt:"2026-12-17T00:00:00Z",
+  }]}}));
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   const panel = page.locator(".source-panel");
   await panel.getByRole("tab", { name: "需求" }).click();
-  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("需提前登记");
-  await panel.getByRole("button",{name:"添加硬性条件"}).click();
-  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("能否携带背包");
-  await panel.getByRole("button",{name:"添加未知"}).click();
-  await expect(panel.getByText("硬性条件", { exact: true })).toBeVisible();
-  await expect(panel.getByText("未知与冲突", { exact: true })).toBeVisible();
+  await addCondition(page,"需提前登记");
+  await addCondition(page,"能否携带背包","待核实");
+  await expect(panel.getByText("必要条件", { exact: true })).toBeVisible();
+  await expect(panel.getByText("待核实", { exact: true })).toBeVisible();
   await panel.getByRole("tab", { name: "成果" }).click();
   await panel.getByRole("button",{name:"问资料或生成清单"}).click();
   await expect(page.getByRole("dialog",{name:"问已有资料"}).getByRole("button",{name:"操作清单"})).toBeVisible();
   await page.getByRole("button",{name:"返回",exact:true}).click();
   await panel.getByRole("button",{name:"比较资料或机会"}).click();
+  await panel.getByRole("checkbox",{name:/公告/}).check();
   await expect(panel.getByRole("button",{name:"识别实际机会"})).toBeVisible();
   await expect(panel.getByRole("button",{name:"开始候选比较"})).toBeVisible();
 });
@@ -219,7 +221,7 @@ test("local public snapshot can be inspected and analyzed without a search provi
   const versionId = "a".repeat(64);
   const url = "https://example.org/public";
   const quote = "Undergraduates may apply.";
-  await page.route("**/api/sources/local", route => route.fulfill({ json: { sources: [{
+  await page.route("**/api/comparison/sources", route => route.fulfill({ json: { sources: [{
     versionId, title: "Public snapshot fixture", url, kind: "research", acquiredAt: "2026-12-17T00:00:00Z", characters: quote.length,
   }] } }));
   await page.route("**/api/sources/local/" + versionId, route => route.fulfill({ json: { versionId, content: quote } }));
@@ -230,9 +232,9 @@ test("local public snapshot can be inspected and analyzed without a search provi
     },
   } }));
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
-  await page.getByRole("button", { name: "浏览本地公开资料" }).click();
-  await page.getByRole("button", { name: "查看快照与分析" }).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
+  await page.getByRole("button",{name:/更多操作 .*fixture/}).click();
+  await page.getByRole("menuitem",{name:"查看快照与分析"}).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText("查看保存的原文快照").click();
   await expect(dialog.getByText(quote, { exact: true })).toBeVisible();
@@ -244,15 +246,15 @@ test("local public snapshot can be inspected and analyzed without a search provi
 
 test("local snapshot model failure can be retried and does not invent facts", async ({ page }) => {
   const versionId = "b".repeat(64);
-  await page.route("**/api/sources/local", route => route.fulfill({ json: { sources: [{
+  await page.route("**/api/comparison/sources", route => route.fulfill({ json: { sources: [{
     versionId, title: "Failure fixture", url: "https://example.org/public", kind: "research", acquiredAt: "2026-12-17T00:00:00Z", characters: 30,
   }] } }));
   await page.route("**/api/sources/local/" + versionId, route => route.fulfill({ json: { content: "Original snapshot" } }));
   await page.route("**/api/sources/local/" + versionId + "/analyze", route => route.fulfill({ status: 502, json: { error: "failed" } }));
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
-  await page.getByRole("button", { name: "浏览本地公开资料" }).click();
-  await page.getByRole("button", { name: "查看快照与分析" }).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
+  await page.getByRole("button",{name:/更多操作 .*fixture/}).click();
+  await page.getByRole("menuitem",{name:"查看快照与分析"}).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "开始分析" }).click();
   await expect(dialog.getByText(/分析未完成，可以重试/)).toBeVisible();
@@ -263,8 +265,8 @@ test("local snapshot model failure can be retried and does not invent facts", as
 test("source context remains reachable at intermediate widths", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto("/");
-  await page.getByRole("button", { name: "切换信息源面板" }).click();
-  await expect(page.getByRole("button", { name: "浏览本地公开资料" })).toBeVisible();
+  await page.getByRole("button", { name: "打开工作区" }).click();
+  await expect(page.getByRole("button", { name:"刷新资料库" })).toBeVisible();
 });
 
 test("requirement suggestions remain unconfirmed until the user acts", async ({ page }) => {
@@ -277,36 +279,41 @@ test("requirement suggestions remain unconfirmed until the user acts", async ({ 
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("我想做科研，必须七月完成");
   await page.getByRole("button", { name: "帮我明确需求" }).click();
   const panel = page.locator(".source-panel");
-  await expect(panel.getByRole("textbox", { name: "你的目标与条件" })).toHaveValue("我想做科研，必须七月完成");
-  await panel.getByRole("button", { name: "生成需求建议" }).click();
-  await expect(panel.getByText("待确认 · 建议硬性条件")).toBeVisible();
-  await expect(panel.getByRole("button", { name: "移除 七月完成" })).toHaveCount(0);
-  await panel.getByRole("button", { name: "确认为硬性" }).click();
-  await expect(panel.getByRole("button", { name: "移除 七月完成" })).toBeVisible();
-  await panel.getByRole("textbox", { name: "希望研究哪个方向？" }).fill("机器学习");
-  await panel.getByRole("button", { name: "将回答补充到需求" }).click();
-  await expect(panel.getByRole("textbox", { name: "你的目标与条件" })).toHaveValue(/机器学习/);
-  await expect(panel.getByRole("button", { name: "移除 七月完成" })).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"原始问题"})).toHaveValue("我想做科研，必须七月完成");
+  await page.getByRole("button",{name:"生成需求建议"}).click();
+  await expect(panel.getByText("待确认",{exact:true})).toBeVisible();
+  await expect(panel.getByRole("button",{name:"编辑 七月完成"})).toHaveCount(0);
+  await panel.getByRole("button",{name:"七月完成",exact:true}).click();
+  await expect(panel.getByRole("combobox",{name:"归类"})).toHaveText("必要条件");
+  await panel.getByRole("button",{name:"确认",exact:true}).click();
+  await expect(panel.getByRole("button",{name:"编辑 七月完成"})).toBeVisible();
+  await panel.getByText("希望研究哪个方向？").click();
+  await page.getByRole("textbox",{name:"希望研究哪个方向？"}).fill("机器学习");
+  await page.getByRole("button",{name:"保存修改"}).click();
+  await panel.getByRole("button",{name:"查看与编辑"}).click();
+  await expect(page.getByRole("textbox",{name:"原始问题"})).toHaveValue("我想做科研，必须七月完成");
+  await expect(page.getByRole("textbox",{name:"希望研究哪个方向？"})).toHaveValue("机器学习");
+  await page.getByRole("button",{name:"取消",exact:true}).click();
+  await expect(panel.getByRole("button",{name:"编辑 七月完成"})).toBeVisible();
   await page.getByRole("button", { name: "新建对话" }).click();
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   await panel.getByRole("tab", { name: "需求" }).click();
-  await expect(panel.getByRole("button", { name: "移除 七月完成" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "编辑 七月完成" })).toHaveCount(0);
 });
 
 test("manual conditions work without a model", async ({ page }) => {
   await page.route("**/api/requirements/propose", route => route.fulfill({ status: 503, json: { error: "missing model" } }));
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   const panel = page.locator(".source-panel");
   await panel.getByRole("tab", { name: "需求" }).click();
-  await panel.getByRole("textbox", { name: "你的目标与条件" }).fill("比较实习");
-  await panel.getByRole("button", { name: "生成需求建议" }).click();
+  await editGoal(page,"比较实习");
   await expect(panel.getByText(/模型服务尚未配置/)).toBeVisible();
-  await panel.getByRole("textbox", { name: "手动添加条件" }).fill("远程优先");
-  await panel.getByRole("button", { name: "添加偏好" }).click();
-  await expect(panel.getByRole("button", { name: "移除 远程优先" })).toBeVisible();
-  await panel.getByRole("button", { name: "移除 远程优先" }).click();
-  await expect(panel.getByRole("button", { name: "移除 远程优先" })).toHaveCount(0);
+  await addCondition(page,"远程优先","个人偏好");
+  await expect(panel.getByRole("button", { name: "编辑 远程优先" })).toBeVisible();
+  await panel.getByRole("button",{name:"编辑 远程优先"}).click();
+  await panel.getByRole("button",{name:"移除",exact:true}).click();
+  await expect(panel.getByRole("button", { name: "编辑 远程优先" })).toHaveCount(0);
 });
 
 test("cancelling or starting a new conversation discards a pending requirement response", async ({ page }) => {
@@ -318,19 +325,20 @@ test("cancelling or starting a new conversation discards a pending requirement r
     await route.fulfill({ json: data }).catch(() => {});
   });
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   const panel = page.locator(".source-panel");
   await panel.getByRole("tab", { name: "需求" }).click();
-  await panel.getByRole("textbox", { name: "你的目标与条件" }).fill("比较竞赛");
-  await panel.getByRole("button", { name: "生成需求建议" }).click();
+  await editGoal(page,"比较竞赛");
   await panel.getByRole("button", { name: "取消需求理解" }).click();
-  await expect(panel.getByRole("button", { name: "生成需求建议" })).toBeEnabled();
-  await panel.getByRole("button", { name: "生成需求建议" }).click();
+  await panel.getByRole("button",{name:"查看与编辑"}).click();
+  await expect(page.getByRole("button",{name:"生成需求建议"})).toBeEnabled();
+  await page.getByRole("button",{name:"生成需求建议"}).click();
   await page.getByRole("button", { name: "新建对话" }).click();
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   release();
   await panel.getByRole("tab", { name: "需求" }).click();
-  await expect(panel.getByRole("textbox", { name: "你的目标与条件" })).toHaveValue("");
+  await panel.getByRole("button",{name:"编辑需求"}).click();
+  await expect(page.getByRole("textbox",{name:"原始问题"})).toHaveValue("");
   await expect(panel.getByText(data.goal)).toHaveCount(0);
 });
 
@@ -340,13 +348,14 @@ test("mobile requirement entry remains usable without a model", async ({ page })
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("比较开源项目");
   await page.getByRole("button", { name: "帮我明确需求" }).click();
   const panel = page.locator(".source-panel");
-  await expect(panel.getByRole("textbox", { name: "你的目标与条件" })).toHaveValue("比较开源项目");
-  await panel.getByRole("textbox", { name: "手动添加条件" }).fill("允许初学者");
-  await panel.getByRole("button", { name: "添加硬性条件" }).click();
-  await expect(panel.getByRole("button", { name: "移除 允许初学者" })).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"原始问题"})).toHaveValue("比较开源项目");
+  await page.getByRole("button",{name:"保存修改"}).click();
+  await addCondition(page,"允许初学者");
+  await expect(panel.getByRole("button", { name: "编辑 允许初学者" })).toBeVisible();
 });
 
 test("long requirement results do not stretch the desktop workspace", async ({ page }) => {
+  await page.setViewportSize({width:1440,height:600});
   const question = "你能接受的开始时间、结束时间、项目总时长、每周投入范围以及其他时间安排是什么？";
   await page.route("**/api/requirements/propose", route => route.fulfill({ json: {
     goal: "比较科研机会",
@@ -357,19 +366,19 @@ test("long requirement results do not stretch the desktop workspace", async ({ p
     questions: [question],
   }}));
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   const panel = page.locator(".source-panel");
   await panel.getByRole("tab", {name: "需求"}).click();
-  await panel.getByRole("textbox", {name: "你的目标与条件"}).fill("比较科研机会");
-  await panel.getByRole("button", {name: "生成需求建议"}).click();
+  await editGoal(page,"比较科研机会");
   await expect(panel.getByText(question, {exact: true})).toBeVisible();
-  const geometry = await page.locator(".right-column").evaluate(el => ({
+  const geometry = await panel.getByRole("tabpanel",{name:"需求"}).evaluate(el => ({
     visible: el.clientHeight, content: el.scrollHeight, pageHeight: document.documentElement.scrollHeight, viewport: window.innerHeight,
   }));
   expect(geometry.content).toBeGreaterThan(geometry.visible);
   expect(geometry.pageHeight).toBeLessThanOrEqual(geometry.viewport + 30);
-  await panel.getByRole("textbox", {name: question}).fill("每周十小时");
-  await expect(panel.getByRole("textbox", {name: question})).toHaveValue("每周十小时");
+  await panel.getByText(question,{exact:true}).click();
+  await page.getByRole("textbox", {name: question}).fill("每周十小时");
+  await expect(page.getByRole("textbox", {name: question})).toHaveValue("每周十小时");
 });
 
 test("candidate comparison surfaces historical-year and identity-scope warnings with evidence",async({page})=>{
@@ -398,15 +407,13 @@ test("candidate comparison surfaces historical-year and identity-scope warnings 
     }});
   });
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   const panel=page.locator(".source-panel");
   await panel.getByRole("tab",{name:"需求"}).click();
-  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("项目时间必须是2027年暑期");
-  await panel.getByRole("button",{name:"添加硬性条件"}).click();
-  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("面向中国大陆本校大二本科生");
-  await panel.getByRole("button",{name:"添加硬性条件"}).click();
+  await addCondition(page,"项目时间必须是2027年暑期");
+  await addCondition(page,"面向中国大陆本校大二本科生");
   await panel.getByRole("tab",{name:"比较"}).click();
-  await panel.getByRole("button",{name:"加载候选资料"}).click();
+  await expect(panel.getByRole("checkbox").first()).toBeVisible();
   await panel.getByRole("checkbox",{name:/2026 summer research notice/}).check();
   await panel.getByRole("button",{name:"开始候选比较"}).click();
   const dialog=page.getByRole("dialog");
@@ -435,13 +442,12 @@ test("candidate comparison preserves failed candidates, evidence, and stale requ
     }))}});
   });
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   const panel=page.locator(".source-panel");
   await panel.getByRole("tab",{name:"需求"}).click();
-  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("本科生可以申请");
-  await panel.getByRole("button",{name:"添加硬性条件"}).click();
-  await panel.getByRole("button",{name:"进入候选比较"}).click();
-  await panel.getByRole("button",{name:"加载候选资料"}).click();
+  await addCondition(page,"本科生可以申请");
+  await panel.getByRole("tab",{name:"比较"}).click();
+  await expect(panel.getByRole("checkbox").first()).toBeVisible();
   await panel.getByRole("checkbox",{name:/科研资料 A/}).check();
   await panel.getByRole("checkbox",{name:/科研资料 B/}).check();
   await panel.getByRole("button",{name:"开始候选比较"}).click();
@@ -454,13 +460,14 @@ test("candidate comparison preserves failed candidates, evidence, and stale requ
   expect((await download).suggestedFilename()).toBe("campus-lumen-comparison.json");
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();
   await panel.getByRole("tab",{name:"需求"}).click();
-  await panel.getByRole("button",{name:"移除 本科生可以申请"}).click();
+  await panel.getByRole("button",{name:"编辑 本科生可以申请"}).click();
+  await panel.getByRole("button",{name:"移除",exact:true}).click();
   await panel.getByRole("tab",{name:"比较"}).click();
   await panel.getByRole("button",{name:"查看最近比较"}).click();
   await expect(dialog.getByText(/条件已变化/)).toBeVisible();
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();
   await page.getByRole("button",{name:"新建对话"}).click();
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   await panel.getByRole("tab",{name:"比较"}).click();
   await expect(panel.getByRole("button",{name:"查看最近比较"})).toHaveCount(0);
 });
@@ -490,8 +497,9 @@ test("information task prepares requirements and sources concurrently, restores 
   await page.getByRole("button",{name:"确认需求"}).click();
   release();
   const panel=page.locator(".source-panel");
-  await panel.getByRole("button",{name:"确认为硬性"}).click();
-  await panel.getByRole("button",{name:"进入候选比较"}).click();
+  await panel.getByRole("button",{name:"允许个人参加",exact:true}).click();
+  await panel.getByRole("button",{name:"确认",exact:true}).click();
+  await panel.getByRole("tab",{name:"比较"}).click();
   await panel.getByRole("checkbox",{name:/活动 A/}).check();
   await panel.getByRole("checkbox",{name:/活动 B/}).check();
   await panel.getByRole("button",{name:"开始候选比较"}).click();
@@ -499,11 +507,11 @@ test("information task prepares requirements and sources concurrently, restores 
   await expect(dialog.getByText("评估失败 · 可重试")).toBeVisible();
   await expect(dialog.getByRole("button",{name:"导出对比 JSON"})).toBeEnabled();
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();
-  await page.getByRole("button",{name:"保存工作区",exact:true}).click();
+  await progress(page,"保存工作区");
   await expect(page.getByText(/已保存此工作区/)).toBeVisible();
   await page.reload();
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
-  await page.getByRole("button",{name:"恢复工作区",exact:true}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
+  await progress(page,"恢复工作区");
   await expect(panel.getByRole("button",{name:"继续未完成评估"})).toBeEnabled();
   await panel.getByRole("button",{name:"继续未完成评估"}).click();
   await expect(dialog.getByText("评估失败 · 可重试")).toHaveCount(0);
@@ -511,10 +519,11 @@ test("information task prepares requirements and sources concurrently, restores 
   expect(calls.filter(id=>id===sources[0]!.versionId)).toHaveLength(1);
   expect(calls.filter(id=>id===sources[1]!.versionId)).toHaveLength(2);
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();
-  await page.getByRole("button",{name:"删除保存副本"}).click();
+  await progress(page,"删除保存副本");
+  await page.getByRole("button",{name:"确认删除"}).click();
   await page.reload();
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
-  await page.getByRole("button",{name:"恢复工作区",exact:true}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
+  await progress(page,"恢复工作区");
   await expect(page.getByText("没有已保存的工作区。")).toBeVisible();
 });
 
@@ -562,8 +571,9 @@ test("selected search results are batch-acquired into immutable snapshots with p
   await page.getByRole("button",{name:"开始研究"}).click();
   await page.getByRole("button",{name:"确认需求"}).click();
   const panel=page.locator(".source-panel");
-  await panel.getByRole("button",{name:"确认为硬性"}).click();
-  await page.getByRole("button",{name:"搜索本任务公开来源"}).click();
+  await panel.getByRole("button",{name:"允许本科生参加",exact:true}).click();
+  await panel.getByRole("button",{name:"确认",exact:true}).click();
+  await page.getByRole("button",{name:"搜索网页",exact:true}).click();
   const consent=page.getByRole("dialog");
   await expect(consent.getByText("允许本科生参加",{exact:false})).toBeVisible();
   await consent.getByRole("button",{name:"确认并搜索"}).click();
@@ -599,6 +609,7 @@ test("selected search results are batch-acquired into immutable snapshots with p
   await panel.getByRole("tab",{name:"比较"}).click();
   await expect(panel.getByText("USTC research notice")).toBeVisible();
   await expect(panel.getByText("Program details")).toBeVisible();
+  await panel.getByRole("button",{name:"调整选择"}).click();
   await expect(panel.getByRole("checkbox",{name:/USTC research notice/})).toBeChecked();
   await expect(panel.getByRole("checkbox",{name:/Program details/})).toBeChecked();
   await panel.getByRole("button",{name:"开始候选比较"}).click();
@@ -607,7 +618,7 @@ test("selected search results are batch-acquired into immutable snapshots with p
   expect(assessed.sort()).toEqual(versions.map(v=>v.versionId).sort());
   await page.screenshot({path:"data/captures/ui-screenshots/live-slice-comparison.png"});
   await comparison.getByRole("button",{name:"关闭",exact:true}).click();
-  await page.getByRole("button",{name:"保存工作区",exact:true}).click();
+  await progress(page,"保存工作区");
   await expect(page.getByText(/已保存此工作区/)).toBeVisible();
 });
 
@@ -659,10 +670,10 @@ test("opportunity resolution shows evidence, separates model suggestions from us
   });
   await page.route("**/api/sources/local/"+sources[0]!.versionId,route=>route.fulfill({json:{versionId:sources[0]!.versionId,content}}));
   await page.goto("/");
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
   const panel=page.locator(".source-panel");
   await panel.getByRole("tab",{name:"比较"}).click();
-  await panel.getByRole("button",{name:"加载候选资料"}).click();
+  await expect(panel.getByRole("checkbox").first()).toBeVisible();
   await panel.getByRole("checkbox",{name:/Program notice/}).check();
   await panel.getByRole("checkbox",{name:/Organizer details/}).check();
   await panel.getByRole("button",{name:"识别实际机会"}).click();
@@ -676,10 +687,10 @@ test("opportunity resolution shows evidence, separates model suggestions from us
   await expect(dialog.getByText(/用户确认归并关系/)).toBeVisible();
   await page.screenshot({path:"data/captures/ui-screenshots/opportunity-review.png"});
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();
-  await page.getByRole("button",{name:"保存工作区",exact:true}).click();
+  await progress(page,"保存工作区");
   await page.reload();
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
-  await page.getByRole("button",{name:"恢复工作区",exact:true}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
+  await progress(page,"恢复工作区");
   await panel.getByRole("button",{name:"查看机会识别结果"}).click();
   await expect(dialog.getByText(/用户确认归并关系/)).toBeVisible();
   await dialog.getByRole("button",{name:"保持分开"}).click();
@@ -709,28 +720,27 @@ test("a search can be edited and resumed with pending choices without another re
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("我想找一个科研项目");
   await page.getByRole("button",{name:"开始研究"}).click();
   await page.getByRole("button",{name:"确认需求"}).click();
-  await panel.getByRole("textbox",{name:"希望什么方向？"}).fill("计算机");
-  await panel.getByRole("button",{name:"将回答补充到需求"}).click();
-  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("暑期");
-  await panel.getByRole("button",{name:"添加硬性条件"}).click();
+  await panel.getByText("希望什么方向？").click();
+  await page.getByRole("textbox",{name:"希望什么方向？"}).fill("计算机");
+  await page.getByRole("button",{name:"保存修改"}).click();
+  await addCondition(page,"暑期");
   await panel.getByRole("button",{name:"编辑 暑期"}).click();
-  await panel.getByRole("textbox",{name:"修改条件"}).fill("仅限暑期");
-  await panel.getByRole("button",{name:"软性偏好"}).click();
-  await panel.getByRole("button",{name:"保存修改"}).click();
-  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("私人未决问题");
-  await panel.getByRole("button",{name:"添加未知"}).click();
-  await panel.getByRole("button",{name:"用已确认条件搜索"}).click();
+  await panel.getByRole("textbox",{name:"内容",exact:true}).fill("仅限暑期");
+  await chooseGroup(page,"个人偏好");
+  await panel.getByRole("button",{name:"保存",exact:true}).click();
+  await addCondition(page,"私人未决问题","待核实");
+  await panel.getByRole("button",{name:"预览检索内容"}).click();
   const consent=page.getByRole("dialog",{name:"确认发送检索请求"});
   await consent.getByRole("button",{name:"编辑检索描述"}).click();
   await consent.getByRole("textbox",{name:"本次检索描述"}).fill("本科科研 计算机学院");
   await consent.getByRole("button",{name:"确认并搜索"}).click();
   await page.getByRole("checkbox",{name:"加入全文获取"}).check();
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
-  await panel.getByRole("button",{name:"保存工作区",exact:true}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
+  await progress(page,"保存工作区");
   await expect(panel.getByText(/已保存此工作区/)).toBeVisible();
   await page.reload();
-  await page.getByRole("button",{name:"切换信息源面板"}).click();
-  await panel.getByRole("button",{name:"恢复工作区",exact:true}).click();
+  await page.getByRole("button",{name:"打开工作区"}).click();
+  await progress(page,"恢复工作区");
   await expect(page.getByRole("checkbox",{name:"加入全文获取"})).toBeChecked();
   await expect(page.getByRole("button",{name:"获取全文并分析（1/5）"})).toBeEnabled();
   expect(searches).toBe(1);

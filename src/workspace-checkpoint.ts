@@ -8,6 +8,9 @@ import { OpportunityCheckpoint, reconcileStoredOpportunity, StoredOpportunityChe
 const confirmedRequirement = Requirement.refine(r => r.origin === "user");
 export const RequirementCheckpoint = z.object({
   text: z.string().max(8000),
+  background:z.string().max(2000).optional(),
+  information:z.array(z.string().trim().min(1).max(500)).max(100).optional(),
+  clarifications:z.array(z.object({question:z.string().max(300),answer:z.string().max(8000)})).max(50).optional(),
   proposal: IntentProposal.nullable(),
   confirmed: z.array(confirmedRequirement).max(100),
   manual: z.string().max(500),

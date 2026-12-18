@@ -1,12 +1,13 @@
 import { Citations, DecisionTable } from "./DecisionTable";
 import { AuthorControls, DecisionContent } from "./BriefAuthor";
 import { useMemo, useState } from "react";
-import { Alert, Box, Button, Checkbox, Dialog, Divider, FormControlLabel, IconButton,
+import { Alert, Box, Button, Checkbox, Dialog, Divider, FormControlLabel, IconButton, ListItemButton, Menu, MenuItem,
   Stack, TextField, Tooltip, Typography } from "@mui/material";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import DownloadRounded from "@mui/icons-material/DownloadRounded";
-import BookmarkBorderRounded from "@mui/icons-material/BookmarkBorderRounded";
+import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
+import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { BriefLayout, type BriefPane } from "./BriefLayout";
 import { BriefQuestions } from "./BriefQuestions";
 import { briefSources, briefType, choiceStatus, importanceLabels, nextSteps, referenceId, statusLabels,
@@ -215,25 +216,43 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
   </Dialog>;
 }
 
-export function BriefLibrary({w,onRead,onCompare}: {w:BriefWorkspace;onRead:()=>void;onCompare:()=>void}) {
-  return <Stack spacing={1}>
-    <Button variant="outlined" onClick={onRead}>问资料或生成清单</Button>
+export function BriefLibrary({w,onRead,onCompare}:{w:BriefWorkspace;onRead:()=>void;onCompare:()=>void}) {
+  const [menu,setMenu]=useState<{anchor:HTMLElement;item:Brief}>();
+  const close=()=>setMenu(undefined);
+  const saved=w.library?.filter(b=>!(w.dirty && b.id===w.active?.id));
+  return <Stack spacing={2}>
     {w.error && <Alert severity="warning">{w.error}</Alert>}
+    {w.active && w.dirty && <Box>
+      <Typography className="property-label" component="h3">未保存</Typography>
+      <ListItemButton className="context-link" onClick={()=>w.show(w.active!)}>
+        <span className="clamp-two">{w.active.goal||briefType(w.active)}</span>
+      </ListItemButton>
+    </Box>}
+    <Box>
+      <Typography className="property-label" component="h2">本机成果{saved?.length?"　"+saved.length:""}</Typography>
+      {!saved && <Alert severity="warning">暂时无法读取成果。请检查浏览器存储。</Alert>}
+      {!saved?.length && saved && <Typography variant="body2" sx={{color:"text.secondary",py:1}}>保存后的答复、清单和简报会出现在这里。</Typography>}
+      {saved?.map(b=>{
+        const title=b.goal||b.choices[0]!.name;
+        return <Stack key={b.id} className="document-row" direction="row">
+          <DescriptionOutlined className="file-mark" fontSize="small"/>
+          <ListItemButton onClick={()=>w.show(b)} className="document-title" aria-label={title} title={title}>
+            <span className="clamp-two">{title}</span>
+            <span className="row-hint">{briefType(b)}　{b.createdAt.slice(0,10)}</span>
+          </ListItemButton>
+          <IconButton size="small" onClick={e=>setMenu({anchor:e.currentTarget,item:b})}
+            aria-haspopup="menu" aria-label={"成果操作 "+title}><MoreHorizRounded/></IconButton>
+        </Stack>;
+      })}
+    </Box>
+    {menu && <Menu open anchorEl={menu.anchor} onClose={close}>
+      <MenuItem onClick={()=>{close();downloadBrief(menu.item);}}>下载 Markdown</MenuItem>
+      <MenuItem sx={{color:"error.main"}} onClick={()=>{close();w.remove(menu.item);}}>删除成果</MenuItem>
+    </Menu>}
+    <Divider/>
     {w.canOpportunity && <Button variant="contained" onClick={()=>w.create("opportunity")}>从机会评估生成简报</Button>}
     {w.canSource && <Button variant="outlined" onClick={()=>w.create("source")}>从资料对比生成简报</Button>}
-    {!w.canOpportunity && !w.canSource && <Button onClick={onCompare}>比较资料或机会</Button>}
-    {w.active && w.dirty && <Button variant="text" onClick={()=>w.show(w.active!)}>继续编辑未保存的{briefType(w.active)}</Button>}
-    <Divider/>
-    <Typography variant="subtitle2">保存在此浏览器</Typography>
-    {!w.library && <Alert severity="warning">暂时无法读取简报。浏览器存储可能不可用。</Alert>}
-    {w.library?.length===0 && <Typography variant="body2" color="text.secondary">还没有保存的成果。</Typography>}
-    {w.library?.map(brief=><Box key={brief.id} sx={{pb:1,borderBottom:1,borderColor:"divider"}}>
-      <Button startIcon={<BookmarkBorderRounded/>} sx={{textAlign:"left",justifyContent:"flex-start",overflowWrap:"anywhere"}}
-        onClick={()=>w.show(brief)}>{brief.goal.slice(0,80)||brief.choices[0]?.name}</Button>
-      <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between"}}>
-        <Typography variant="caption">{brief.createdAt.slice(0,10)} · {briefType(brief)}</Typography>
-        <Button color="inherit" size="small" onClick={()=>w.remove(brief)}>删除</Button>
-      </Stack>
-    </Box>)}
+    <Button className="context-add" color="inherit" onClick={onRead}>问资料或生成清单</Button>
+    {!w.canOpportunity && !w.canSource && <Button className="context-add" color="inherit" onClick={onCompare}>比较资料或机会</Button>}
   </Stack>;
 }

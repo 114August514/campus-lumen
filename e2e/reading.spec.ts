@@ -45,7 +45,7 @@ test("a question can end in a cited, downloadable checklist without discovery or
   expect(file.suggestedFilename()).toContain("操作清单");
   await page.reload();
   await page.getByRole("button",{name:"已保存",exact:true}).click();
-  await page.locator(".source-panel").getByRole("button",{name:prompt}).click();
+  await page.locator(".source-panel").getByRole("button",{name:prompt,exact:true}).click();
   await expect(reader.getByRole("checkbox",{name:"完成步骤 1"})).toBeChecked();
   await expect(reader.getByRole("textbox",{name:"我的笔记"})).toHaveValue("与同学约时间");
   await reader.getByRole("button",{name:/补查公开来源/}).click();
@@ -94,7 +94,7 @@ test("reviewing the proposed search never sends a raw profile, a local note or i
   await input.fill(question);
   await input.press("Enter");
   await expect(page.getByText(plan.approach)).toBeVisible();
-  await page.getByRole("button",{name:"搜索本任务公开来源"}).click();
+  await page.getByRole("button",{name:"搜索网页",exact:true}).click();
   const consent=page.getByRole("dialog",{name:"确认发送检索请求"});
   await expect(consent.getByText(plan.publicQuery)).toBeVisible();
   await expect(consent.getByText(/自己的行程/)).toHaveCount(0);
