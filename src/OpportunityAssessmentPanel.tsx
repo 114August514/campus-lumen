@@ -5,10 +5,10 @@ import { mentionKey, type OpportunityCandidate, type OpportunityMention } from "
 import { sameInputs } from "./useOpportunityAssessment";
 import type { OpportunityWorkspace } from "./useOpportunityResolution";
 import type { CandidateSource } from "./comparison";
+import { statusColors, statusLabels } from "./brief";
 import type { Evidence, Requirement } from "./domain";
 
 type OpenSnapshot = (source:CandidateSource,evidence:Evidence)=>void;
-const statuses = { met:"可能符合",violated:"可能不符合",unknown:"待核验",conflicting:"存在冲突" } as const;
 
 export function SelectOpportunity({workspace:w,candidate}:{
   workspace:OpportunityWorkspace; candidate:OpportunityCandidate;
@@ -37,7 +37,7 @@ function SourceReason({mention, result, index, onOpenSnapshot}:{
     </Typography>
     {row && answer ? <>
       <Typography variant="caption" sx={{color:"text.secondary"}}>
-        {statuses[row.status]} · {row.basis==="guardrail"?(row.interpretation?"模型提示，待核对":"旧版风险提示"):row.basis==="model"?"模型提议":"未能判断"}
+        <Box component="span" sx={{color:statusColors[row.status],fontWeight:600}}>{statusLabels[row.status]}</Box> · {row.basis==="guardrail"?(row.interpretation?"模型提示，待核对":"旧版风险提示"):row.basis==="model"?"模型提议":"未能判断"}
       </Typography>
       <Typography variant="body2">{row.reason}</Typography>
       {row.citations.map(key=>{
@@ -70,7 +70,7 @@ function CandidateResults({candidate,run,onOpenSnapshot}:{
       const status = aggregateStatus(members.map(({result})=>result.assessment?.rows[index]?.status));
       return <Stack key={condition.id} spacing={0.7}>
         <Typography variant="body2" sx={{fontWeight:600}}>
-          {condition.description} · {condition.importance==="hard"?"硬性条件":"偏好"} · {statuses[status]}
+          {condition.description} · {condition.importance==="hard"?"硬性条件":"偏好"} · <Box component="span" sx={{color:statusColors[status]}}>{statusLabels[status]}</Box>
         </Typography>
         {members.map(({mention,result})=><SourceReason key={result.key} mention={mention} index={index}
           result={result} onOpenSnapshot={onOpenSnapshot}/>)}

@@ -1,5 +1,4 @@
-import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, LinearProgress, Stack, Typography } from "@mui/material";
-import { STATUS_TONE } from "./SelectableDocumentRow";
+import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, Typography } from "@mui/material";
 import { canonicalSearchResultKey } from "./search/merge-results";
 import type { DiscoverySearchResult, SearchDiscoveryResponse } from "./server/search-discovery";
 import type { SourceAnalysisBatchResponse } from "./server/source-analysis-batch";
@@ -66,9 +65,9 @@ export function DiscoveryResults({results,meta,checked,batch,busy,error,onToggle
         {url?<Typography component="a" variant="subtitle1" className="search-result-link"
           href={url.href} target="_blank" rel="noopener noreferrer">{item.title||url.hostname}</Typography>:
           <Typography variant="subtitle1">{item.title||"无法打开的来源"}</Typography>}
-        {acquired && <Box sx={{mt:0.75}}>
-          <Chip size="small" label={states[acquired.status]} sx={{...(acquired.status==="done"?STATUS_TONE.met:STATUS_TONE.conflicting),fontWeight:600}}/>
-        </Box>}
+        {acquired && <Typography variant="caption" component="p" sx={{mt:0.5,fontWeight:600,color:acquired.status==="done"?"success.main":"warning.main"}}>
+          {states[acquired.status]}
+        </Typography>}
         {source && acquired ? <>
           {acquired.extraction?.proposals.slice(0,3).map(p=><Box key={p.id} sx={{my:1}}>
             {p.statement!==p.evidence[0]?.quote && <Typography variant="body2">{p.statement}</Typography>}

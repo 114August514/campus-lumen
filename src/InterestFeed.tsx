@@ -1,7 +1,6 @@
 import {useEffect,useState} from "react";
-import {Box,Button,Chip,ListItemButton,Stack,Typography} from "@mui/material";
+import {Box,Button,ListItemButton,Stack,Typography} from "@mui/material";
 import {CampusResult} from "./campus";
-import {SelectableDocumentList} from "./SelectableDocumentRow";
 type Match={topic:string;data?:CampusResult};
 export function InterestFeed({topics,open,edit}:{topics:string[];open:(q:string)=>void;edit:()=>void}){
   const [matches,setMatches]=useState<Match[]>([]);
@@ -27,20 +26,18 @@ export function InterestFeed({topics,open,edit}:{topics:string[];open:(q:string)
       <Typography variant="subtitle1" component="h2">关注的校内资料</Typography>
       <Button size="small" color="secondary" onClick={edit}>调整关注</Button>
     </Stack>
-    {matches.length>0 && <SelectableDocumentList>
-      {matches.map(({topic,data})=>{
-        const first=data?.results[0];
-        return <ListItemButton className="interest-match" key={topic} onClick={()=>open(topic)}>
-          <Box className="interest-meta">
-            <Chip size="small" label={topic} sx={{bgcolor:"primary.light",color:"primary.dark",fontWeight:600,height:22}}/>
-            <span>{data?data.total+" 份资料":"暂不可用，重试"}</span>
-            {first && (first.publishedAt?<time dateTime={first.publishedAt} className="meta-date">{first.publishedAt}</time>:<span className="meta-date">发布日期未知</span>)}
-          </Box>
-          {first && <Typography variant="body2" className="clamp-two" sx={{fontWeight:500,color:"text.primary"}}>{first.title}</Typography>}
-          {data && !data.total && <Typography variant="body2" color="text.secondary">暂无匹配，试试更短的关键词。</Typography>}
-        </ListItemButton>;
-      })}
-    </SelectableDocumentList>}
+    {matches.map(({topic,data})=>{
+      const first=data?.results[0];
+      return <ListItemButton className="interest-match" key={topic} onClick={()=>open(topic)}>
+        <Box className="interest-meta">
+          <Typography component="span" variant="caption" sx={{color:"primary.dark",fontWeight:600}}>{topic}</Typography>
+          <span>{data?data.total+" 份资料":"暂不可用，重试"}</span>
+          {first && (first.publishedAt?<time dateTime={first.publishedAt} className="meta-date">{first.publishedAt}</time>:<span className="meta-date">发布日期未知</span>)}
+        </Box>
+        {first && <Typography variant="body2" className="clamp-two" sx={{fontWeight:500,color:"text.primary"}}>{first.title}</Typography>}
+        {data && !data.total && <Typography variant="body2" color="text.secondary">暂无匹配，试试更短的关键词。</Typography>}
+      </ListItemButton>;
+    })}
     {matches.length<topics.length && <Typography role="status" variant="body2" sx={{mt:1,color:"text.secondary"}}>正在查找校内资料…</Typography>}
     <Typography variant="caption" component="p" sx={{color:"text.secondary",mt:1}}>来自本机快照，最新安排请核对原站。</Typography>
   </Box>;

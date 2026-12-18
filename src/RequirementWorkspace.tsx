@@ -125,26 +125,26 @@ export function RequirementPanel({workspace:w}:{workspace:RequirementWorkspace})
         })}
       </Box>;
     })}
-    {!!(pending.length||w.pending.length) && <Stack spacing={1} sx={{p:1.25,bgcolor:"background.default",border:1,borderColor:"divider",borderRadius:1.25}}>
+    {!!(pending.length||w.pending.length) && <Stack spacing={0.75} sx={{pt:1.25,borderTop:1,borderColor:"divider"}}>
       <Stack direction="row" sx={{alignItems:"baseline",justifyContent:"space-between",gap:1}}>
         <Typography component="h3" className="property-label" sx={{m:0}}>待确认</Typography>
-        <Typography variant="caption" color="text.secondary">一键确认或点击编辑</Typography>
+        <Typography variant="caption" color="text.secondary">可一键归类或点选编辑</Typography>
       </Stack>
       {w.pending.map(q=><ListItemButton className="property-value" key={q} onClick={()=>w.showDetails()}>
         <span className="clamp-two">{q}</span><ChevronRightRounded/>
       </ListItemButton>)}
-      {pending.map(s=>draft?.suggestion===s.requirement.id?
+      {pending.map((s,idx)=>draft?.suggestion===s.requirement.id?
         <InlineEditor w={w} item={draft} key={s.requirement.id}/>:
-        <Stack key={s.requirement.id} spacing={0.5} sx={{p:1,bgcolor:"background.paper",border:1,borderColor:"divider",borderRadius:1}}>
-          <ListItemButton sx={{p:0.25,m:0,minHeight:"auto"}} disabled={!!draft}
+        <Stack key={s.requirement.id} spacing={0.25} sx={{pt:idx?0.75:0.25,borderTop:idx?1:0,borderColor:"divider"}}>
+          <ListItemButton className="property-value" disabled={!!draft}
             onClick={()=>w.setEditing({suggestion:s.requirement.id,value:s.requirement.description,kind:s.suggestedImportance})}>
-            <Typography variant="body2" sx={{flex:1,lineHeight:1.55}}>{s.requirement.description}</Typography>
-            <EditOutlined fontSize="small" sx={{color:"text.secondary",ml:0.5,fontSize:16}}/>
+            <span className="clamp-two">{s.requirement.description}</span>
+            <EditOutlined className="on-edit"/>
           </ListItemButton>
           <Stack direction="row" useFlexGap sx={{gap:0.5,flexWrap:"wrap"}}>
-            <Button size="small" variant={s.suggestedImportance==="hard"?"contained":"outlined"} disabled={!!draft}
+            <Button size="small" variant={s.suggestedImportance==="hard"?"outlined":"text"} disabled={!!draft}
               onClick={()=>w.storeProperty({suggestion:s.requirement.id,value:s.requirement.description,kind:"hard"})}>设为必要</Button>
-            <Button size="small" variant={s.suggestedImportance==="soft"?"contained":"outlined"} disabled={!!draft}
+            <Button size="small" variant={s.suggestedImportance==="soft"?"outlined":"text"} disabled={!!draft}
               onClick={()=>w.storeProperty({suggestion:s.requirement.id,value:s.requirement.description,kind:"soft"})}>设为偏好</Button>
             <Button size="small" color="inherit" disabled={!!draft}
               onClick={()=>w.discardProperty({suggestion:s.requirement.id,value:s.requirement.description,kind:s.suggestedImportance})}>忽略</Button>

@@ -62,7 +62,7 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
     <DialogTitle id="files-title">项目文件</DialogTitle>
     <DialogContent dividers>
       <Stack spacing={2}>
-        <Box className="section-surface">
+        <Box>
           <Typography variant="body2">文件在本机解析并按项目保存在浏览器中；提问时可结合已配置模型解读并定位原文，模型不可用时自动在本机按全文检索摘录原句。</Typography>
           <input ref={input} type="file" hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx" aria-label="选择项目文件"
             onChange={event=>{const file=event.target.files?.[0];if(file)upload(file);event.target.value="";}}/>

@@ -61,15 +61,15 @@ export function DecisionContent({brief,onQuote,wide,toggle,update,search}:{
 }) {
   const report=brief.synthesis;
   return <>
-    {report && <Box sx={{p:2.25,bgcolor:"#F5F9FF",border:1,borderColor:"#D6E4F7",borderRadius:1.5}}>
-      <Typography variant="h4" component="h1" sx={{mb:1,color:"primary.dark"}}>决策摘要</Typography>
-      <Typography component="div" variant="body1" sx={{fontSize:"1.02rem",lineHeight:1.8}}>
+    {report && <Box>
+      <Typography variant="h4" component="h1" sx={{mb:1}}>决策摘要</Typography>
+      <Typography component="div" variant="body1" sx={{lineHeight:1.8}}>
         {report.summary.text} <Citations refs={report.summary.refs} onQuote={onQuote}/>
       </Typography>
     </Box>}
     <DecisionTable brief={brief} wide={wide} {...(toggle?{toggle}:{})} onQuote={onQuote}/>
     {report && <>
-      <Box sx={{p:2,bgcolor:"background.default",border:1,borderColor:"divider",borderRadius:1.5}}>
+      <Box sx={{pt:2,borderTop:1,borderColor:"divider"}}>
         <Typography variant="h4" component="h2" sx={{mb:1}}>优先行动</Typography>
         {report.actions.map((a,i)=><Stack key={i} direction="row" spacing={0.5} sx={{py:1,borderTop:i?1:0,borderColor:"divider",alignItems:"flex-start"}}>
           {update && <Checkbox size="small" sx={{p:0.5}} checked={brief.completed.includes(i)} slotProps={{input:{"aria-label":"完成行动 "+(i+1)}}}
@@ -77,7 +77,7 @@ export function DecisionContent({brief,onQuote,wide,toggle,update,search}:{
           <Typography variant="body1" component="div">{i+1}. {a.text} <Citations refs={a.refs} onQuote={onQuote}/></Typography>
         </Stack>)}
       </Box>
-      {report.searches.length>0 && <Stack spacing={1.25} sx={{p:2,bgcolor:"background.default",border:1,borderColor:"divider",borderRadius:1.5}}>
+      {report.searches.length>0 && <Stack spacing={1.25} sx={{pt:2,borderTop:1,borderColor:"divider"}}>
         <Typography variant="h4" component="h2">还需要查什么</Typography>
         {report.searches.map((s,i)=><Box key={i} sx={{pt:i?1:0,borderTop:i?1:0,borderColor:"divider"}}>
           <Typography variant="body2" sx={{fontWeight:500}}>{s.question}</Typography>

@@ -179,27 +179,27 @@ visible focus ring and keep warnings, outbound scope and limits beside
 the relevant decision. Use plain replies without a greeting or a second
 copy of the plan. Project files and campus matches use flat document rows.
 
-## Unified document-selection and surface hierarchy
+## Unified document-selection and palette discipline
 
 Observed across CampusDialog, ProjectFiles, StudyDialog, SourceAnalysis,
 ProjectDialog, ComparisonDialog and BriefReader during defense review:
 mixed row click semantics (checking vs opening preview) caused accidental
-previews, while ungrouped text stacks flattened hierarchy.
+previews, and comparison headers were stretched by inline warning alerts.
 
 - **One selectable-row contract**: Every document list with a leading
   checkbox (`StudyDialog`, `CampusDialog`, `ProjectFiles`, `SourceRows`)
-  uses one shared `SelectableDocumentRow` pattern. Clicking anywhere on the
-  checkbox, title or metadata toggles selection with a calm blue tint
-  (`--selected`). Secondary actions (`预览`, `分析`, overflow menu, remove)
-  always sit in a dedicated trailing action slot so selection never
-  triggers an unintended modal preview.
-- **Bounded list & form surfaces**: Selectable lists sit inside a crisp
-  `1px` hairline container (`.selectable-list`, `10px` radius) with clean
-  row dividers and nowrap dates (`.meta-date`). Multi-section forms
-  (`ProjectDialog`) and brief blocks (`BriefAuthor`, `BriefReader`,
-  `RequirementWorkspace`) use quiet surface grouping (`.section-surface`),
-  never decorative gradients, one-sided accent bars or nested heavy cards.
-- **Comparison & reader clarity**: Comparison headers carry only candidate
-  identity and compact risk counts; full warnings sit in a height-capped,
-  collapsible banner above the sticky matrix. Semantic match chips share
-  one muted status palette (`STATUS_TONE`) across comparison and brief views.
+  uses one shared flat `SelectableDocumentRow` pattern separated by
+  `1px` hairline dividers (`#E3E7ED`). Clicking anywhere on the checkbox,
+  title or metadata toggles selection with pale blue (`#EDF4FF`).
+  Secondary actions (`预览`, `分析`, overflow menu, remove) sit in a
+  trailing slot so selection never opens an unintended preview modal.
+- **Strict palette & restraint (`DESIGN.md` §2 & §9)**: Use only
+  `#FFFFFF`, `#F7F8FA`, `#1C2331`, `#596575`, `#E3E7ED`, `#075DC5` and
+  `#EDF4FF`, reserving `success.main` / `warning.main` / `error.main`
+  strictly for concise status text and small indicators. No custom
+  colored fill banners, repeated chip rows or outer box frames around
+  ordinary sections.
+- **Comparison clarity**: Comparison headers carry only candidate
+  identity, nowrap metadata and a concise text link to any risk notice.
+  Full warnings sit in a quiet `#F7F8FA` collapsible region above the
+  sticky matrix, keeping the matrix above the fold.

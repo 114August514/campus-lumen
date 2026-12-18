@@ -1,9 +1,8 @@
 import { Citations, DecisionTable } from "./DecisionTable";
 import { AuthorControls, DecisionContent } from "./BriefAuthor";
 import { useMemo, useState } from "react";
-import { Alert, Box, Button, Checkbox, Chip, Dialog, Divider, FormControlLabel, IconButton, ListItemButton, Menu, MenuItem,
+import { Alert, Box, Button, Checkbox, Dialog, Divider, FormControlLabel, IconButton, ListItemButton, Menu, MenuItem,
   Stack, TextField, Tooltip, Typography } from "@mui/material";
-import { STATUS_TONE } from "./SelectableDocumentRow";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import DownloadRounded from "@mui/icons-material/DownloadRounded";
@@ -11,7 +10,7 @@ import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { BriefLayout, type BriefPane } from "./BriefLayout";
 import { BriefQuestions } from "./BriefQuestions";
-import { briefSources, briefType, choiceStatus, importanceLabels, nextSteps, referenceId, statusLabels,
+import { briefSources, briefType, choiceStatus, importanceLabels, nextSteps, referenceId, statusColors, statusLabels,
   type Brief, type BriefSource } from "./brief";
 import { downloadBrief } from "./brief-file";
 import type { BriefWorkspace } from "./useBrief";
@@ -30,10 +29,10 @@ function Sources({sources,selected,toggle,onOpen,local}:{
       {!local && <Typography variant="caption" sx={{color:"text.secondary"}}>勾选追问时使用的资料</Typography>}
     </Stack>
     <Divider/>
-    <Stack spacing={1.25} sx={{p:1.5}}>
+    <Stack divider={<Divider/>}>
       {sources.map(({number,member,name,context,quotes})=>{
         const active=!local && selected.includes(number);
-        return <Box key={number} sx={{p:1.5,borderRadius:1.25,border:1,borderColor:active?"var(--selected-border)":"divider",bgcolor:active?"background.paper":"transparent"}}>
+        return <Box key={number} sx={{px:2.5,py:1.75,bgcolor:active?"primary.light":"transparent"}}>
           <Stack spacing={0.75}>
             <Stack direction="row" spacing={0.75} sx={{alignItems:"flex-start"}}>
               {!local && <Checkbox size="small" sx={{p:0.25,mt:"1px"}} checked={active} disabled={!context}
@@ -117,7 +116,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
           {p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={locate}/>
         </Typography>
       </Stack>)}
-      {answer.unanswered.length>0 && <Stack spacing={1.25} sx={{p:2,bgcolor:"background.default",border:1,borderColor:"divider",borderRadius:1.5}}>
+      {answer.unanswered.length>0 && <Stack spacing={1.25} sx={{pt:2,borderTop:1,borderColor:"divider"}}>
         <Typography variant="h4" component="h2">还需核实</Typography>
         {answer.unanswered.map((q,i)=><Box key={i} sx={{pt:i?1:0,borderTop:i?1:0,borderColor:"divider"}}>
           <Typography variant="body2">{q}</Typography>
@@ -158,16 +157,14 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
     <Typography variant="body2" color="text.secondary">
       以下为模型判断，最新状态请核对原站。
     </Typography>
-    {brief.requirements.map((r,i)=><Box key={r.id} className="section-surface">
-      <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
-        <Chip size="small" label={importanceLabels[r.importance]} sx={{bgcolor:"background.paper",border:1,borderColor:"divider",height:22}}/>
-        <Typography component="h2" variant="subtitle1">{r.description}</Typography>
-      </Stack>
+    {brief.requirements.map((r,i)=><Box key={r.id} sx={{pt:i?2:0,borderTop:i?1:0,borderColor:"divider"}}>
+      <Typography variant="caption" color="text.secondary">{importanceLabels[r.importance]}</Typography>
+      <Typography component="h2" variant="subtitle1">{r.description}</Typography>
       {brief.choices.map((choice,j)=>{
         const status=choiceStatus(choice,i);
-        return <Stack key={j} spacing={0.5} sx={{mt:1.5,p:1.25,bgcolor:"background.paper",border:1,borderColor:"divider",borderRadius:1}}>
-          <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
-            <Chip size="small" label={statusLabels[status]} sx={{...STATUS_TONE[status],fontWeight:600,height:22}}/>
+        return <Stack key={j} spacing={0.5} sx={{mt:1.5}}>
+          <Stack direction="row" spacing={1} sx={{alignItems:"baseline",flexWrap:"wrap"}}>
+            <Typography variant="body2" sx={{color:statusColors[status],fontWeight:600}}>{statusLabels[status]}</Typography>
             <Typography variant="body2" sx={{fontWeight:600}}>{choice.name}</Typography>
           </Stack>
           {choice.members.map(m=>{

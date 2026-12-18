@@ -75,8 +75,9 @@ export function briefType(b:Brief) {
   return b.reading?.files?"项目文件摘录":b.investigation?"深度研究简报":b.reading?.campus?"校内资料摘录":b.reading ? readingTitles[b.reading.format] : "研究简报";
 }
 
-export const statusLabels={met:"可能符合",violated:"可能不符合",unknown:"待核验",conflicting:"存在冲突"};
-export const importanceLabels={hard:"硬性条件",soft:"偏好",unresolved:"尚未确定"};
+export const statusLabels={met:"可能符合",violated:"可能不符合",unknown:"待核验",conflicting:"存在冲突"} as const;
+export const statusColors={met:"success.main",violated:"error.main",conflicting:"warning.main",unknown:"text.secondary"} as const;
+export const importanceLabels={hard:"硬性条件",soft:"偏好",unresolved:"尚未确定"} as const;
 
 function makeBrief(mode:Brief["mode"],goal:string,requirements:Brief["requirements"],choices:Choice[]) {
   if (!choices.some(c=>c.members.some(m=>m.findings.length))) throw new Error("No assessed candidates");

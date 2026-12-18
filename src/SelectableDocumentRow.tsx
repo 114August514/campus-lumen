@@ -1,13 +1,6 @@
 import type { ReactNode } from "react";
 import { Box, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
 
-export const STATUS_TONE = {
-  met: { bgcolor: "#EAF5F0", color: "#1E5F4D" },
-  violated: { bgcolor: "#FCECEF", color: "#9C2932" },
-  conflicting: { bgcolor: "#FDF3E6", color: "#895A13" },
-  unknown: { bgcolor: "#F1F4F8", color: "#4D596B" },
-} as const;
-
 export function SelectableDocumentList({
   children,
   maxHeight,

@@ -517,7 +517,7 @@ function Workspace({projects}: {projects:Projects}) {
                 </Stack>
                 <Box ref={taskActions}/>
                 {searchState==="loading" && <Button sx={{alignSelf:"flex-start"}} onClick={stopSearch}>停止搜索</Button>}
-                {showPlan && <Stack spacing={1.5} className="focus-preview plan-surface">
+                {showPlan && <Stack spacing={1.5} className="focus-preview">
                   {requirements.loading && <Stack direction="row" sx={{alignItems:"center",gap:1}}>
                     <CircularProgress size={16}/><Typography role="status">正在梳理你的问题…</Typography>
                     <Button size="small" onClick={requirements.cancel}>停止分析</Button>

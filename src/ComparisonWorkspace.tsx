@@ -1,8 +1,8 @@
 import { SourceRows } from "./SourceAnalysis";
-import { STATUS_TONE } from "./SelectableDocumentRow";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery } from "@mui/material";
+import { Alert, Box, Button, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery } from "@mui/material";
 import WarningAmberRounded from "@mui/icons-material/WarningAmberRounded";
+import { statusColors, statusLabels } from "./brief";
 import { recoverComparison, CandidateComparison, ComparisonRequest, ComparisonSources, type CandidateSource } from "./comparison";
 import type { ComparisonCheckpoint, ComparisonResult } from "./workspace-checkpoint";
 import type { Requirement } from "./domain";
@@ -10,7 +10,6 @@ import { useOpportunityResolution } from "./useOpportunityResolution";
 
 type Result = ComparisonResult;
 const shouldRetry=(r:Result)=>r.state!=="done" || r.comparison?.modelStatus==="unavailable";
-const statusLabels = { met: "可能符合", violated: "可能不符合", unknown: "待核验", conflicting: "存在冲突" } as const;
 
 export function useComparison() {
   const opportunities=useOpportunityResolution();
@@ -202,14 +201,14 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
       <Stack spacing={1.75}>
         <Stack direction="row" useFlexGap sx={{alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:1}}>
           <Typography variant="body2" color="text.secondary">模型按整份资料比较，缺少信息的条件保留为待核验，点击引文可核对原文。</Typography>
-          {allWarnings.length > 0 && <Button size="small" color="warning" variant="outlined" startIcon={<WarningAmberRounded fontSize="small"/>}
+          {allWarnings.length > 0 && <Button size="small" color="inherit" startIcon={<WarningAmberRounded fontSize="small" sx={{color:"warning.main"}}/>}
             aria-expanded={warningsOpen} onClick={()=>setWarningsOpen(v=>!v)}>
             {warningsOpen ? "收起风险提示" : "查看 " + allWarnings.length + " 项风险提示"}
           </Button>}
         </Stack>
         {stale && <Alert severity="warning">条件已变化：此处展示上次评估时的条件。请重新比较。</Alert>}
         {allWarnings.length > 0 && <Collapse in={warningsOpen}>
-          <Stack spacing={1} sx={{p:1.25,maxHeight:136,overflowY:"auto",overscrollBehavior:"contain",bgcolor:"#FDF8EF",border:1,borderColor:"#EBD8B5",borderRadius:1}}>
+          <Stack spacing={1} sx={{px:1.75,py:1.25,maxHeight:136,overflowY:"auto",overscrollBehavior:"contain",bgcolor:"background.default",borderBlock:"1px solid",borderColor:"divider"}}>
             <Typography variant="subtitle2" sx={{color:"warning.main"}}>核验与风险提示（{allWarnings.length}）</Typography>
             {allWarnings.map(item => <Box key={item.key} sx={{pt:0.75,borderTop:1,borderColor:"divider","&:first-of-type":{borderTop:0,pt:0}}}>
               <Typography variant="caption" sx={{fontWeight:600,display:"block"}}>{item.source.title}</Typography>
@@ -240,11 +239,12 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                         variant="caption" sx={{color:"primary.main"}}>{new URL(r.source.url).hostname}</Typography>
                       <Typography variant="caption" color="text.secondary" className="meta-date">{r.source.acquiredAt.slice(0,10)}</Typography>
                     </Stack>
-                    <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap",gap:0.75,pt:0.25}}>
-                      {warnCount > 0 && <Chip size="small" icon={<WarningAmberRounded sx={{fontSize:"15px !important"}}/>}
-                        label={warnCount + " 项提示"} onClick={()=>setWarningsOpen(true)}
-                        sx={{bgcolor:"#FDF3E6",color:"#895A13",cursor:"pointer"}}/>}
-                      {r.comparison?.textCoverage === "partial" && <Chip size="small" label="仅部分正文" sx={{bgcolor:"#F1F4F8",color:"#4D596B"}}/>}
+                    <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap",gap:"4px 10px",pt:0.25}}>
+                      {warnCount > 0 && <Button size="small" onClick={()=>setWarningsOpen(true)}
+                        sx={{color:"warning.main",minHeight:24,minWidth:0,px:0,py:0,fontSize:"0.8125rem",fontWeight:500}}>
+                        {warnCount + " 项提示"}
+                      </Button>}
+                      {r.comparison?.textCoverage === "partial" && <Typography variant="caption" color="text.secondary">仅部分正文</Typography>}
                       <Box component="details" sx={{display:"inline-block"}}>
                         <Typography component="summary" variant="caption" color="text.secondary">版本</Typography>
                         <Typography variant="caption" sx={{display:"block",overflowWrap:"anywhere",maxWidth:240,fontFamily:"monospace"}}>{r.source.versionId.slice(0,16)}…</Typography>
@@ -266,10 +266,10 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                 const cellWarnings = r.comparison?.warnings.filter(warn => warn.requirementId === req.id) ?? [];
                 return <TableCell key={r.source.versionId}>
                   {row ? <Stack spacing={0.75}>
-                    <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap",gap:0.75}}>
-                      <Chip size="small" label={statusLabels[row.status]} sx={{...STATUS_TONE[row.status],fontWeight:600}}/>
-                      {cellWarnings.length > 0 && <Chip size="small" label="含风险提示" onClick={()=>setWarningsOpen(true)}
-                        sx={{bgcolor:"#FDF3E6",color:"#895A13",cursor:"pointer"}}/>}
+                    <Stack direction="row" useFlexGap sx={{alignItems:"baseline",flexWrap:"wrap",gap:1}}>
+                      <Typography variant="subtitle2" sx={{color:statusColors[row.status]}}>{statusLabels[row.status]}</Typography>
+                      {cellWarnings.length > 0 && <Button size="small" onClick={()=>setWarningsOpen(true)}
+                        sx={{color:"warning.main",minHeight:24,minWidth:0,px:0,py:0,fontSize:"0.8125rem",fontWeight:500}}>含提示</Button>}
                     </Stack>
                     <Typography variant="body2" sx={{lineHeight:1.6}}>{row.reason}</Typography>
                     {row.evidence.length > 0 && <Box sx={{mt:0.25}}>
