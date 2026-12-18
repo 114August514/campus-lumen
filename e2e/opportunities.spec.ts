@@ -1,8 +1,10 @@
+import { entails, denial } from "../tests/semantic-fixture";
 import { expect, test, type Page } from "@playwright/test";
 import { createSourceVersionFromText } from "../src/acquisition";
 import { candidateSource } from "../src/server/comparison";
 import { assessOpportunity } from "../src/server/opportunity-assessment";
 import { OpportunityAssessmentRequest } from "../src/opportunity-assessment";
+import { createApp } from "../src/server/app";
 import { resolveOpportunities } from "../src/server/opportunities";
 
 const makeTable = (name:string, count:number) => createSourceVersionFromText(
@@ -84,7 +86,7 @@ test("opportunity assessment keeps partial work across cancellation, restore, co
     const i=tables.findIndex(c=>c.version.id===request.target.title.sourceVersionId);
     counts[i]=counts[i]!+1;
     const answer=await assessOpportunity(tables[i]!,request,async ({requirements})=>({assessments:[{
-      requirementId:requirements[0]!.id,status:i===0?"met":"violated",reason:i===0?"要求物理":"另一版本相反",citations:["eligibility"],
+      requirementId:requirements[0]!.id,status:i===0?"met":"violated",interpretation:i===0?entails:denial("物理背景","No physics"),reason:i===0?"要求物理":"另一版本相反",citations:["eligibility"],
     }]}));
     if (i===1 && counts[i]===1) await pause;
     await route.fulfill({json:answer}).catch(()=>{});
@@ -129,7 +131,7 @@ test("incomplete model output can be retried by condition without discarding a s
     sent.push(request.requirements.map(r=>r.description));
     const key=sent.length===1?"eligibility":"supervisor";
     const answer=await assessOpportunity(tables[0]!,request,async ({requirements})=>({assessments:[{
-      requirementId:requirements[0]!.id,status:"met",reason:key==="eligibility"?"明确要求物理":"导师已列出",citations:[key],
+      requirementId:requirements[0]!.id,status:"met",interpretation:entails,reason:key==="eligibility"?"明确要求物理":"导师已列出",citations:[key],
     }]}));
     await route.fulfill({json:answer});
   });
@@ -147,4 +149,55 @@ test("incomplete model output can be retried by condition without discarding a s
   await page.setViewportSize({width:390,height:844});
   await expect(dialog.getByRole("button",{name:"评估所选机会"})).toBeInViewport();
   await page.screenshot({path:"data/captures/ui-screenshots/assessment-mobile.png"});
+});
+
+test("a missing version and unresolved prefix survive restore, then a later position can be extracted",async({page})=>{
+  const listing=createSourceVersionFromText({url:"https://example.org/listing",title:"Gamma",kind:"notice"},
+    [...Array.from({length:12},(_,i)=>"实验室"+i+" 实习助理"),"专职研究员"].join("\n"));
+  const available=[listing,tables[1]!];
+  const missing=tables[0]!;
+  const title=(titleQuote:string)=>({kind:"position",titleQuote,periodQuote:null,organizerQuote:null});
+  let calls=0;
+  const app=createApp({
+    comparisonSources:{list:async()=>available,get:async id=>available.find(c=>c.version.id===id)??null},
+    opportunityAnalyzer:async v=>{
+      calls++;
+      return {opportunities:v.content===listing.version.content ?
+        Array.from({length:12},()=>title("实习助理")) : [title("专职研究员")]};
+    },
+  });
+  await page.route("**/api/comparison/sources",route=>route.fulfill({json:{sources:[...available,missing].map(candidateSource)}}));
+  await page.route("**/api/opportunities/resolve",async route=>{
+    const response=await app.request("/api/opportunities/resolve",{method:"POST",
+      headers:{"content-type":"application/json"},body:route.request().postData()!});
+    await route.fulfill({status:response.status,json:await response.json()});
+  });
+  await page.goto("/");
+  const panel=page.locator(".source-panel");
+  await panel.getByRole("tab",{name:"比较"}).click();
+  await panel.getByRole("button",{name:"加载候选资料"}).click();
+  for (const name of ["Alpha","Beta","Gamma"]) await panel.getByRole("checkbox",{name:new RegExp(name)}).check();
+  await panel.getByRole("button",{name:"识别实际机会"}).click();
+  const dialog=page.getByRole("dialog",{name:"识别实际机会"});
+  const unavailable=dialog.getByText(new RegExp("Alpha.*"+missing.version.id.slice(0,12)+".*暂不可用"));
+  await expect(unavailable).toBeVisible();
+  await expect(dialog.getByText(/Beta-1 · 岗位/)).toBeVisible();
+  await expect(dialog.getByText(/字符因提取达到上限未能定位/)).toBeVisible();
+  await dialog.getByRole("button",{name:"关闭",exact:true}).click();
+  await panel.getByRole("button",{name:"保存工作区",exact:true}).click();
+  await page.reload();
+  await panel.getByRole("button",{name:"恢复工作区",exact:true}).click();
+  await panel.getByRole("button",{name:"查看机会识别结果"}).click();
+  await expect(unavailable).toBeVisible();
+  expect(calls).toBe(1);
+  await dialog.getByRole("button",{name:"继续提取"}).click();
+  await expect(dialog.getByText(/专职研究员 · 岗位/)).toBeVisible();
+  await expect(dialog.getByText(/Beta-1 · 岗位/)).toBeVisible();
+  await expect(dialog.getByText(/仍需核对/)).toBeVisible();
+  await expect(unavailable).toBeVisible();
+  expect(calls).toBe(2);
+  await page.screenshot({animations:"disabled",path:"data/captures/ui-screenshots/reliability-desktop.png"});
+  await page.setViewportSize({width:390,height:844});
+  await expect(dialog.getByRole("button",{name:"关闭",exact:true})).toBeInViewport();
+  await page.screenshot({animations:"disabled",path:"data/captures/ui-screenshots/reliability-mobile.png"});
 });

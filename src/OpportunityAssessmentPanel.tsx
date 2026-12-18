@@ -37,7 +37,7 @@ function SourceReason({mention, result, index, onOpenSnapshot}:{
     </Typography>
     {row && answer ? <>
       <Typography variant="body2">
-        {statuses[row.status]} · {row.basis==="guardrail"?"原文风险提示":row.basis==="model"?"模型提议":"未能判断"}
+        {statuses[row.status]} · {row.basis==="guardrail"?(row.interpretation?"模型提示，待核对":"旧版风险提示"):row.basis==="model"?"模型提议":"未能判断"}
       </Typography>
       <Typography variant="body2">{row.reason}</Typography>
       {row.citations.map(key=>{
@@ -63,7 +63,7 @@ function CandidateResults({candidate,run,onOpenSnapshot}:{
   return <Stack spacing={1}>
     <Typography variant="subtitle2">{candidate.title} · {members.length} 份来源</Typography>
     {members.map(({mention,result})=>result.assessment?.modelStatus==="unavailable" &&
-      <Alert key={result.key} severity="warning">{mention.source.title} 的模型评估暂不可用，已保留可定位的风险提示。</Alert>)}
+      <Alert key={result.key} severity="warning">{mention.source.title} 的模型暂不可用，保留已有结果，其余条件待核验。</Alert>)}
     {members.map(({mention,result})=>result.assessment?.modelStatus==="partial" &&
       <Alert key={result.key} severity="warning">{mention.source.title} 的部分回答缺失或无法定位，可重试未完成项。</Alert>)}
     {run.requirements.map((condition,index)=>{

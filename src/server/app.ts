@@ -1,14 +1,14 @@
 import { scopeReceipts, type ScopeReceipts } from "./scope-receipts";
 import type { OpportunityAssessor } from "../ai/opportunity-assessment";
-import { OpportunityAssessmentRequest } from "../opportunity-assessment";
+import { OpportunityAssessmentRequest, type OpportunityAssessment } from "../opportunity-assessment";
 import { assessOpportunity, InvalidAssessmentScope, MissingAssessor } from "./opportunity-assessment";
-import { OpportunityRequest } from "../opportunities";
+import { OpportunityRequest, OpportunityResolution } from "../opportunities";
 import { InvalidOpportunityCursor, resolveOpportunities } from "./opportunities";
 import type { OpportunityAnalyzer } from "../ai/opportunities";
 import { Hono } from "hono";
-import { ComparisonRequest, detectComparisonWarnings } from "../comparison";
+import { ComparisonRequest, type CandidateComparison } from "../comparison";
 import { COMPARISON_TEXT_LIMIT } from "../ai/comparison";
-import { candidateSource, compareSnapshot } from "./comparison";
+import { candidateSource, compareSnapshot, MissingAnalyzer } from "./comparison";
 import type { CandidateAnalyzer } from "../ai/comparison";
 import { IntentRequest, IntentProposal } from "../requirements";
 import type { IntentProposal as IntentProposalValue } from "../requirements";
@@ -36,6 +36,8 @@ export type AppDependencies = {
   sourceStore?: SourceStore;
   comparisonSources?: Pick<FileSourceStore, "list" | "get">;
   candidateAnalyzer?: CandidateAnalyzer;
+  // Trusted, already grounded local replay inputs. These never come from requests.
+  previous?: {source?:CandidateComparison;opportunity?:OpportunityAssessment};
   scopeReceipts?: ScopeReceipts;
   opportunityAssessor?: OpportunityAssessor;
   opportunityAnalyzer?: OpportunityAnalyzer;
@@ -78,13 +80,12 @@ export function createApp(dependencies: AppDependencies = {}) {
         await dependencies.comparisonSources?.get(parsed.data.versionId);
       if (!capture || !verifiesCapture(capture) || capture.version.id !== parsed.data.versionId)
         return context.json({ error: "Public source snapshot not found" }, 404);
-      const warnings = detectComparisonWarnings(capture.version, parsed.data.requirements,
-        Math.min(capture.version.content.length, COMPARISON_TEXT_LIMIT));
-      if (!dependencies.candidateAnalyzer && !warnings.length)
-        return context.json({ error: "Model provider is not configured" }, 503);
-      const analyzer = dependencies.candidateAnalyzer ?? (async () => { throw new Error("Model provider is not configured"); });
-      return context.json(await compareSnapshot(capture, parsed.data, analyzer, context.req.raw.signal));
-    } catch { return context.json({ error: "Candidate assessment failed" }, 502); }
+      return context.json(await compareSnapshot(capture,parsed.data,dependencies.candidateAnalyzer,
+        context.req.raw.signal,dependencies.previous?.source));
+    } catch (error) {
+      if (error instanceof MissingAnalyzer) return context.json({error:"Model provider is not configured"},503);
+      return context.json({error:"Candidate assessment failed"},502);
+    }
   });
 
   const getSnapshot = async (id:string) => await dependencies.localSources?.get(id) ??
@@ -98,7 +99,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       const capture = await getSnapshot(id);
       if (!capture || !verifiesCapture(capture) || capture.version.id!==id)
         return context.json({error:"Public source snapshot not found"},404);
-      return context.json(await assessOpportunity(capture,parsed.data,dependencies.opportunityAssessor,context.req.raw.signal,receipts));
+      return context.json(await assessOpportunity(capture,parsed.data,dependencies.opportunityAssessor,context.req.raw.signal,receipts,dependencies.previous?.opportunity));
     } catch (error) {
       if (error instanceof InvalidAssessmentScope) return context.json({error:"Scope does not match snapshot"},422);
       if (error instanceof MissingAssessor) return context.json({error:"Model provider is not configured"},503);
@@ -110,16 +111,25 @@ export function createApp(dependencies: AppDependencies = {}) {
     const request=OpportunityRequest.safeParse(await context.req.json().catch(()=>null));
     if(!request.success)return context.json({error:"Invalid opportunity request"},400);
     try {
-      const captures=await Promise.all(request.data.versionIds.map(getSnapshot));
-      if(captures.some((c,i)=>!c||!verifiesCapture(c)||c.version.id!==request.data.versionIds[i]))
-        return context.json({error:"Public source snapshot not found"},404);
-      const result = await resolveOpportunities(captures.filter((c):c is NonNullable<typeof c>=>Boolean(c)),
-        dependencies.opportunityAnalyzer,context.req.raw.signal,request.data.cursor);
+      const {versionIds,cursor}=request.data;
+      const loaded=await Promise.allSettled(versionIds.map(getSnapshot));
+      const unavailableVersionIds:string[]=[];
+      const captures=loaded.flatMap((item,index)=>{
+        const id=versionIds[index]!;
+        const capture=item.status==="fulfilled" ? item.value : null;
+        if (capture && capture.version.id===id && verifiesCapture(capture)) return [capture];
+        unavailableVersionIds.push(id);
+        return [];
+      });
+      if (!captures.length) return context.json({error:"Public source snapshot not found"},404);
+      const result=await resolveOpportunities(captures,dependencies.opportunityAnalyzer,context.req.raw.signal,cursor);
       for (const proposal of result.proposals) {
         for (const {kind,title,scope} of proposal.mentions) {
           if (scope?.origin==="prose") await receipts.issue({kind,title,scope});
         }
       }
+      if (unavailableVersionIds.length)
+        return context.json(OpportunityResolution.parse({...result,versionIds,unavailableVersionIds}));
       if (result.sources.every(s=>s.failure==="model-unconfigured"))
         return context.json({error:"Model provider is not configured"},503);
       return context.json(result);

@@ -21,6 +21,18 @@ function pageEnd(text: string, from: number) {
   return end;
 }
 
+/** With no reliable anchor a full proposal batch says nothing about
+ * the remaining suffix. Expose a smaller continuation and account for
+ * the unresolved prefix, without starting another model request. */
+function splitWindow(text:string, from:number, end:number) {
+  const middle=from+Math.floor((end-from)/2);
+  const line=text.lastIndexOf("\n",middle)+1;
+  if (line>from && line<end) return line;
+  const code=text.charCodeAt(middle);
+  const boundary=code>=0xdc00 && code<=0xdfff ? middle+1 : middle;
+  return Math.min(end,Math.max(from+1,boundary));
+}
+
 async function resolvePage(capture: Capture, analyzer: OpportunityAnalyzer | undefined,
   from: number, signal?: AbortSignal): Promise<Page> {
   const version = capture.version;
@@ -46,11 +58,10 @@ async function resolvePage(capture: Capture, analyzer: OpportunityAnalyzer | und
   const draft = await analyzer(window, signal);
   signal?.throwIfAborted();
   const grounded = groundOpportunityMentions(version, metadata, draft, from, end);
-  // A saturated page resumes after the last anchored title, not the end of
-  // the prompt. This can revisit prose but never skips the rest of that page.
-  const through = grounded.limitReached && grounded.mentions.length ?
-    Math.max(...grounded.mentions.map(m=>m.title.end)) : end;
-  return {...grounded, coverage:{unit:"characters", from, through, total, skipped:0, possiblyTruncated}};
+  const unresolved=grounded.limitReached && !grounded.mentions.length;
+  const through=!grounded.limitReached ? end : unresolved ? splitWindow(version.content,from,end) :
+    Math.max(...grounded.mentions.map(m=>m.title.end));
+  return {...grounded, coverage:{unit:"characters",from,through,total,skipped:unresolved ? through-from : 0,possiblyTruncated}};
 }
 
 export async function resolveOpportunities(captures:Capture[], analyzer?:OpportunityAnalyzer, signal?:AbortSignal, cursor = 0) {
@@ -68,7 +79,7 @@ export async function resolveOpportunities(captures:Capture[], analyzer?:Opportu
         const {coverage, limitReached, unanchoredCount} = page;
         mentions[index] = page.mentions;
         results[index] = {source, coverage, limitReached, unanchoredCount, mentionCount:page.mentions.length,
-          textCoverage:coverage.through < coverage.total || coverage.unit === "rows" ? "partial" : "full",
+          textCoverage:coverage.through < coverage.total || coverage.skipped>0 || coverage.unit === "rows" ? "partial" : "full",
           state:page.mentions.length ? "complete" : "no-mentions"};
       } catch (error) {
         // A provider timeout can also be an AbortError. A user cancellation

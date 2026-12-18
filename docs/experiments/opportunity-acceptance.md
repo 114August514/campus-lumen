@@ -69,7 +69,15 @@ counts fresh and reused responses separately and can make up to 13 calls
 if all inputs have changed. It is a mixed run. Use `--live` for a fresh
 provider check, including after prompt or provider changes.
 
-## Outcomes and limits
+## Recording compatibility
+
+Starting with Sprint 2.5 the run directory stores the prompt contract
+hash, model name and generation settings. The provider rejects prior
+recordings with a missing or different contract. Replay the original
+Sprint 2.4 results at commit `6120750`. For current runs, see
+[semantic assessment](semantic-assessment.md).
+
+## Sprint 2.4 outcomes and limits
 
 - The saved 16,000-unit provider extract ends inside row 50. It yielded
   49 candidates and one skipped row, with 25 empty requirements cells.

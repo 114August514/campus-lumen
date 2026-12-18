@@ -1,3 +1,5 @@
+import { entails, denial, both, insufficient, outside, wrongPeriod } from "./semantic-fixture";
+import { compareSnapshot } from "../src/server/comparison";
 import { expect, test } from "bun:test";
 import { createSourceVersionFromText } from "../src/acquisition";
 import { AssessmentDrafts, ComparisonRequest, detectComparisonWarnings, groundAssessments } from "../src/comparison";
@@ -14,10 +16,10 @@ const requirements: Requirement[] = [
   {id:"duration",description:"投入时长",importance:"unresolved",origin:"user"},
 ];
 const drafts = {assessments:[
-  {requirementId:"eligibility",status:"met",reason:"本科生可申请",quotes:["Undergraduates may apply."]},
-  {requirementId:"remote",status:"violated",reason:"要求现场",quotes:["Work is on campus."]},
-  {requirementId:"finish",status:"met",reason:"七月结束",quotes:["Ends in July."]},
-  {requirementId:"duration",status:"met",reason:"不应判断未确定条件",quotes:["Work is on campus."]},
+  {requirementId:"eligibility",status:"met",interpretation:entails,reason:"本科生可申请",quotes:["Undergraduates may apply."]},
+  {requirementId:"remote",status:"violated",interpretation:denial("必须线上","Work is on campus."),reason:"要求现场",quotes:["Work is on campus."]},
+  {requirementId:"finish",status:"met",interpretation:entails,reason:"七月结束",quotes:["Ends in July."]},
+  {requirementId:"duration",status:"met",interpretation:entails,reason:"不应判断未确定条件",quotes:["Work is on campus."]},
 ]};
 const req = {versionId:capture.version.id, requirements};
 const localSources = {list:async()=>[capture],get:async(id:string)=>id===capture.version.id?capture:null};
@@ -32,8 +34,8 @@ test("retains all user conditions and grounds only exact quotes",()=>{
 test("missing, duplicate, conflicting without two distinct quotes, and out-of-window evidence remain unknown",()=>{
   const rows=groundAssessments(capture.version,requirements,{assessments:[
     drafts.assessments[0],drafts.assessments[0],
-    {requirementId:"remote",status:"conflicting",reason:"conflict",quotes:["Work is on campus.","Work is on campus."]},
-    {requirementId:"finish",status:"met",reason:"out of scope",quotes:["Work is on campus."]},
+    {requirementId:"remote",status:"conflicting",interpretation:both,reason:"conflict",quotes:["Work is on campus.","Work is on campus."]},
+    {requirementId:"finish",status:"met",interpretation:entails,reason:"out of scope",quotes:["Work is on campus."]},
   ]},24);
   expect(rows.every(r=>r.status==="unknown")).toBe(true);
 });
@@ -54,12 +56,15 @@ test("API compares stored public sources only; model absence and errors remain e
   expect(failed.status).toBe(502);
   expect(await failed.text()).not.toContain("private key");
 });
-test("deterministic historical warnings survive a transient model failure",async()=>{
+test("grounded historical warnings survive a transient model failure for unchanged inputs",async()=>{
   const historical=createSourceVersionFromText({url:"https://example.org/2026",title:"2026 notice",kind:"notice"},
     "关于2026年暑期大学生研究计划申报的通知。面向本科生开放。");
   const year:Requirement={id:"year",description:"项目时间必须是2027年暑期",importance:"hard",origin:"user"};
   const extra:Requirement={id:"mentor",description:"需要导师指导",importance:"hard",origin:"user"};
-  const app=createApp({localSources:{list:async()=>[historical],get:async(id:string)=>id===historical.version.id?historical:null},
+  const saved=await compareSnapshot(historical,{versionId:historical.version.id,requirements:[year]},async()=>({
+    assessments:[{requirementId:year.id,status:"violated",interpretation:wrongPeriod("2027年暑期","2026年暑期"),reason:"往期信息",quotes:["2026年暑期"]}],
+  }));
+  const app=createApp({previous:{source:saved},localSources:{list:async()=>[historical],get:async(id:string)=>id===historical.version.id?historical:null},
     candidateAnalyzer:async()=>{throw new Error("temporary provider outage");}});
   const response=await app.request("/api/comparison/assess",request({versionId:historical.version.id,requirements:[year,extra]}));
   expect(response.status).toBe(200);
@@ -67,7 +72,7 @@ test("deterministic historical warnings survive a transient model failure",async
   expect(result.modelStatus).toBe("unavailable");
   expect(result.warnings.map(w=>w.code)).toEqual(["historical-period"]);
   expect(result.assessments.map(a=>a.status)).toEqual(["violated","unknown"]);
-  const noModel=await createApp({localSources:{list:async()=>[historical],get:async(id:string)=>id===historical.version.id?historical:null}})
+  const noModel=await createApp({previous:{source:saved},localSources:{list:async()=>[historical],get:async(id:string)=>id===historical.version.id?historical:null}})
     .request("/api/comparison/assess",request({versionId:historical.version.id,requirements:[year,extra]}));
   expect(noModel.status).toBe(200);
   expect(await noModel.json()).toMatchObject({modelStatus:"unavailable",warnings:[{code:"historical-period"}]});
@@ -94,11 +99,13 @@ test("flags an explicitly historical summer notice against a hard target year",(
   const old=createSourceVersionFromText({url:"https://example.org/2026",title:"关于2026年暑期大学生研究计划申报的通知",kind:"notice"},
     "关于2026年暑期大学生研究计划申报的通知。申报对象为二、三年级本科生。");
   const target:Requirement={id:"year",description:"项目时间必须是2027年暑期",importance:"hard",origin:"user"};
-  const warnings=detectComparisonWarnings(old.version,[target]);
+  const rows=groundAssessments(old.version,[target],{assessments:[{
+    requirementId:"year",status:"violated",interpretation:wrongPeriod("2027年暑期","2026年暑期"),reason:"往期信息",quotes:["2026年暑期"],
+  }]},old.version.content.length);
+  const warnings=detectComparisonWarnings(rows);
   expect(warnings).toHaveLength(1);
   expect(warnings[0]).toMatchObject({code:"historical-period",requirementId:"year"});
   expect(old.version.content.slice(warnings[0]!.evidence[0]!.start,warnings[0]!.evidence[0]!.end)).toBe("2026年暑期");
-  const rows=groundAssessments(old.version,[target],{assessments:[{requirementId:"year",status:"unknown",reason:"no info",quotes:[]}]},old.version.content.length,warnings);
   expect(rows[0]?.status).toBe("violated");
   expect(rows[0]?.reason).toContain("往期信息");
   expect(rows[0]!.evidence).toEqual(warnings[0]!.evidence);
@@ -108,10 +115,13 @@ test("warns on international visitor passport and visa prerequisites for local u
   const international=createSourceVersionFromText({url:"https://example.org/fusep",title:"FuSEP 2027",kind:"program"},
     "FuSEP 2027 welcomes international participants. Upload your Passport Data Page and Visa Application to the incoming office.");
   const local:Requirement={id:"local",description:"面向中国大陆/中科大本校大二本科生",importance:"hard",origin:"user"};
-  const warnings=detectComparisonWarnings(international.version,[local]);
+  const rows=groundAssessments(international.version,[local],{assessments:[{
+    requirementId:"local",status:"unknown",interpretation:outside,reason:"不能据此认定本地学生可参加",
+    quotes:["international participants","Passport Data Page","Visa Application"],
+  }]},international.version.content.length);
+  const warnings=detectComparisonWarnings(rows);
   expect(warnings).toHaveLength(1);
   expect(warnings[0]).toMatchObject({code:"eligibility-scope",requirementId:"local"});
-  const rows=groundAssessments(international.version,[local],{assessments:[{requirementId:"local",status:"met",reason:"Undergraduate program",quotes:["FuSEP 2027"]}]},international.version.content.length,warnings);
   expect(rows[0]?.status).toBe("unknown");
   expect(rows[0]?.reason).toContain("不能据此认定");
   expect(rows[0]!.evidence.length).toBeGreaterThanOrEqual(2);
@@ -122,5 +132,9 @@ test("does not flag the target summer year or unresolved requirements",()=>{
     "2027年暑期科研项目面向本科生开放申请。");
   const target:Requirement={id:"year",description:"2027年暑期",importance:"hard",origin:"user"};
   const unresolved:Requirement={id:"unknown",description:"中国大陆本校本科生",importance:"unresolved",origin:"user"};
-  expect(detectComparisonWarnings(current.version,[target,unresolved])).toEqual([]);
+  const rows=groundAssessments(current.version,[target,unresolved],{assessments:[
+    {requirementId:"year",status:"met",interpretation:entails,reason:"同一时期",quotes:["2027年暑期"]},
+    {requirementId:"unknown",status:"unknown",interpretation:insufficient,reason:"未确定",quotes:[]},
+  ]},current.version.content.length);
+  expect(detectComparisonWarnings(rows)).toEqual([]);
 });

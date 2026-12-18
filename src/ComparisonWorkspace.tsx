@@ -154,7 +154,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot}: {
               <Typography component="a" href={r.source.url} target="_blank" rel="noopener noreferrer"
                 variant="caption" sx={{display:"block",overflowWrap:"anywhere",color:"primary.main"}}>{r.source.url}</Typography>
               {r.comparison?.modelStatus === "unavailable" && <Alert severity="warning" variant="outlined" sx={{mt:1}}>
-                模型评估暂不可用；当前仅显示可由原文直接确认的时效/资格预警，其余条件均保留为待核验。
+                模型评估暂不可用。已保留同一版本和条件下的已有结果，其余条件待核验。
               </Alert>}
               {r.comparison?.warnings.map((warning,index)=><Alert key={warning.code+warning.requirementId+index}
                 severity="warning" variant="outlined" sx={{mt:1,whiteSpace:"normal"}}>

@@ -20,6 +20,7 @@
     "experiment:exa-content": "bun experiments/search-provider/exa-content-smoke.ts",
     "benchmark:search-planning": "bun scripts/search-planning-benchmark.ts",
     "benchmark:models": "bun experiments/model-runtime/compare-models.ts",
+    "experiment:semantics": "bun test ./experiments/semantic-assessment/live.test.ts",
     "experiment:opportunities": "bun experiments/opportunity-workflow/run.ts",
     "experiment:vertical-slice": "bun scripts/live-vertical-slice.ts"
   },

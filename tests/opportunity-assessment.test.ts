@@ -1,3 +1,4 @@
+import { entails, contradicts, both, insufficient, outside, wrongPeriod } from "./semantic-fixture";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,7 +24,11 @@ const req=(id:string,description:string):Requirement=>({id,description,importanc
 const advisor=req("a","有明确导师");
 const summer=req("s","2027 年暑期参加");
 const local=req("l","中国大陆在读本科生可参加");
-const draft=(requirementId:string,status:string,...citations:string[])=>({requirementId,status,reason:"模型提议",citations});
+const draft=(requirementId:string,status:string,...citations:string[])=>({requirementId,status,reason:"模型提议",citations,
+  interpretation:status==="met"?entails:status==="violated"?contradicts:status==="conflicting"?both:insufficient});
+const unsubstantiated=(id:string,status:string,key:string)=>({...draft(id,status,key),interpretation:insufficient});
+const savedSummer=(target:OpportunityAssessmentRequest["target"])=>assessOpportunity(roles,
+  {target,requirements:[summer]},async()=>({assessments:[{...draft("s","violated","timing"),interpretation:wrongPeriod(summer.description,"Summer 2026")}]}));
 const valid:OpportunityAssessor=async()=>({assessments:[draft("a","met","supervisor")]});
 
 async function targets(c:Capture=roles) {
@@ -39,10 +44,13 @@ function endpoint(c:Capture,opportunityAssessor?:OpportunityAssessor) {
 
 test("model input contains only confirmed conditions and this row's evidence",async()=>{
   const target=(await targets())[1]!;
+  const prior=await assessOpportunity(roles,{target,requirements:[summer]},async()=>({assessments:[
+    {...draft("s","unknown"),interpretation:{...insufficient,concern:"time"}},
+  ]}));
   const result=await assessOpportunity(roles,{target,requirements:[advisor,local,summer]},async input=>{
     expect(input).toEqual({requirements:[advisor,local],evidence:{title:"Networks",supervisor:"Yu"}});
     return {assessments:[draft("a","met","supervisor"),draft("l","met","eligibility"),draft("s","met","title")]};
-  });
+  },undefined,undefined,prior);
   expect(result.rows.map(r=>r.status)).toEqual(["met","unknown","unknown"]);
   expect(result.rows[1]?.citations).toEqual([]);
   expect(result.rows[2]?.basis).toBe("guardrail");
@@ -119,14 +127,18 @@ test("unsupported, duplicate and incomplete verdicts never become a match or a c
 test("scoped year and visitor risks survive model outage, cancellation propagates",async()=>{
   const target=(await targets())[0]!;
   const request={target,requirements:[advisor,summer]};
-  const fallback=await assessOpportunity(roles,request,async()=>{throw new Error("provider unavailable");});
+  const fallback=await assessOpportunity(roles,request,async()=>{throw new Error("provider unavailable");},undefined,undefined,await savedSummer(target));
   expect(fallback.modelStatus).toBe("unavailable");
   expect(fallback.rows.map(r=>r.status)).toEqual(["unknown","violated"]);
   expect(fallback.rows[1]?.citations).toEqual(["timing"]);
   const controller=new AbortController();
   await expect(assessOpportunity(roles,request,async input=>{controller.abort();return valid(input);},controller.signal)).rejects.toThrow();
   const c=save("visitor",header+"\n| Visitor | Li | Passport Data Page | Summer 2027 |");
-  const visitor=await assessOpportunity(c,{target:(await targets(c))[0]!,requirements:[local]});
+  const visitorRequest={target:(await targets(c))[0]!,requirements:[local]};
+  const previous=await assessOpportunity(c,visitorRequest,async()=>({
+    assessments:[{...draft("l","unknown","eligibility"),interpretation:outside}],
+  }));
+  const visitor=await assessOpportunity(c,visitorRequest,undefined,undefined,undefined,previous);
   expect(visitor.rows[0]).toMatchObject({status:"unknown",basis:"guardrail",citations:["eligibility"]});
   expect(visitor.modelStatus).toBe("not-needed");
 });
@@ -193,7 +205,7 @@ test("time disagreement is visible, and an institution name alone cannot settle 
   const c=save("time",header+"\n| Summer 2026 USTC | A | Students | 2027 年 7 月 |");
   const target=(await targets(c))[0]!;
   const answer=await assessOpportunity(c,{target,requirements:[summer,local]},async()=>({
-    assessments:[draft("l","met","title")],
+    assessments:[draft("s","conflicting","title","timing"),{...draft("l","met","title"),interpretation:outside}],
   }));
   expect(answer.rows[0]).toMatchObject({status:"conflicting",citations:["title","timing"]});
   expect(answer.rows[1]).toMatchObject({status:"unknown",basis:"guardrail"});
@@ -203,7 +215,7 @@ test("model-side abort is an outage, distinct from a user abort",async()=>{
   const target=(await targets())[0]!;
   const response=await assessOpportunity(roles,{target,requirements:[summer,advisor]},async()=>{
     throw new DOMException("upstream stopped","AbortError");
-  },new AbortController().signal);
+  },new AbortController().signal,undefined,await savedSummer(target));
   expect(response.modelStatus).toBe("unavailable");
   expect(response.rows[0]?.status).toBe("violated");
   expect(retryConditions(response)).toEqual([advisor]);
@@ -250,8 +262,8 @@ test("omission in an actual requirements cell cannot establish a negative prefer
   const target=(await targets(c))[0]!;
   const request={target,requirements:[req("pref","明确写明计算机背景优先"),req("remote","允许远程参加")]};
   const r=await assessOpportunity(c,request,async()=>({assessments:[
-    {...draft("pref","violated","eligibility"),reason:"列举物理和光学"},
-    {...draft("remote","violated","eligibility"),reason:"申请条件未明确写明远程安排。"},
+    {...unsubstantiated("pref","violated","eligibility"),reason:"列举物理和光学"},
+    {...unsubstantiated("remote","violated","eligibility"),reason:"申请条件未明确写明远程安排。"},
   ]}));
   expect(r.rows.map(v=>v.status)).toEqual(["unknown","unknown"]);
   expect(r.rows.every(v=>v.basis==="guardrail" && v.citations.includes("eligibility"))).toBe(true);
@@ -264,8 +276,8 @@ test("omission and unrelated obligations cannot prove or disprove an advertised 
     const target=(await targets(c))[0]!;
     const requirements=[req("yes","计算机背景优先"),req("no","计算机背景优先"),req("remote","允许远程参加")];
     const result=await assessOpportunity(c,{target,requirements},async()=>({assessments:[
-      draft("yes","met","eligibility"),draft("no","violated","eligibility"),
-      {...draft("remote","violated","eligibility"),reason:"未规定远程参加事宜"},
+      unsubstantiated("yes","met","eligibility"),unsubstantiated("no","violated","eligibility"),
+      {...unsubstantiated("remote","violated","eligibility"),reason:"未规定远程参加事宜"},
     ]}));
     expect(result.rows.map(r=>r.status)).toEqual(["unknown","unknown","unknown"]);
     expect(result.rows.every(r=>r.basis==="guardrail")).toBe(true);
@@ -295,9 +307,9 @@ test("unsupported preferences and permission inferred from silence stay unknown"
   const requirements=[req("a","明确写明化学背景优先"),req("b","明确写明生物专业优先"),
     req("c","允许远程参加"),req("d","允许远程参加")];
   const answer=await assessOpportunity(c,{target,requirements},async()=>({assessments:[
-    draft("a","met","eligibility"),draft("b","met","eligibility"),
-    {...draft("c","violated","eligibility"),reason:"未明确要求远程安排"},
-    {...draft("d","met","title"),reason:"未提到禁止远程，所以允许。"},
+    unsubstantiated("a","met","eligibility"),draft("b","met","eligibility"),
+    {...unsubstantiated("c","violated","eligibility"),reason:"未明确要求远程安排"},
+    {...unsubstantiated("d","met","title"),reason:"未提到禁止远程，所以允许。"},
   ]}));
   expect(answer.rows.map(row=>row.status)).toEqual(["unknown","met","unknown","unknown"]);
   expect(answer.rows.map(row=>row.basis)).toEqual(["guardrail","model","guardrail","guardrail"]);
@@ -309,7 +321,9 @@ test("two field keys pointing to the same source span are a single piece of evid
   const row={requirementId:"same",status:"met" as const,reason:"two labels",citations:["eligibility","prerequisites"] as ("eligibility"|"prerequisites")[]};
   expect(validCitations(target,row)).toBe(false);
   const capture=save("passport","Research program\nPassport copy");
-  const app=createApp({comparisonSources:{list:async()=>[capture],get:async()=>capture},opportunityAnalyzer:async()=>({
+  const app=createApp({comparisonSources:{list:async()=>[capture],get:async()=>capture},
+    opportunityAssessor:async()=>({assessments:[{...draft("l","unknown","eligibility"),interpretation:outside}]}),
+    opportunityAnalyzer:async()=>({
     opportunities:[{kind:"program",titleQuote:"Research program",organizerQuote:null,periodQuote:null,
       fields:{eligibility:"Passport copy",documents:"Passport copy"}}],
   })});
@@ -329,8 +343,8 @@ test("a shared verb cannot support another preference, and explicit waivers diff
   const target=(await targets(c))[0]!;
   const requirements=[req("pref","Biology is preferred"),req("test","无需提供雅思成绩"),req("remote","允许远程参加")];
   const result=await assessOpportunity(c,{target,requirements},async()=>({assessments:[
-    draft("pref","met","eligibility"),{...draft("test","met","eligibility"),reason:"原文明示 IELTS not required."},
-    {...draft("remote","violated","eligibility"),reason:"未明确允许远程参加"},
+    unsubstantiated("pref","met","eligibility"),{...draft("test","met","eligibility"),reason:"原文明示 IELTS not required."},
+    {...unsubstantiated("remote","violated","eligibility"),reason:"未明确允许远程参加"},
   ]}));
   expect(result.rows.map(r=>r.status)).toEqual(["unknown","met","unknown"]);
 });

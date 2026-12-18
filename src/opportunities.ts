@@ -1,8 +1,9 @@
+import { calendarYears, compatiblePeriods } from "./participation";
 import { validCapacity } from "./opportunity-table";
 import { z } from "zod";
 import { Evidence, Opportunity, type SourceVersion } from "./domain";
 import { CandidateSource } from "./comparison";
-import { anchor, Coverage, FieldQuotes, insideScope, lineBounds, OpportunityScope, proseScope } from "./opportunity-evidence";
+import { anchor, applicableQuote, Coverage, FieldQuotes, insideScope, lineBounds, OpportunityScope, proseScope } from "./opportunity-evidence";
 
 const versionId = z.string().regex(/^[a-f0-9]{64}$/u);
 export const OpportunityRequest = z.object({
@@ -41,6 +42,8 @@ export const OpportunityProposal = Opportunity.pick({id:true,title:true,kind:tru
 });
 export type OpportunityProposal = z.infer<typeof OpportunityProposal>;
 const StoredResolution = z.object({
+  // A missing version has no trustworthy title, URL or acquisition time.
+  unavailableVersionIds:z.array(versionId).max(3).optional(),
   versionIds: z.array(versionId).min(1).max(4),
   sources: z.array(z.object({
     source: CandidateSource,
@@ -55,10 +58,10 @@ const StoredResolution = z.object({
   proposals: z.array(OpportunityProposal),
 }).superRefine((value,ctx)=>{
   const ids = new Set(value.versionIds);
-  const sourceIds = value.sources.map(s=>s.source.versionId);
+  const sourceIds = [...value.sources.map(s=>s.source.versionId),...value.unavailableVersionIds??[]];
   const proposalIds = value.proposals.map(p=>p.id);
   const mentions = value.proposals.flatMap(p=>p.mentions);
-  if (ids.size !== value.versionIds.length || sourceIds.length !== ids.size || new Set(sourceIds).size !== ids.size ||
+  if (!value.sources.length || ids.size !== value.versionIds.length || sourceIds.length !== ids.size || new Set(sourceIds).size !== ids.size ||
     sourceIds.some(id=>!ids.has(id)) || new Set(proposalIds).size !== proposalIds.length ||
     new Set(mentions.map(mentionKey)).size !== mentions.length ||
     value.proposals.some(p => !consistentProposal(p) || p.mentions.some(m=>!ids.has(m.source.versionId) || m.kind !== p.kind ||
@@ -74,12 +77,19 @@ export function mentionKey(m: OpportunityMention) {
   return [m.source.versionId, m.kind, m.title.start, m.title.end, m.organizer?.start ?? "-", m.period?.start ?? "-"].join(":");
 }
 
+// A numbered title cannot start or end inside a longer number. The
+// surrounding characters belong to the immutable source, even at a cursor.
+function wholeTitle(text:string,title:Evidence) {
+  const digit=(i:number)=>text.charCodeAt(i)>=48 && text.charCodeAt(i)<=57;
+  return !(digit(title.start-1) && digit(title.start)) && !(digit(title.end-1) && digit(title.end));
+}
+
 /** A repeated prose title needs unique local corroboration. Draft order alone
  * cannot tell which occurrence the model meant. */
 function locateTitle(source: SourceVersion, draft: z.infer<typeof OpportunityDrafts>["opportunities"][number],
   from: number, through: number, single: boolean) {
   const title = anchor(source, draft.titleQuote, from, through, true);
-  if (title) return title;
+  if (title) return wholeTitle(source.content,title) ? title : null;
   // A single notice can repeat its name in the body. A unique heading is
   // an exact title anchor, never a license to merge several roles.
   if (single && draft.kind!=="position") {
@@ -90,20 +100,19 @@ function locateTitle(source: SourceVersion, draft: z.infer<typeof OpportunityDra
       if (!(text===draft.titleQuote || /^#{1,6}\s/u.test(text) || /^关于.+的通知$/u.test(text))) continue;
       const start=from+line.index;
       const found=anchor(source,draft.titleQuote,start,start+line[0].length,true);
-      if (!found) continue;
+      if (!found || !wholeTitle(source.content,found)) continue;
       if (heading) return null;
       heading=found;
     }
     if (heading) return heading;
   }
-  const hints = [draft.organizerQuote, draft.periodQuote, ...Object.values(draft.fields ?? {})].filter(Boolean);
-  if (!hints.length) return null;
+  const hints = [draft.organizerQuote, draft.periodQuote, ...Object.values(draft.fields ?? {}).map(applicableQuote)].filter(Boolean);
   let match: Evidence | null = null;
   for (let cursor = from; cursor < through;) {
     const found = anchor(source, draft.titleQuote, cursor, through);
     if (!found) break;
     const line = lineBounds(source.content, found, from, through);
-    if (hints.every(h=>h && source.content.slice(line.start, line.end).includes(h))) {
+    if (wholeTitle(source.content,found) && hints.every(h=>h && source.content.slice(line.start, line.end).includes(h))) {
       if (match) return null;
       match = found;
     }
@@ -135,8 +144,11 @@ export function groundOpportunityMentions(
       unanchoredCount++;
       continue;
     }
-    const ambiguous = drafts.some(other => other.titleQuote !== draft.titleQuote &&
-      source.content.slice(line.start, line.end).includes(other.titleQuote));
+    // Only a second non-overlapping title can make this line ambiguous.
+    const before=source.content.slice(line.start,title.start);
+    const after=source.content.slice(title.end,line.end);
+    const ambiguous = drafts.some(other => other.titleQuote!==draft.titleQuote &&
+      (before.includes(other.titleQuote) || after.includes(other.titleQuote)));
     const scope = proseScope(source, title, localOnly ? line : {start: from, end: through}, draft.fields ?? {}, ambiguous);
     // Repeated organization names or years may refer to different events
     // (e.g. a deadline and a participation date). Keep the anchored title.
@@ -159,7 +171,7 @@ const normalized = (value: string) => value.normalize("NFC").trim().replace(/\s+
 /** Exact identity suggestions only. Never coalesce unknown cycles, standing
  * opportunities, different types or shared institution names by themselves. */
 export function proposalIdentity(m: OpportunityMention): string | null {
-  if (m.kind==="standing-opportunity" || !m.organizer || !m.period || !/\b20\d{2}\b/u.test(m.period.quote)) return null;
+  if (m.kind==="standing-opportunity" || !m.organizer || !m.period || !calendarYears(m.period.quote).length) return null;
   return JSON.stringify([m.kind,normalized(m.title.quote),normalized(m.organizer.quote),normalized(m.period.quote)]);
 }
 
@@ -188,44 +200,10 @@ function distinctSources(members: OpportunityMention[]) {
     new Set(members.map(m=>m.source.url)).size===members.length;
 }
 
-const seasons=[
-  /春季|春期|春令营|\bspring\b/iu, /暑期|暑假|夏季|夏令营|\bsummer\b/iu,
-  /秋季|秋期|\b(?:autumn|fall)\b/iu, /寒假|冬季|冬令营|\bwinter\b/iu,
-];
-const yearOnly=/^20\d{2}\s*年?(?:\s*(?:[-–—/至到~～]|to)\s*20\d{2}\s*年?)?$/u;
-
-/** Compare the title, identity period and scoped participation time together.
- * Different editions cannot be bridged by a third, less specific source. */
 export function canGroupAliases(members: OpportunityMention[]) {
-  if (!distinctSources(members)) return false;
-  const periods:string[]=[];
-  const texts:string[]=[];
-  for (const m of members) {
-    const timing=m.scope?.fields.timing?.quote;
-    const period=m.period?.quote;
-    // Compare one precise label per source. A prose excerpt and its short
-    // identity label can refer to the very same date in different words.
-    const label=period && !yearOnly.test(normalized(period)) ? period : timing ?? period;
-    if (label) periods.push(normalized(label));
-    texts.push(m.title.quote,period??"",timing??"");
-  }
-  const precise=periods.filter(p=>!yearOnly.test(p));
-  if (new Set(precise).size>1 || (new Set(periods).size>1 && precise.some(p=>!/20\d{2}/u.test(p)))) return false;
-  if (seasons.filter(pattern=>texts.some(t=>pattern.test(t))).length>1) return false;
-
-  let edition: [number,number] | undefined;
-  const years=new Set<number>();
-  for (const text of texts) {
-    for (const match of text.matchAll(/(?<!\d)(20\d{2})(?:\s*年?\s*(?:[-–—/至到~～]|to)\s*(20\d{2}))?(?!\d)/giu)) {
-      const start=Number(match[1]), end=Number(match[2]??match[1]);
-      if (start===end) years.add(start);
-      else if (start>end || (edition && (edition[0]!==start || edition[1]!==end))) return false;
-      else edition=[start,end];
-    }
-  }
-  if (years.size>1) return false;
-  const year=years.values().next().value;
-  return !year || !edition || (year>=edition[0] && year<=edition[1]);
+  return distinctSources(members) && compatiblePeriods(members.map(m=>({
+    title:m.title.quote,period:m.period?.quote,timing:m.scope?.fields.timing?.quote,
+  })));
 }
 
 function consistentProposal(p:OpportunityProposal) {
@@ -337,11 +315,12 @@ export function appendOpportunityPage(current: OpportunityCheckpoint, page: Oppo
   const sources = prior.sources.map(s=>s !== old ? s : {
     ...next,
     coverage:{...b,from:a.from,skipped:a.skipped+b.skipped},
+    textCoverage: a.skipped ? "partial" as const : next.textCoverage,
     state:old.mentionCount ? "complete" as const : next.state,
     mentionCount:old.mentionCount+next.mentionCount,
     unanchoredCount:old.unanchoredCount+next.unanchoredCount,
   });
   // Group IDs include all anchors. Never extend a previous review to new members.
   const reviews = Object.fromEntries(Object.entries(current.reviews).filter(([id])=>proposals.some(p=>p.id===id)));
-  return OpportunityCheckpoint.parse({...current, resolution:{versionIds:prior.versionIds,sources,proposals}, reviews});
+  return OpportunityCheckpoint.parse({...current, resolution:{...prior,sources,proposals}, reviews});
 }

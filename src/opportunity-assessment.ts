@@ -1,3 +1,5 @@
+import { Interpretation, MatchStatus } from "./semantic-assessment";
+export { MatchStatus } from "./semantic-assessment";
 import { heldTableRow } from "./opportunity-table";
 import { z } from "zod";
 import { Evidence, Requirement } from "./domain";
@@ -39,19 +41,17 @@ export function evidenceOf(t:AssessmentTarget, key:Citation) {
   return key === "title" ? t.title : t.scope.fields[key];
 }
 
-export const MatchStatus = z.enum(["met","violated","conflicting","unknown"]);
-export type MatchStatus = z.infer<typeof MatchStatus>;
 const Match = z.object({
   requirementId:z.string().min(1).max(200), status:MatchStatus, reason:z.string().trim().min(1).max(500),
   citations:z.array(Citation).max(5),
 }).strict();
 export const DraftEnvelope = z.object({assessments:z.array(z.unknown()).max(12)}).strict();
-export const ScopedDraft = Match;
-export type ScopedDraft = z.infer<typeof Match>;
+export const ScopedDraft = Match.extend({interpretation:Interpretation});
+export type ScopedDraft = z.infer<typeof ScopedDraft>;
 export function confirmedConditions(requirements:Requirement[]) {
   return requirements.filter(r=>r.origin==="user" && r.importance!=="unresolved");
 }
-export const ScopedRow = Match.extend({basis:z.enum(["guardrail","model","unknown"])});
+export const ScopedRow = Match.extend({interpretation:Interpretation.optional(),basis:z.enum(["guardrail","model","unknown"])});
 export type ScopedRow = z.infer<typeof ScopedRow>;
 
 /** Two labels can point to the same passage. Count its version and
@@ -82,8 +82,9 @@ const AssessmentRecord = z.object({
 }).strict();
 export const OpportunityAssessment = AssessmentRecord.refine(v => v.rows.length===v.request.requirements.length && v.rows.every((row,index)=>
   row.requirementId===v.request.requirements[index]?.id && validCitations(v.request.target,row) &&
-  (row.basis!=="unknown" || row.status==="unknown") && (v.modelStatus==="complete" || v.modelStatus==="partial" || row.basis!=="model") &&
-  (v.modelStatus!=="not-needed" || row.basis==="guardrail")),
+  (row.basis!=="unknown" || row.status==="unknown") &&
+  (v.modelStatus!=="not-needed" || row.basis!=="unknown") &&
+  (v.modelStatus!=="unavailable" || row.basis!=="model" || !!row.interpretation)),
 "Assessment does not match the selected evidence or conditions");
 export type OpportunityAssessment = z.infer<typeof OpportunityAssessment>;
 

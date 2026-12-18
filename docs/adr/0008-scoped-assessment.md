@@ -30,14 +30,11 @@ excerpts for a conflict. Two labels at the same version and offsets count
 only once. Old checkpoints referring to one identical span under two
 labels can restore that span once. Source comparison remains separate.
 
-Scoped year and visitor checks use only relevant named fields. Conditions
-with several possible summers require interpretation of the whole condition.
-No single-year rule may reject them. If a model infers permission or a
-prohibition from silence, preserve uncertainty. An unrelated subject cannot
-establish a stated preference. These language checks are conservative
-heuristics with limited cross-language coverage. Model failure
-keeps those warnings and leaves the other judgments unknown. Timeout or
-cancellation does not guarantee a refund or upstream cancellation.
+[Decision 0009](0009-semantic-assessment.md) replaces language heuristics.
+The model interprets time roles, applicability and evidential support.
+The application checks the returned structure and citations. A provider
+failure preserves any reusable prior judgments and leaves gaps unresolved.
+Timeout or cancellation does not guarantee a refund or upstream cancellation.
 
 ## Identity, conflicts and recovery
 
@@ -60,6 +57,6 @@ Reusing the whole-source assessment would let one position inherit another's
 requirements. Concatenating sources before assessment would obscure the
 provenance of conflicting judgments. Per-mention calls cost more for grouped
 opportunities, but bound the data exposed to each call and allow independent
-retries. The current guardrails cover selected high-risk language only.
+retries. Consistency checks cannot establish semantic entailment.
 Relevance, source authority and the applicability of general notices still
 require review.
