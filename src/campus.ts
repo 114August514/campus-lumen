@@ -9,6 +9,7 @@ export const CampusUrl=z.string().url().refine(value=>{
 export const CampusSearch=z.object({query:z.string().trim().max(300),limit:z.int().min(1).max(10).default(10)}).strict();
 export const CampusRead=z.object({
   query:z.string().trim().min(1).max(300),snapshot:id,urls:z.array(CampusUrl).min(1).max(4),
+  useModel:z.boolean().optional(),
 }).strict().refine(v=>new Set(v.urls).size===v.urls.length);
 export const CampusResult=z.object({
   snapshot:id,count:z.int().positive(),total:z.int().nonnegative(),

@@ -65,8 +65,8 @@ export type AppDependencies = {
 
 export function createApp(dependencies: AppDependencies = {}) {
   const app = new Hono();
-  app.route("/api/files",localFileRoutes(dependencies.fileProject));
-  app.route("/api/campus",campusRoutes(dependencies.campus));
+  app.route("/api/files",localFileRoutes(dependencies.fileProject,dependencies.researcher));
+  app.route("/api/campus",campusRoutes(dependencies.campus,dependencies.researcher));
   const receipts = dependencies.scopeReceipts ?? scopeReceipts();
 
   app.get("/api/health", (context) => context.json({

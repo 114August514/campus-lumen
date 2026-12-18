@@ -2,9 +2,12 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { fileURLToPath } from "node:url";
 import { createSourceVersionFromText, verifiesCapture } from "../acquisition";
-import { Brief } from "../brief";
+import { Brief, briefSources, validAnswer } from "../brief";
 import { CampusSearch, CampusRead, CampusResult, CampusUrl } from "../campus";
 import { verifiesEvidence, type Evidence } from "../domain";
+import { COMPARISON_TEXT_LIMIT } from "../ai/comparison";
+import { anchor } from "../opportunity-evidence";
+import { ReadingDraft, type Researcher } from "../research";
 import type { SearchProvider, SearchRequest } from "../search/types";
 import type { ContentProvider, ContentRequest } from "../search/content-types";
 import { candidateSource } from "./comparison";
@@ -18,7 +21,7 @@ const item=z.object({
 });
 const full=item.extend({body:z.string().min(1),evidence:z.array(z.object({
   document_id:z.string(),body_sha256:digest,start:z.int().nonnegative(),end:z.int().positive(),quote:z.string().min(1),
-})).max(3)});
+})).max(4),coverage:z.enum(["full","multi_part","partial","none"]).optional(),missing:z.array(z.string()).max(8).optional()});
 const reply=z.object({snapshot:digest,count:z.int().positive(),total:z.int().nonnegative(),items:z.array(item)});
 type Job=({action:"search"}&z.infer<typeof CampusSearch>)|({action:"read"}&z.infer<typeof CampusRead>);
 type Invoke=(job:Job,signal?:AbortSignal)=>Promise<unknown>;
@@ -46,7 +49,7 @@ export class CampusProvider implements SearchProvider,ContentProvider {
       if(capture.contentHash!==d.body_sha256 || !verifiesCapture(capture)) throw new Error("Changed body");
       // USTC-Know addresses Unicode code points. V2 uses UTF-16 offsets.
       const chars=Array.from(d.body);
-      const excerpts:Evidence[]=d.evidence.slice(0,output.items.length>2?2:3).map(e=>{
+      const excerpts:Evidence[]=d.evidence.slice(0,output.items.length>2?3:4).map(e=>{
         if(e.document_id!==d.document_id||e.body_sha256!==d.body_sha256||e.end>chars.length||
           chars.slice(e.start,e.end).join("")!==e.quote) throw new Error("Wrong scope");
         const start=chars.slice(0,e.start).join("").length;
@@ -55,7 +58,8 @@ export class CampusProvider implements SearchProvider,ContentProvider {
         return span;
       });
       return {providerResultId:d.document_id,url:d.canonical_url,title:d.title,text:d.body,characterCount:d.body.length,
-        author:d.source_name,reportedPublishedAt:d.published_date,format:d.format,capture,excerpts};
+        author:d.source_name,reportedPublishedAt:d.published_date,format:d.format,capture,excerpts,
+        coverage:d.coverage,missing:d.missing??[]};
     });
     return {provider:this.name,requestId:crypto.randomUUID(),costUsd:0,documents,unreturnedUrls:[]};
   }
@@ -77,7 +81,7 @@ export function localCampus(project:string,root:string) {
 
 // A deliberately separate snapshot store. No campus version is inserted into
 // the model-enabled library, source analyzer, search planner or external fallback.
-export function campusRoutes(provider?:CampusProvider) {
+export function campusRoutes(provider?:CampusProvider,researcher?:Researcher) {
   const api=new Hono();
   api.post("/search",async c=>{
     const input=CampusSearch.safeParse(await c.req.json().catch(()=>null));
@@ -92,18 +96,65 @@ export function campusRoutes(provider?:CampusProvider) {
     if(!provider)return c.json({error:"Campus catalog unavailable"},503);
     try {
       const {documents}=await provider.getContents({...input.data,signal:c.req.raw.signal});
-      const passages=documents.flatMap((doc,i)=>doc.excerpts.map((e,j)=>({
-        text:e.quote,references:[(i+1)+"."+(j+1)],
-      })));
-      const result=Brief.parse({
-        id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:input.data.query,
-        reading:{format:"digest",campus:{snapshot:input.data.snapshot,documents:documents.map(d=>({
-          documentId:d.providerResultId,publisher:d.author,publishedAt:d.reportedPublishedAt,format:d.format,
-        }))},answer:{passages,unanswered:documents.filter(d=>!d.excerpts.length).map(d=>"《"+d.title+"》未找到直接相关的原句，请核对原文。")}},
-        requirements:[],note:"",turns:[],choices:documents.map(d=>({name:d.title,members:[{
-          source:candidateSource(d.capture),excerpts:d.excerpts,findings:[],incomplete:false,
-        }]})),
-      });
+      const provenance={snapshot:input.data.snapshot,documents:documents.map(d=>({
+        documentId:d.providerResultId,publisher:d.author,publishedAt:d.reportedPublishedAt,format:d.format,
+      }))};
+      let result:Brief|undefined;
+      if(input.data.useModel && researcher) {
+        try {
+          const available=documents.map((d,i)=>({
+            doc:d,document:{id:"D"+(i+1),title:d.title,acquiredAt:d.capture.version.acquiredAt,
+              text:d.capture.version.content.slice(0,COMPARISON_TEXT_LIMIT)},excerpts:[] as Evidence[],
+          }));
+          const draft=ReadingDraft.parse(await researcher({
+            question:input.data.query,format:"answer",documents:available.map(a=>a.document),
+          },c.req.raw.signal));
+          const passages=draft.passages.map(p=>{
+            const refs=p.citations.map(ref=>{
+              const i=available.findIndex(a=>a.document.id===ref.document);
+              const target=available[i];
+              if(!target)throw new Error("bad doc");
+              const from=ref.start??0;
+              const end=ref.start===undefined?target.document.text.length:from+ref.quote.length;
+              if(end>target.document.text.length)throw new Error("out of bounds");
+              const span=anchor(target.doc.capture.version,ref.quote,from,end,true);
+              if(!span)throw new Error("unanchored");
+              let j=target.excerpts.findIndex(e=>e.start===span.start && e.end===span.end);
+              if(j<0)j=target.excerpts.push(span)-1;
+              return (i+1)+"."+(j+1);
+            });
+            return {text:p.text,references:[...new Set(refs)]};
+          });
+          const candidate=Brief.parse({
+            id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:input.data.query,
+            reading:{format:"answer",campus:provenance,answer:{passages,unanswered:draft.unanswered}},
+            requirements:[],note:"",turns:[],choices:available.map(a=>({name:a.doc.title,members:[{
+              source:candidateSource(a.doc.capture),excerpts:a.excerpts,findings:[],
+              incomplete:a.document.text.length<a.doc.capture.version.content.length,
+            }]})),
+          });
+          const contexts=briefSources(candidate).flatMap(s=>s.context?[s.context]:[]);
+          if(validAnswer(candidate.reading!.answer,contexts))result=candidate;
+        } catch {
+          if(c.req.raw.signal.aborted)throw new Error("aborted");
+        }
+      }
+      if(!result) {
+        const passages=documents.flatMap((doc,i)=>doc.excerpts.map((e,j)=>({
+          text:e.quote,references:[(i+1)+"."+(j+1)],
+        })));
+        result=Brief.parse({
+          id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:input.data.query,
+          reading:{format:"digest",campus:provenance,answer:{passages,unanswered:documents.flatMap(d=>{
+            if(!d.excerpts.length)return ["《"+d.title+"》未找到直接相关的原句，请核对原文。"];
+            if(d.coverage==="partial")return ["《"+d.title+"》仅找到部分相关原句（未调用模型或模型暂不可用），请核对原文。"];
+            return [];
+          })}},
+          requirements:[],note:"",turns:[],choices:documents.map(d=>({name:d.title,members:[{
+            source:candidateSource(d.capture),excerpts:d.excerpts,findings:[],incomplete:false,
+          }]})),
+        });
+      }
       c.req.raw.signal.throwIfAborted();
       for (const d of documents)await provider.store.save(d.capture);
       return c.json(result);

@@ -45,7 +45,7 @@ export function CampusDialog({initial,onClose,onOpen,onPreview}:{
   function read(urls:string[],preview=false) {
     if(!results || loading)return;
     const question=query.trim()||searched||results.results.find(s=>s.url===urls[0])?.title||"校内资料";
-    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls});
+    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview?{useModel:true}:{})});
     if(!input.success){setError("请输入 300 字以内的问题，并选择 1 至 4 份资料。");return;}
     void request("read",input.data,raw=>{
       const brief=Brief.parse(raw);
@@ -69,7 +69,7 @@ export function CampusDialog({initial,onClose,onOpen,onPreview}:{
           </Stack>
         </Box>
         <Typography component="p" variant="caption" sx={{color:"text.secondary"}}>
-          USTC-Know 本机快照{results?" · "+results.count+" 份公开资料":""}。仅在本机检索，不调用外部模型。
+          USTC-Know 本机快照{results?" · "+results.count+" 份公开资料":""}。检索在本机完成，点击分析或对照原文时可结合模型解读并精确锚定原文。
         </Typography>
         {error && <Alert severity="warning">{error}</Alert>}
         {loading && <LinearProgress aria-label="正在读取本机索引"/>}

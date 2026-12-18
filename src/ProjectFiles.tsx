@@ -47,7 +47,7 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
   function read(){
     if(!files||!ids.length||!question.trim())return;
     const selected=files.filter(f=>ids.includes(f.versionId));
-    void run("正在查找相关原句",async signal=>{
+    void run("正在分析所选文件",async signal=>{
       const r=await fetch("/api/files/read",{method:"POST",signal,headers:{"content-type":"application/json"},
         body:JSON.stringify({files:selected,question})});
       if(!r.ok)throw new Error();
@@ -61,7 +61,7 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
     <DialogTitle id="files-title">项目文件</DialogTitle>
     <DialogContent dividers>
       <Stack spacing={2}>
-        <Typography variant="body2">文件在本机解析，文字仅存于此浏览器的当前项目，不发送给模型或搜索服务。</Typography>
+        <Typography variant="body2">文件在本机解析并按项目保存在浏览器中；提问时可结合已配置模型解读并定位原文，模型不可用时自动在本机按全文检索摘录原句。</Typography>
         <input ref={input} type="file" hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx" aria-label="选择项目文件"
           onChange={event=>{const file=event.target.files?.[0];if(file)upload(file);event.target.value="";}}/>
         <Stack direction="row" sx={{gap:1,alignItems:"center",flexWrap:"wrap"}}>
@@ -87,13 +87,13 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
         </Box>}
         {busy && <><LinearProgress/><Typography variant="body2" role="status">{busy}…</Typography></>}
         {error && <Alert severity="warning">{error}</Alert>}
-        <TextField label="在所选文件中查找" size="small" value={question} onChange={e=>setQuestion(e.target.value)}
-          slotProps={{htmlInput:{maxLength:300}}} placeholder="例如，报名截止时间" helperText="按关键词查找原句，最多选 4 份文件。"/>
+        <TextField label="向所选文件提问或查找" size="small" value={question} onChange={e=>setQuestion(e.target.value)}
+          slotProps={{htmlInput:{maxLength:300}}} placeholder="例如，大二 GPA 3.3 有论文能不能申请？有哪些资助？" helperText="支持自然语言提问或关键词查找，最多选 4 份文件。"/>
       </Stack>
     </DialogContent>
     <DialogActions>
       <Button onClick={onClose} color="inherit">{busy?"停止并返回":"返回"}</Button>
-      <Button variant="contained" disabled={!ids.length||!question.trim()||question.length>300||!!busy} onClick={read}>查看相关摘录</Button>
+      <Button variant="contained" disabled={!ids.length||!question.trim()||question.length>300||!!busy} onClick={read}>解读并核对原文</Button>
     </DialogActions>
   </Dialog>;
 }

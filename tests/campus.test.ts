@@ -83,4 +83,38 @@ test("a missing campus provider does not trigger a web fallback, and a silent do
   expect(b.reading!.answer.passages).toHaveLength(0);
   expect(b.reading!.answer.unanswered[0]).toContain("未找到");
   expect(calls()).toBe(0);
+  const partial=fixture({coverage:"partial"});
+  const pb=Brief.parse(await (await partial.post("campus/read",selection)).json());
+  expect(pb.reading!.answer.passages).toHaveLength(1);
+  expect(pb.reading!.answer.unanswered[0]).toContain("部分相关原句");
+});
+
+test("campus read uses configured model when requested and falls back cleanly on model failure",async()=>{
+  const versions=new Map<string,Capture>();
+  const campus=new CampusProvider(async job=>({
+    snapshot,count:1,total:1,items:[job.action==="search"?item:{...item,evidence:[evidence]}],
+  }),{
+    get:async id=>versions.get(id)??null,
+    save:async c=>{versions.set(c.version.id,c);return {created:true};},
+  });
+  let modelCalls=0;
+  const app=createApp({campus,researcher:async()=>{
+    modelCalls++;
+    return {passages:[{text:"可以直接前往办事窗口办理。",citations:[{document:"D1",quote}]}],unanswered:[]};
+  }});
+  const r=await app.request("/api/campus/read",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({...selection,useModel:true})});
+  expect(r.status).toBe(200);
+  const brief=Brief.parse(await r.json());
+  expect(modelCalls).toBe(1);
+  expect(brief.reading!.format).toBe("answer");
+  expect(brief.reading!.answer.passages[0]!.text).toContain("办事窗口");
+
+  const failing=createApp({campus,researcher:async()=>{throw new Error("model down");}});
+  const r2=await failing.request("/api/campus/read",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({...selection,useModel:true})});
+  expect(r2.status).toBe(200);
+  const fallback=Brief.parse(await r2.json());
+  expect(fallback.reading!.format).toBe("digest");
+  expect(fallback.reading!.answer.passages[0]!.text).toBe(quote);
 });

@@ -69,11 +69,17 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
 }) {
   if (brief.reading) {
     const {answer,format,campus,files}=brief.reading;
+    const localExcerpts=(campus||files) && format==="digest";
     return <Stack component="article" spacing={2.5}>
       <Box>
-        <Typography component="h1" variant="h3" sx={{lineHeight:1.5,whiteSpace:"pre-wrap"}}>{brief.goal}</Typography>
+        <Typography component="h1" variant="h3" sx={{lineHeight:1.5,whiteSpace:"pre-wrap"}}>{brief.goal.trim().split("\n")[0] || brief.goal}</Typography>
+        {brief.goal.includes("\n") && <Box component="details" sx={{mt:0.5}}>
+          <Typography component="summary" variant="body2" color="primary.dark" sx={{cursor:"pointer"}}>查看完整问题与背景</Typography>
+          <Typography variant="body2" sx={{whiteSpace:"pre-wrap",my:1}}>{brief.goal}</Typography>
+        </Box>}
         <Typography variant="body2" sx={{mt:0.75,color:"text.secondary"}}>
-          {files?"按问题摘录项目文件，仅在本机处理。":campus?"按问题摘录校内公开原文，仅在本机处理。":brief.createdAt.slice(0,10)+"　模型依据 "+sources.length+" 份公开快照整理"}
+          {localExcerpts ? (files?"按问题在本机摘录项目文件原句。":"按问题在本机摘录校内公开原文。") :
+            brief.createdAt.slice(0,10)+"　模型依据 "+sources.length+" 份"+(files?"项目文件":campus?"校内公开快照":"公开快照")+"整理"}
         </Typography>
       </Box>
       {brief.investigation && <Box component="details">
@@ -83,10 +89,10 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
       </Box>}
       {brief.openQuestions.map(q=><Alert key={q} severity="warning">{q}</Alert>)}
       {sources.some(s=>s.member.incomplete) && <Alert severity="info">
-        来源 {sources.filter(s=>s.member.incomplete).map(s=>s.number).join("、")} {files?"只解析了部分内容。":"仅读取前 16,000 个字符。后文可能包含其他条件。"}
+        来源 {sources.filter(s=>s.member.incomplete).map(s=>s.number).join("、")} {files?"只解析或读取了前 16,000 个字符。":"仅读取前 16,000 个字符。后文可能包含其他条件。"}
       </Alert>}
       {!answer.passages.length && <Typography>所选资料还不足以回答这个问题。</Typography>}
-      {(campus||files) && sources.map(({member,number,name,quotes},i)=>{
+      {localExcerpts && sources.map(({member,number,name,quotes},i)=>{
         const origin=campus?.documents[i];
         return <Stack key={number} spacing={1.25} sx={{pt:2,borderTop:1,borderColor:"divider"}}>
           <Typography variant="h4" component="h2">{name}</Typography>
@@ -100,7 +106,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
           </Stack>
         </Stack>;
       })}
-      {!campus && !files && answer.passages.map((p,i)=><Stack direction="row" key={i} spacing={1} sx={{alignItems:"flex-start"}}>
+      {!localExcerpts && answer.passages.map((p,i)=><Stack direction="row" key={i} spacing={1} sx={{alignItems:"flex-start"}}>
         {format==="checklist" && <Checkbox checked={brief.completed.includes(i)} sx={{p:0.25}}
           slotProps={{input:{"aria-label":"完成步骤 "+(i+1)}}}
           onChange={()=>update({completed:brief.completed.includes(i)?brief.completed.filter(x=>x!==i):[...brief.completed,i]})}/>}
