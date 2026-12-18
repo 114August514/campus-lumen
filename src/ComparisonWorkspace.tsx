@@ -1,4 +1,5 @@
 import { SourceRows } from "./SourceAnalysis";
+import { STATUS_TONE } from "./SelectableDocumentRow";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery } from "@mui/material";
 import WarningAmberRounded from "@mui/icons-material/WarningAmberRounded";
@@ -10,12 +11,6 @@ import { useOpportunityResolution } from "./useOpportunityResolution";
 type Result = ComparisonResult;
 const shouldRetry=(r:Result)=>r.state!=="done" || r.comparison?.modelStatus==="unavailable";
 const statusLabels = { met: "可能符合", violated: "可能不符合", unknown: "待核验", conflicting: "存在冲突" } as const;
-const statusTone = {
-  met: { bgcolor: "#EAF5F0", color: "#1E5F4D" },
-  violated: { bgcolor: "#FCECEF", color: "#9C2932" },
-  conflicting: { bgcolor: "#FDF3E6", color: "#895A13" },
-  unknown: { bgcolor: "#F1F4F8", color: "#4D596B" },
-} as const;
 
 export function useComparison() {
   const opportunities=useOpportunityResolution();
@@ -272,7 +267,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                 return <TableCell key={r.source.versionId}>
                   {row ? <Stack spacing={0.75}>
                     <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap",gap:0.75}}>
-                      <Chip size="small" label={statusLabels[row.status]} sx={{...statusTone[row.status],fontWeight:600}}/>
+                      <Chip size="small" label={statusLabels[row.status]} sx={{...STATUS_TONE[row.status],fontWeight:600}}/>
                       {cellWarnings.length > 0 && <Chip size="small" label="含风险提示" onClick={()=>setWarningsOpen(true)}
                         sx={{bgcolor:"#FDF3E6",color:"#895A13",cursor:"pointer"}}/>}
                     </Stack>

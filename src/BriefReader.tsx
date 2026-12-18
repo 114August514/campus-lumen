@@ -1,8 +1,9 @@
 import { Citations, DecisionTable } from "./DecisionTable";
 import { AuthorControls, DecisionContent } from "./BriefAuthor";
 import { useMemo, useState } from "react";
-import { Alert, Box, Button, Checkbox, Dialog, Divider, FormControlLabel, IconButton, ListItemButton, Menu, MenuItem,
+import { Alert, Box, Button, Checkbox, Chip, Dialog, Divider, FormControlLabel, IconButton, ListItemButton, Menu, MenuItem,
   Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { STATUS_TONE } from "./SelectableDocumentRow";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import DownloadRounded from "@mui/icons-material/DownloadRounded";
@@ -18,7 +19,6 @@ import type { CandidateSource } from "./comparison";
 import type { Evidence } from "./domain";
 
 type Open=(source:CandidateSource,evidence?:Evidence)=>void;
-const tone={met:"success.main",violated:"warning.main",conflicting:"error.main",unknown:"text.secondary"} as const;
 
 function Sources({sources,selected,toggle,onOpen,local}:{
   local:boolean;
@@ -30,36 +30,38 @@ function Sources({sources,selected,toggle,onOpen,local}:{
       {!local && <Typography variant="caption" sx={{color:"text.secondary"}}>勾选追问时使用的资料</Typography>}
     </Stack>
     <Divider/>
-    <Box>
-      {sources.map(({number,member,name,context,quotes})=><Box key={number}>
-        <Stack spacing={0.75} sx={{py:2,px:2.5}}>
-          <Stack direction="row" spacing={1} sx={{alignItems:"flex-start"}}>
-            {!local && <Checkbox size="small" sx={{p:0.25,mt:"1px"}} checked={selected.includes(number)} disabled={!context}
-              onChange={()=>toggle(number)} slotProps={{input:{"aria-label":"追问包含来源 "+number}}}/>}
-            <Typography variant="body2" sx={{fontWeight:600}}>{number}. {name}</Typography>
+    <Stack spacing={1.25} sx={{p:1.5}}>
+      {sources.map(({number,member,name,context,quotes})=>{
+        const active=!local && selected.includes(number);
+        return <Box key={number} sx={{p:1.5,borderRadius:1.25,border:1,borderColor:active?"var(--selected-border)":"divider",bgcolor:active?"background.paper":"transparent"}}>
+          <Stack spacing={0.75}>
+            <Stack direction="row" spacing={0.75} sx={{alignItems:"flex-start"}}>
+              {!local && <Checkbox size="small" sx={{p:0.25,mt:"1px"}} checked={active} disabled={!context}
+                onChange={()=>toggle(number)} slotProps={{input:{"aria-label":"追问包含来源 "+number}}}/>}
+              <Typography variant="body2" sx={{fontWeight:600,lineHeight:1.45}}>{number}. {name}</Typography>
+            </Stack>
+            {name!==member.source.title && <Box component="details">
+              <Typography variant="caption" component="summary" sx={{color:"text.secondary"}}>来源标题</Typography>
+              <Typography variant="body2">{member.source.title}</Typography>
+            </Box>}
+            <Typography variant="caption" sx={{color:"text.secondary"}}>
+              {new URL(member.source.url).hostname||"本机项目文件"}<br/>{member.source.acquiredAt.slice(0,10)} 获取 · {quotes.length} 条引文
+            </Typography>
+            <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",ml:-1}}>
+              <Button size="small" onClick={()=>onOpen(member.source)}>查看原文快照</Button>
+              {new URL(member.source.url).protocol==="https:" && <Button component="a" size="small" href={member.source.url} target="_blank" rel="noopener noreferrer">访问原站</Button>}
+            </Stack>
+            {quotes.length>0 && <Box component="details">
+              <Typography component="summary" variant="body2" sx={{cursor:"pointer",color:"text.secondary"}}>查看引文</Typography>
+              {quotes.map(q=><Box key={q.id} sx={{mt:1}}>
+                <Typography variant="body2" sx={{whiteSpace:"pre-wrap",fontFamily:"var(--source-type)",lineHeight:1.85}}>{q.evidence.quote}</Typography>
+                <Button size="small" onClick={()=>onOpen(member.source,q.evidence)}>定位原文 {q.id}</Button>
+              </Box>)}
+            </Box>}
           </Stack>
-          {name!==member.source.title && <Box component="details">
-            <Typography variant="caption" component="summary" sx={{color:"text.secondary"}}>来源标题</Typography>
-            <Typography variant="body2">{member.source.title}</Typography>
-          </Box>}
-          <Typography variant="caption" sx={{color:"text.secondary"}}>
-            {new URL(member.source.url).hostname||"本机项目文件"}<br/>{member.source.acquiredAt.slice(0,10)} 获取 · {quotes.length} 条引文
-          </Typography>
-          <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",ml:-1}}>
-            <Button size="small" onClick={()=>onOpen(member.source)}>查看原文快照</Button>
-            {new URL(member.source.url).protocol==="https:" && <Button component="a" size="small" href={member.source.url} target="_blank" rel="noopener noreferrer">访问原站</Button>}
-          </Stack>
-          {quotes.length>0 && <Box component="details">
-            <Typography component="summary" variant="body2" sx={{cursor:"pointer",color:"text.secondary"}}>查看引文</Typography>
-            {quotes.map(q=><Box key={q.id} sx={{mt:1}}>
-              <Typography variant="body2" sx={{whiteSpace:"pre-wrap",fontFamily:"var(--source-type)",lineHeight:1.85}}>{q.evidence.quote}</Typography>
-              <Button size="small" onClick={()=>onOpen(member.source,q.evidence)}>定位原文 {q.id}</Button>
-            </Box>)}
-          </Box>}
-        </Stack>
-        <Divider/>
-      </Box>)}
-    </Box>
+        </Box>;
+      })}
+    </Stack>
   </>;
 }
 
@@ -156,17 +158,16 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
     <Typography variant="body2" color="text.secondary">
       以下为模型判断，最新状态请核对原站。
     </Typography>
-    {brief.requirements.map((r,i)=><Box key={r.id}>
-      <Divider sx={{mb:2}}/>
-      <Stack direction="row" spacing={1} sx={{alignItems:"baseline"}}>
-        <Typography variant="caption" sx={{color:"text.secondary",whiteSpace:"nowrap"}}>{importanceLabels[r.importance]}</Typography>
+    {brief.requirements.map((r,i)=><Box key={r.id} className="section-surface">
+      <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
+        <Chip size="small" label={importanceLabels[r.importance]} sx={{bgcolor:"background.paper",border:1,borderColor:"divider",height:22}}/>
         <Typography component="h2" variant="subtitle1">{r.description}</Typography>
       </Stack>
       {brief.choices.map((choice,j)=>{
         const status=choiceStatus(choice,i);
-        return <Stack key={j} spacing={0.5} sx={{mt:1.5}}>
-          <Stack direction="row" spacing={1} sx={{alignItems:"flex-start"}}>
-            <Typography variant="body2" sx={{color:tone[status],fontWeight:550,whiteSpace:"nowrap"}}>{statusLabels[status]}</Typography>
+        return <Stack key={j} spacing={0.5} sx={{mt:1.5,p:1.25,bgcolor:"background.paper",border:1,borderColor:"divider",borderRadius:1}}>
+          <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
+            <Chip size="small" label={statusLabels[status]} sx={{...STATUS_TONE[status],fontWeight:600,height:22}}/>
             <Typography variant="body2" sx={{fontWeight:600}}>{choice.name}</Typography>
           </Stack>
           {choice.members.map(m=>{

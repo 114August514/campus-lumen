@@ -178,3 +178,28 @@ button. A proposed query has a separate 核对检索词 action. Preserve a
 visible focus ring and keep warnings, outbound scope and limits beside
 the relevant decision. Use plain replies without a greeting or a second
 copy of the plan. Project files and campus matches use flat document rows.
+
+## Unified document-selection and surface hierarchy
+
+Observed across CampusDialog, ProjectFiles, StudyDialog, SourceAnalysis,
+ProjectDialog, ComparisonDialog and BriefReader during defense review:
+mixed row click semantics (checking vs opening preview) caused accidental
+previews, while ungrouped text stacks flattened hierarchy.
+
+- **One selectable-row contract**: Every document list with a leading
+  checkbox (`StudyDialog`, `CampusDialog`, `ProjectFiles`, `SourceRows`)
+  uses one shared `SelectableDocumentRow` pattern. Clicking anywhere on the
+  checkbox, title or metadata toggles selection with a calm blue tint
+  (`--selected`). Secondary actions (`预览`, `分析`, overflow menu, remove)
+  always sit in a dedicated trailing action slot so selection never
+  triggers an unintended modal preview.
+- **Bounded list & form surfaces**: Selectable lists sit inside a crisp
+  `1px` hairline container (`.selectable-list`, `10px` radius) with clean
+  row dividers and nowrap dates (`.meta-date`). Multi-section forms
+  (`ProjectDialog`) and brief blocks (`BriefAuthor`, `BriefReader`,
+  `RequirementWorkspace`) use quiet surface grouping (`.section-surface`),
+  never decorative gradients, one-sided accent bars or nested heavy cards.
+- **Comparison & reader clarity**: Comparison headers carry only candidate
+  identity and compact risk counts; full warnings sit in a height-capped,
+  collapsible banner above the sticky matrix. Semantic match chips share
+  one muted status palette (`STATUS_TONE`) across comparison and brief views.

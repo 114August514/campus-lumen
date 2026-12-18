@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography, useMediaQuery, Checkbox, IconButton, ListItemButton, Tooltip, Menu, MenuItem } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography, useMediaQuery, IconButton, Tooltip, Menu, MenuItem } from "@mui/material";
 import type { SourceAnalysisResponse } from "./server/source-analysis";
 import type { SearchProviderResult } from "./search/types";
 import type { Requirement } from "./domain";
@@ -7,6 +7,7 @@ import type { ComparisonWorkspace } from "./ComparisonWorkspace";
 import type { CandidateSource } from "./comparison";
 import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import RefreshRounded from "@mui/icons-material/RefreshRounded";
+import { SelectableDocumentList, SelectableDocumentRow } from "./SelectableDocumentRow";
 
 type LocalSource = { versionId: string; title: string; url: string; kind: string; acquiredAt: string; characters: number };
 export type SelectedSource =
@@ -23,24 +24,26 @@ export function SourceRows({workspace:w,sources,onSelect,onRead}:{
     onSelect?.({kind:"local",preview,source:{...source,kind:"public-discovery",characters:0}});
   };
   return <Box>
-    {sources.map(source=>{
-      const id=source.versionId;
-      const checked=w.selected.includes(id);
-      const title=source.title||source.url;
-      const disabled=w.loading||w.opportunities.busy||(!checked&&w.selected.length>=4);
-      return <Stack key={id} direction="row" className="document-row">
-        <Checkbox checked={checked} disabled={disabled} onChange={()=>w.toggle(id)}
-          slotProps={{input:{"aria-label":"使用 "+title}}}/>
-        <ListItemButton className="document-title" disabled={!onSelect&&disabled}
-          aria-label={onSelect?"查看原文 "+title:"切换 "+title} title={title}
-          onClick={()=>onSelect?open(source,true):w.toggle(id)}>
-          <span className="clamp-two">{title}</span>
-          <span className="row-hint"><span className="meta-host">{new URL(source.url).hostname}</span><span className="meta-date">{source.acquiredAt.slice(0,10)}</span></span>
-        </ListItemButton>
-        {onSelect && <IconButton size="small" aria-haspopup="menu" aria-expanded={menu?.source===source}
-          aria-label={"更多操作 "+title} onClick={e=>setMenu({anchor:e.currentTarget,source})}><MoreHorizRounded/></IconButton>}
-      </Stack>;
-    })}
+    {sources.length>0 && <SelectableDocumentList>
+      {sources.map(source=>{
+        const id=source.versionId;
+        const checked=w.selected.includes(id);
+        const title=source.title||source.url;
+        const disabled=w.loading||w.opportunities.busy||(!checked&&w.selected.length>=4);
+        return <SelectableDocumentRow
+          key={id}
+          checked={checked}
+          disabled={disabled}
+          onToggle={()=>w.toggle(id)}
+          title={title}
+          meta={new URL(source.url).hostname}
+          date={source.acquiredAt.slice(0,10)}
+          onPreview={onSelect?()=>open(source,true):undefined}
+          actions={onSelect && <IconButton size="small" aria-haspopup="menu" aria-expanded={menu?.source===source}
+            aria-label={"更多操作 "+title} onClick={e=>setMenu({anchor:e.currentTarget,source})}><MoreHorizRounded/></IconButton>}
+        />;
+      })}
+    </SelectableDocumentList>}
     {menu && <Menu open anchorEl={menu.anchor} onClose={close}>
       <MenuItem onClick={()=>{close();onRead?.(menu.source.versionId);}}>只问这份资料</MenuItem>
       <MenuItem onClick={()=>open(menu.source,false)}>查看快照与分析</MenuItem>
@@ -178,7 +181,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
             <Box component="pre" sx={{m:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"var(--source-type)",fontSize:"1rem",lineHeight:1.85}}>
               {activeEvidence && snapshot.slice(activeEvidence.start,activeEvidence.end)===activeEvidence.quote ? <>
                 {snapshot.slice(0,activeEvidence.start)}
-                <Box component="mark" ref={activeQuoteRef as React.Ref<HTMLSpanElement>} sx={{backgroundColor:"#FFEDAF",color:"text.primary",scrollMarginBlock:32}}>
+                <Box component="mark" ref={activeQuoteRef as React.Ref<HTMLSpanElement>} sx={{backgroundColor:"var(--highlight)",color:"text.primary",scrollMarginBlock:32}}>
                   {snapshot.slice(activeEvidence.start,activeEvidence.end)}
                 </Box>
                 {snapshot.slice(activeEvidence.end)}

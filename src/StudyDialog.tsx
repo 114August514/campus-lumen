@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
-  FormControlLabel, LinearProgress, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from "@mui/material";
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
+  IconButton, LinearProgress, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import RefreshRounded from "@mui/icons-material/RefreshRounded";
-import {IconButton,Tooltip} from "@mui/material";
 import { Brief, briefSources, readingTitles, validAnswer } from "./brief";
 import type { CandidateSource } from "./comparison";
 import { ReadingRequest } from "./research";
+import { SelectableDocumentList, SelectableDocumentRow } from "./SelectableDocumentRow";
 
 export type StudySelection=Pick<ReadingRequest,"format"|"question"|"versionIds">;
 
@@ -86,24 +86,23 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
           {!refreshing && !failed && ids.length!==selected.length && <Alert severity="info">部分原始版本已不可用，请重新选择。</Alert>}
           {sources.length>6 && <TextField label="按标题或网站筛选" fullWidth size="small" disabled={busy} sx={{mt:1,mb:1}}
             value={filter} onChange={e=>setFilter(e.target.value)}/>}
-          <Box sx={{maxHeight:mobile?"none":"min(43vh,420px)",overflowY:"auto",overscrollBehavior:"contain"}}>
+          {available.length>0 && <SelectableDocumentList maxHeight={mobile?"none":"min(43vh,420px)"}>
             {available.map(s=>{
               const checked=selected.includes(s.versionId);
-              return <Stack key={s.versionId} direction="row" sx={{alignItems:"center",py:0.85,bgcolor:checked?"primary.light":"transparent",borderRadius:1,"&:hover":{bgcolor:checked?"primary.light":"background.default"}}}>
-                <FormControlLabel sx={{minWidth:0,flex:1,m:0,alignItems:"center"}} disableTypography disabled={busy||(!checked&&selected.length>=4)}
-                  control={<Checkbox checked={checked} onChange={()=>setIds(checked?selected.filter(id=>id!==s.versionId):[...selected,s.versionId])}/>}
-                  label={<Box sx={{overflowWrap:"anywhere"}}>
-                    <Typography variant="body2" sx={{fontWeight:550}}>{s.title||new URL(s.url).hostname}</Typography>
-                    <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",columnGap:1,color:"text.secondary"}}>
-                      <Typography variant="caption">{new URL(s.url).hostname}</Typography>
-                      <Typography variant="caption" sx={{whiteSpace:"nowrap"}}>{s.acquiredAt.slice(0,10)}</Typography>
-                    </Stack>
-                  </Box>}/>
-                <Button color="inherit" size="small" sx={{minWidth:50,flexShrink:0,color:"text.secondary"}} onClick={()=>onPreview(s)}>预览</Button>
-              </Stack>;
+              return <SelectableDocumentRow
+                key={s.versionId}
+                checked={checked}
+                disabled={busy||(!checked&&selected.length>=4)}
+                onToggle={()=>setIds(checked?selected.filter(id=>id!==s.versionId):[...selected,s.versionId])}
+                title={s.title||new URL(s.url).hostname}
+                meta={new URL(s.url).hostname}
+                date={s.acquiredAt.slice(0,10)}
+                onPreview={()=>onPreview(s)}
+                previewDisabled={busy}
+              />;
             })}
-            {filter && !available.length && <Typography variant="body2">未找到匹配的资料。换一个标题或网站试试。</Typography>}
-          </Box>
+          </SelectableDocumentList>}
+          {filter && !available.length && <Typography variant="body2" sx={{py:1}}>未找到匹配的资料。换一个标题或网站试试。</Typography>}
           {!refreshing && !failed && !sources.length && <Typography variant="body2">还没有资料。先搜索网页，再勾选要获取的全文。</Typography>}
           {!refreshing && !selected.length && !sources.length && <Button size="small" sx={{mt:1}} disabled={busy||question.trim().length<2}
             onClick={()=>onSearch(question)}>搜索网页</Button>}

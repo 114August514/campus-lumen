@@ -1,9 +1,10 @@
 import {useEffect, useRef, useState} from "react";
-import {Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
-  LinearProgress, ListItemButton, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
+import {Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
+  LinearProgress, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
 import {CampusRead, CampusResult} from "./campus";
 import {Brief} from "./brief";
 import type { SelectedSource } from "./SourceAnalysis";
+import { SelectableDocumentList, SelectableDocumentRow } from "./SelectableDocumentRow";
 
 export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPreview}:{
   initial:string;modelAvailable?:boolean;onClose:()=>void;onOpen:(brief:Brief)=>void;onPreview:(source:SelectedSource)=>void;
@@ -74,28 +75,32 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
         {error && <Alert severity="warning">{error}</Alert>}
         {loading && <LinearProgress aria-label="正在读取本机索引"/>}
         {results && <>
-          <Typography variant="subtitle2" role="status">
-            {searched?"找到 "+results.total+" 份资料":"最近发布"}
-            {results.total>results.results.length?"，显示前 "+results.results.length+" 份":""}
-          </Typography>
+          <Stack direction="row" sx={{alignItems:"baseline",justifyContent:"space-between",gap:1}}>
+            <Typography variant="subtitle2" role="status">
+              {searched?"找到 "+results.total+" 份资料":"最近发布"}
+              {results.total>results.results.length?"，显示前 "+results.results.length+" 份":""}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">已选 {selected.length} / 4</Typography>
+          </Stack>
           {!results.total && <Typography variant="body2">本机快照中没有匹配项。可缩短关键词，或到学校官网核对。</Typography>}
-          <Box>
+          {results.results.length>0 && <SelectableDocumentList maxHeight={mobile?"none":"min(48vh,420px)"}>
             {results.results.map(r=>{
               const checked=selected.includes(r.url);
-              return <Stack key={r.providerResultId} direction="row" className="document-row">
-                <Checkbox checked={checked} disabled={loading||(!checked&&selected.length>=4)}
-                  slotProps={{input:{"aria-label":"选择 "+r.title}}}
-                  onChange={()=>setSelected(checked?selected.filter(v=>v!==r.url):[...selected,r.url])}/>
-                <ListItemButton className="document-title" disabled={loading} aria-label={"查看原文 "+r.title}
-                  onClick={()=>read([r.url],true)}>
-                  <span>{r.title}</span>
-                  <span className="row-hint">{r.author}　{r.publishedAt??"发布日期未知"}</span>
-                </ListItemButton>
-                <Button size="small" color="secondary" sx={{flexShrink:0,minWidth:44}} disabled={loading} aria-label={"分析 "+r.title}
-                  onClick={()=>read([r.url])}>分析</Button>
-              </Stack>;
+              return <SelectableDocumentRow
+                key={r.providerResultId}
+                checked={checked}
+                disabled={loading||(!checked&&selected.length>=4)}
+                onToggle={()=>setSelected(checked?selected.filter(v=>v!==r.url):[...selected,r.url])}
+                title={r.title}
+                meta={r.author}
+                date={r.publishedAt??"发布日期未知"}
+                onPreview={()=>read([r.url],true)}
+                previewDisabled={loading}
+                actions={<Button size="small" color="primary" sx={{flexShrink:0,minWidth:44}} disabled={loading}
+                  aria-label={"分析 "+r.title} onClick={()=>read([r.url])}>分析</Button>}
+              />;
             })}
-          </Box>
+          </SelectableDocumentList>}
         </>}
       </Stack>
     </DialogContent>

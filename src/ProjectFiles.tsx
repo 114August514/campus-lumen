@@ -1,11 +1,12 @@
 import {useEffect,useRef,useState} from "react";
-import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,IconButton,LinearProgress,ListItemButton,
-  Stack,TextField,Typography,useMediaQuery} from "@mui/material";
+import {Alert,Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,IconButton,LinearProgress,
+  Stack,TextField,Tooltip,Typography,useMediaQuery} from "@mui/material";
 import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 import UploadFileRounded from "@mui/icons-material/UploadFileRounded";
 import {fileKey,fileOrigin,localFiles,ProjectFile} from "./project-files";
 import {Brief} from "./brief";
 import type {SelectedSource} from "./SourceAnalysis";
+import {SelectableDocumentList,SelectableDocumentRow} from "./SelectableDocumentRow";
 
 export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
   project:string;initial:string;onClose:()=>void;onPreview:(s:SelectedSource)=>void;onReady:(b:Brief)=>void;
@@ -61,29 +62,42 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
     <DialogTitle id="files-title">项目文件</DialogTitle>
     <DialogContent dividers>
       <Stack spacing={2}>
-        <Typography variant="body2">文件在本机解析并按项目保存在浏览器中；提问时可结合已配置模型解读并定位原文，模型不可用时自动在本机按全文检索摘录原句。</Typography>
-        <input ref={input} type="file" hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx" aria-label="选择项目文件"
-          onChange={event=>{const file=event.target.files?.[0];if(file)upload(file);event.target.value="";}}/>
-        <Stack direction="row" sx={{gap:1,alignItems:"center",flexWrap:"wrap"}}>
-          <Button variant="outlined" disabled={!!busy||!files} startIcon={<UploadFileRounded/>} onClick={()=>input.current?.click()}>导入文件</Button>
-          <Typography variant="caption" sx={{color:"text.secondary"}}>PDF、DOCX、XLSX、PPTX、TXT、MD、CSV，单份限 10 MB</Typography>
-        </Stack>
+        <Box className="section-surface">
+          <Typography variant="body2">文件在本机解析并按项目保存在浏览器中；提问时可结合已配置模型解读并定位原文，模型不可用时自动在本机按全文检索摘录原句。</Typography>
+          <input ref={input} type="file" hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx" aria-label="选择项目文件"
+            onChange={event=>{const file=event.target.files?.[0];if(file)upload(file);event.target.value="";}}/>
+          <Stack direction="row" sx={{gap:1,alignItems:"center",flexWrap:"wrap",mt:1.25}}>
+            <Button variant="outlined" size="small" disabled={!!busy||!files} startIcon={<UploadFileRounded/>} onClick={()=>input.current?.click()}>导入文件</Button>
+            <Typography variant="caption" sx={{color:"text.secondary"}}>PDF、DOCX、XLSX、PPTX、TXT、MD、CSV，单份限 10 MB</Typography>
+          </Stack>
+        </Box>
         {!files && <Alert severity="warning">无法读取此项目的文件，未覆盖原记录。</Alert>}
         {files && files.length>0 && <Box>
-          {files.map(file=><Stack key={file.versionId} className="document-row" direction="row">
-            <Checkbox checked={ids.includes(file.versionId)} disabled={!!busy||(!ids.includes(file.versionId)&&ids.length>=4)}
-              slotProps={{input:{"aria-label":"选择 "+file.title}}}
-              onChange={()=>setIds(old=>old.includes(file.versionId)?old.filter(v=>v!==file.versionId):[...old,file.versionId])}/>
-            <ListItemButton className="document-title" onClick={()=>onPreview({kind:"local",preview:true,fileText:file.text,
-              source:{...file,url:fileOrigin(file.versionId),kind:"project-file",characters:file.text.length}})}>
-              <span className="clamp-two">{file.title}</span>
-              <span className="row-hint">{file.acquiredAt.slice(0,10)} 导入　{file.text.length} 字符　{file.status==="partial"?"部分解析":"已解析"}</span>
-            </ListItemButton>
-            <IconButton size="small" aria-label={"移除文件 "+file.title} disabled={!!busy} onClick={()=>{
-              if(!window.confirm("移除项目文件后，已保存的摘录仍保留，但不能再定位原文。确认移除吗？"))return;
-              try{replace(files.filter(f=>f!==file));setIds(old=>old.filter(id=>id!==file.versionId));}catch{setError("未移除文件，请检查存储。");}
-            }}><DeleteOutlineRounded fontSize="small"/></IconButton>
-          </Stack>)}
+          <Stack direction="row" sx={{alignItems:"baseline",justifyContent:"space-between",mb:0.75}}>
+            <Typography variant="subtitle2" component="h2">选择文件</Typography>
+            <Typography variant="caption" color="text.secondary">已选 {ids.length} / 4</Typography>
+          </Stack>
+          <SelectableDocumentList maxHeight={mobile?"none":"min(38vh,340px)"}>
+            {files.map(file=>{
+              const checked=ids.includes(file.versionId);
+              return <SelectableDocumentRow
+                key={file.versionId}
+                checked={checked}
+                disabled={!!busy||(!checked&&ids.length>=4)}
+                onToggle={()=>setIds(old=>old.includes(file.versionId)?old.filter(v=>v!==file.versionId):[...old,file.versionId])}
+                title={file.title}
+                meta={`${file.text.length} 字符 · ${file.status==="partial"?"部分解析":"已解析"}`}
+                date={`${file.acquiredAt.slice(0,10)} 导入`}
+                onPreview={()=>onPreview({kind:"local",preview:true,fileText:file.text,
+                  source:{...file,url:fileOrigin(file.versionId),kind:"project-file",characters:file.text.length}})}
+                previewDisabled={!!busy}
+                actions={<Tooltip title="移除文件"><span><IconButton size="small" aria-label={"移除文件 "+file.title} disabled={!!busy} onClick={()=>{
+                  if(!window.confirm("移除项目文件后，已保存的摘录仍保留，但不能再定位原文。确认移除吗？"))return;
+                  try{replace(files.filter(f=>f!==file));setIds(old=>old.filter(id=>id!==file.versionId));}catch{setError("未移除文件，请检查存储。");}
+                }}><DeleteOutlineRounded fontSize="small"/></IconButton></span></Tooltip>}
+              />;
+            })}
+          </SelectableDocumentList>
         </Box>}
         {busy && <><LinearProgress/><Typography variant="body2" role="status">{busy}…</Typography></>}
         {error && <Alert severity="warning">{error}</Alert>}
