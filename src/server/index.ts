@@ -1,3 +1,4 @@
+import {investigator,type Investigate} from "./investigation";
 import {localCampus} from "./campus";
 import { readDocuments } from "../ai/research";
 import type { Researcher } from "../research";
@@ -27,6 +28,7 @@ const contentProvider = process.env.EXA_API_KEY?.trim()
 const sourceStore = new FileSourceStore(process.env.CAMPUS_LUMEN_SOURCE_STORE);
 
 let researcher:Researcher|undefined;
+let investigate:Investigate|undefined;
 let briefAuthor:BriefAuthor|undefined;
 let briefResponder: BriefResponder | undefined;
 let candidateAnalyzer: CandidateAnalyzer | undefined;
@@ -38,6 +40,9 @@ let searchPlanner: SearchPlanner | undefined;
 try {
   const { model } = configuredModel();
   researcher=(input,signal)=>readDocuments(model,input,signal);
+  if(searchProvider && contentProvider) investigate=investigator({
+    model,search:searchProvider,content:contentProvider,store:sourceStore,read:researcher,
+  });
   briefAuthor=(input,signal)=>authorBrief(model,input,signal);
   briefResponder=(input,signal)=>answerBrief(model,input,signal);
   candidateAnalyzer = (source, requirements, signal) => assessCandidate(model, source, requirements, signal);
@@ -62,6 +67,7 @@ const app = createApp({
   ...(contentProvider ? { contentProvider } : {}),
   sourceStore,
   comparisonSources: sourceStore,
+  ...(investigate ? {investigate}:{}),
   ...(researcher ? {researcher} : {}),
   ...(briefAuthor ? {briefAuthor} : {}),
   ...(briefResponder ? {briefResponder} : {}),

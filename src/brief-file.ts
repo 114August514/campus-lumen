@@ -39,6 +39,7 @@ export function briefMarkdown(brief:Brief) {
   const lines=["# "+briefType(brief),"",plain(brief.goal)||"我的选择",""];
   if (brief.reading) {
     const {answer,format,campus}=brief.reading;
+    if(brief.investigation)lines.push("## 研究范围","",...brief.investigation.queries.map(q=>"- "+plain(q)),"","## 综合结论","");
     if(campus)lines.push("USTC-Know V2 本机摘录 · "+campus.snapshot,"仅依据所选版本的原文，未调用外部模型。","");
     lines.push(brief.createdAt.slice(0,10)+" 生成 · 根据 "+sources.length+" 份公开快照整理","");
     for (const [i,p] of answer.passages.entries()) {

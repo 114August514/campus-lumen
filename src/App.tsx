@@ -1,6 +1,8 @@
+import {DeepResearch} from "./DeepResearch";
+import type {Investigation} from "./investigation";
 import {ProjectDialog,TaskRows} from "./ProjectDialog";
 import {useProjects,type Projects} from "./useProjects";
-import {chatContext,localKey,taskKey,type Turn as Message,type Task} from "./projects";
+import {chatContext,localKey,profileText,type Turn as Message,type Task} from "./projects";
 import { CampusDialog } from "./CampusDialog";
 import { ContextPanel, type ContextTab } from "./ContextPanel";
 import { DiscoveryResults, type SearchMeta } from "./DiscoveryResults";
@@ -86,6 +88,9 @@ export default function App() {
 function Workspace({projects}: {projects:Projects}) {
   const project=projects.current;
   const initial=projects.active.initial;
+  const [investigation,setInvestigation]=useState<Investigation|undefined>(initial?.investigation);
+  const [researching,setResearching]=useState(false);
+  const taskActions=useRef<HTMLDivElement>(null);
   const [editingProject,setEditingProject]=useState(false);
   const historyReady=useRef(false);
   const lastWrite=useRef("");
@@ -194,7 +199,7 @@ function Workspace({projects}: {projects:Projects}) {
   const state=JSON.stringify({
     requirement:requirements.checkpoint(),comparison:comparison.checkpoint(),
     discovery:discovery.results.length||discovery.acquired.length?discovery:undefined,
-    messages,artifactId:brief.active?.id,draft:brief.dirty?brief.active:undefined,
+    messages,investigation,artifactId:brief.active?.id,draft:brief.dirty?brief.active:undefined,
   });
   useEffect(()=>{
     if(initial){
@@ -211,7 +216,7 @@ function Workspace({projects}: {projects:Projects}) {
     historyReady.current=true;
   },[]);
   useEffect(()=>{
-    if(!historyReady.current||!project.keepHistory||state===lastWrite.current||requirements.loading||searchState==="loading")return;
+    if(!historyReady.current||!project.keepHistory||state===lastWrite.current||searchState==="loading")return;
     if(!messages.length && !requirements.text && !brief.dirty && !brief.active && !searchResults.length)return;
     lastWrite.current=state;
     try {
@@ -220,10 +225,13 @@ function Workspace({projects}: {projects:Projects}) {
       const title=initial?.title || messages.find(m=>m.role==="user")?.content || requirements.text ||
         brief.active?.goal || "资料研究";
       projects.remember({id:projects.active.id,projectId:project.id,title:title.slice(0,128),updated:checkpoint.savedAt,
-        messages,checkpoint,...(brief.active?{artifactId:brief.active.id}:{}),...(brief.dirty&&brief.active?{draft:brief.active}:{})});
+        messages,checkpoint,...(investigation?{investigation}:{}),...(brief.active?{artifactId:brief.active.id}:{}),...(brief.dirty&&brief.active?{draft:brief.active}:{})});
     } catch { /* Manual workspace save remains available if the task is incomplete. */ }
   },[state,project.keepHistory,requirements.loading,searchState]);
 
+  useEffect(()=>{
+    if(messages.length>1 && !searchResults.length && !brief.open)taskActions.current?.scrollIntoView({block:"nearest"});
+  },[messages.length,requirements.loading]);
   async function converse(goal:string,previous:Message[]) {
     const now=Date.now();
     const turn:Message={id:now,role:"user",task:true,content:goal,conversational:true};
@@ -426,7 +434,7 @@ function Workspace({projects}: {projects:Projects}) {
     onRestoreWorkspace={restoreWorkspaceView}/>;
   const questionBox=<Composer history={project.keepHistory} sharing={project.useForChat} home={home} value={composer} inputRef={composerRef} onChange={setComposer}
     onCampus={campusAvailable?()=>setCampus(composer.trim()):undefined} onSubmit={sendMessage} onRead={()=>readSources()} onSearch={()=>requestSearchConfirmation()} onClarify={openRequirements}
-    busy={requirements.loading||comparison.loading} searching={searchState==="loading"} hasSelection={!!comparison.selected.length}/>;
+    busy={requirements.loading||comparison.loading||researching} searching={searchState==="loading"||researching} hasSelection={!!comparison.selected.length}/>;
   const showNav=!isMobile && navVisible;
   const showPanel=!isMobile && sourcesVisible;
   // A newly mounted phone drawer must never cover an open reading or assessment dialog.
@@ -478,6 +486,7 @@ function Workspace({projects}: {projects:Projects}) {
                     </Stack>
                   ))}
                 </Stack>
+                <Box ref={taskActions}/>
                 {searchState==="loading" && <Button sx={{alignSelf:"flex-start"}} onClick={stopSearch}>停止搜索</Button>}
                 {messages.some(m=>m.task) && !searchResults.length && searchState!=="loading" && <Stack spacing={1.75} className="focus-preview">
                   {requirements.loading && <Stack direction="row" sx={{alignItems:"center",gap:1}}>
@@ -494,7 +503,7 @@ function Workspace({projects}: {projects:Projects}) {
                       {requirements.pending[0]}　补充回答
                     </Button>}
                   <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
-                    <Button variant="contained" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
+                    <Button variant="outlined" size="small" disabled={requirements.loading||researching||requirements.text.trim().length<2}
                       onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>搜索网页</Button>
                     <Button size="small" color="inherit" onClick={()=>readSources()} disabled={comparison.refreshing}>
                       {comparison.refreshing?"读取资料库…":"公开资料："+comparison.sources.length+" 份"}
@@ -506,6 +515,14 @@ function Workspace({projects}: {projects:Projects}) {
                       <Button size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
                   </Stack>
                 </Stack>}
+                {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
+                  requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
+                  profile={project.useForChat?profileText(project):""}
+                  onReady={b=>{
+                    const ids=briefSources(b).map(m=>m.member.source.versionId);
+                    void comparison.refresh(ids);
+                    brief.show(b,true);
+                  }} onPreview={s=>setSelectedSource({kind:"local",preview:true,source:{...s,kind:"research-web",characters:0}})}/>}
                 {searchResults.length>0 && <DiscoveryResults results={searchResults} meta={searchMeta} checked={selectedSearchIds}
                   batch={batchResults} busy={batchLoading} error={batchError}
                   onToggle={toggleSearchResult} onCapture={analyzeSelectedSources}

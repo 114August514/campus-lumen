@@ -48,6 +48,9 @@ export const readingTitles={answer:"问题答复",digest:"资料要点",checklis
 
 export const Brief=z.object({
   id:z.uuid(),createdAt:z.iso.datetime(),mode:z.enum(["source","opportunity","reading"]),
+  investigation:z.object({
+    queries:z.array(z.string().max(300)).min(1).max(2),gaps:z.array(z.string()).max(5),
+  }).strict().optional(),
   reading:z.object({format:ReadingFormat,answer:Answer,campus:CampusProvenance.optional()}).optional(),
   synthesis:Synthesis.optional(),
   goal:z.string().max(8000),requirements:z.array(confirmed).max(12),
@@ -66,7 +69,7 @@ export const Brief=z.object({
   "Mismatched result or citation");
 export type Brief=z.infer<typeof Brief>;
 export function briefType(b:Brief) {
-  return b.reading?.campus?"校内资料摘录":b.reading ? readingTitles[b.reading.format] : "研究简报";
+  return b.investigation?"深度研究简报":b.reading?.campus?"校内资料摘录":b.reading ? readingTitles[b.reading.format] : "研究简报";
 }
 
 export const statusLabels={met:"可能符合",violated:"可能不符合",unknown:"待核验",conflicting:"存在冲突"};

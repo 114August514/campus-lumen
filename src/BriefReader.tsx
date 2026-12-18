@@ -76,6 +76,11 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
           {campus?"按问题摘录校内公开原文，仅在本机处理。":brief.createdAt.slice(0,10)+"　模型依据 "+sources.length+" 份公开快照整理"}
         </Typography>
       </Box>
+      {brief.investigation && <Box component="details">
+        <Typography component="summary" variant="body2" sx={{color:"text.secondary"}}>查看检索与补查过程</Typography>
+        {brief.investigation.queries.map((q,i)=><Typography key={i} variant="body2" sx={{mt:1}}>第 {i+1} 轮　{q}</Typography>)}
+        {brief.investigation.gaps.map((g,i)=><Typography key={i} variant="body2">当时的缺口　{g}</Typography>)}
+      </Box>}
       {brief.openQuestions.map(q=><Alert key={q} severity="warning">{q}</Alert>)}
       {sources.some(s=>s.member.incomplete) && <Alert severity="info">
         来源 {sources.filter(s=>s.member.incomplete).map(s=>s.number).join("、")} 仅读取前 16,000 个字符。后文可能包含其他条件。
