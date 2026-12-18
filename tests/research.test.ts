@@ -1,0 +1,123 @@
+import { expect, test } from "bun:test";
+import { createSourceVersionFromText } from "../src/acquisition";
+import { numberedReading } from "../src/ai/research";
+import { Brief, briefSources } from "../src/brief";
+import { loadBriefs, saveBrief, briefMarkdown } from "../src/brief-file";
+import { createApp } from "../src/server/app";
+import { researchSources } from "../src/server/research";
+import { ReadingRequest, type Researcher } from "../src/research";
+
+const a=createSourceVersionFromText({url:"https://example.org/a",title:"档案馆",kind:"notice"},
+  "来访者可在一楼查阅。原件复制须事先申请。");
+const b=createSourceVersionFromText({url:"https://example.org/b",title:"展览馆",kind:"notice"},
+  "展厅二楼仅周五开放。请带证件。请带证件。");
+const request=ReadingRequest.parse({question:"如何准备参观和复制？",versionIds:[a.version.id,b.version.id],format:"checklist"});
+const draft={
+  passages:[{text:"复制原件之前先申请。",citations:[{document:"D1",quote:"原件复制须事先申请。"}]},
+    {text:"要去展厅二楼，安排周五到访。",citations:[{document:"D2",quote:"展厅二楼仅周五开放。"}]}],
+  unanswered:["如何预约？"],
+};
+function reader(researcher:Researcher) {
+  const app=createApp({researcher,localSources:{list:async()=>[a,b],get:async id=>[a,b].find(c=>c.version.id===id)??null}});
+  return (body:unknown)=>app.request("/api/brief/read",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+}
+
+test("single request produces a portable, cited checklist without requirements or opportunities",async()=>{
+  let count=0;
+  const response=await reader(async input=>{
+    count++;
+    expect(input).toEqual({question:request.question,format:"checklist",documents:[a,b].map((c,i)=>({
+      id:"D"+(i+1),title:c.source.title,text:c.version.content,acquiredAt:c.version.acquiredAt,
+    }))});
+    return draft;
+  })(request);
+  expect(count).toBe(1);
+  expect(response.status).toBe(200);
+  const result=Brief.parse(await response.json());
+  expect(result.requirements).toEqual([]);
+  expect(result.reading?.answer.passages.map(p=>p.references)).toEqual([["1.1"],["2.1"]]);
+  expect(briefSources(result)[1]!.quotes[0]!.evidence.sourceVersionId).toBe(b.version.id);
+  result.completed=[1];
+  result.note="<b>备忘</b>";
+  const text=briefMarkdown(result);
+  for (const item of ["# 操作清单","- [x] 要去展厅","[1.1]","[2.1]","如何预约？",a.version.id,b.version.id]) expect(text).toContain(item);
+  for (const item of ["逐项比较","我的决定","申请清单","<b>"]) expect(text).not.toContain(item);
+  let raw="";
+  const storage={getItem:()=>raw||null,setItem:(_:string,data:string)=>{raw=data;}};
+  saveBrief(result,storage);
+  expect(loadBriefs(storage)).toEqual([result]);
+  raw=raw.replace('"2.1"','"8.9"');
+  expect(()=>loadBriefs(storage)).toThrow();
+});
+
+test("unauthorized fields, duplicates and missing or mismatched versions do not reach the model",async()=>{
+  let calls=0;
+  const send=reader(async()=>{calls++;return draft;});
+  for (const body of [{...request,note:"private"},{...request,versionIds:[a.version.id,a.version.id]},
+    {...request,versionIds:[]},{...request,format:"rank"}]) expect((await send(body)).status).toBe(400);
+  expect((await send({...request,versionIds:["f".repeat(64)]})).status).toBe(422);
+  await expect(researchSources(request,async id=>id===a.version.id?b:a,async()=>{calls++;return draft;})).rejects.toThrow();
+  expect(calls).toBe(0);
+});
+
+test("an absent source is disclosed and valid reference numbers survive a gap",async()=>{
+  const result=await researchSources(request,async id=>id===a.version.id?null:b,async input=>{
+    expect(input.documents.map(d=>d.id)).toEqual(["D2"]);
+    return {...draft,passages:draft.passages.slice(1)};
+  });
+  expect(result.openQuestions[0]).toContain(a.version.id.slice(0,12));
+  expect(result.reading!.answer.passages[0]!.references).toEqual(["1.1"]);
+  expect(briefSources(result)[0]!.quotes[0]!.evidence.quote).toBe("展厅二楼仅周五开放。");
+});
+
+test("unknowns can stand alone, invented, ambiguous and cross-source quotations cannot",async()=>{
+  const unknown=await reader(async()=>({passages:[],unanswered:["是否需要提前预约？"]}))(request);
+  expect(unknown.status).toBe(200);
+  expect(briefMarkdown(Brief.parse(await unknown.json()))).toContain("是否需要提前预约？");
+  for (const [document,quote] of [["D1","展厅二楼仅周五开放。"],["D3","原件复制须事先申请。"],
+    ["D1","免费"],["D2","请带证件。"]]) {
+    const res=await reader(async()=>({...draft,passages:[{text:"错误",citations:[{document,quote}]}]}))(request);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({code:"uncited"});
+  }
+});
+
+test("a truncated read cannot cite undisclosed text and cancellation discards late work",async()=>{
+  const long=createSourceVersionFromText({url:"https://example.org/guide",title:"馆藏",kind:"notice"},"开馆时间"+"甲".repeat(16100)+"预约入口");
+  const r={...request,format:"digest" as const,versionIds:[long.version.id]};
+  const result=await researchSources(r,async()=>long,async input=>{
+    expect(input.documents[0]!.text).toHaveLength(16000);
+    return {passages:[],unanswered:["预约入口在哪里？"]};
+  });
+  expect(briefMarkdown(result)).toContain("16,000");
+  await expect(researchSources(r,async()=>long,async()=>({
+    passages:[{text:"请预约",citations:[{document:"D1",quote:"预约入口"}]}],unanswered:[],
+  }))).rejects.toThrow();
+  const stop=new AbortController();
+  await expect(researchSources(r,async()=>long,async(_input,signal)=>{
+    expect(signal).toBe(stop.signal);
+    stop.abort();
+    return {passages:[],unanswered:["问题"]};
+  },stop.signal)).rejects.toThrow();
+});
+
+test("selected line numbers distinguish identical lines and preserve exact bounds",async()=>{
+  const c=createSourceVersionFromText({url:"https://example.org/calendar",title:"校历",kind:"notice"},
+    "周一\n需登记\n\n周三\n需登记\n"+"a".repeat(399)+"🗓"+"尾");
+  const input={question:"周三怎么进门？",format:"answer" as const,versionIds:[c.version.id]};
+  const b=await researchSources(input,async()=>c,async request=>{
+    const read=numberedReading(request);
+    expect(read.prompt.documents[0]!.lines[4]!.text).toHaveLength(399);
+    expect(read.prompt.documents[0]!.lines[5]!.text).toBe("🗓尾");
+    const from=(first:number,last:number)=>read.resolve({passages:[{text:"周三需登记。",citations:[{document:"D1",first,last}]}],unanswered:[]});
+    expect(()=>from(3,2)).toThrow();
+    expect(()=>from(3,30)).toThrow();
+    expect(from(2,3).passages[0]!.citations[0]!.quote).toBe("需登记\n\n周三");
+    return from(4,4);
+  });
+  const e=briefSources(b)[0]!.quotes[0]!.evidence;
+  expect(e.start).toBe(c.version.content.lastIndexOf("需登记"));
+  expect(e.quote).toBe(c.version.content.slice(e.start,e.end));
+  const bad=reader(async()=>({passages:[{text:"错误",citations:[{document:"D2",quote:"请带证件。",start:0}]}],unanswered:[]}));
+  expect((await bad(request)).status).toBe(502);
+});

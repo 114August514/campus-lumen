@@ -1,3 +1,5 @@
+import { ReadingRequest, type Researcher } from "../research";
+import { researchSources } from "./research";
 import { BriefQuestion, SynthesisRequest } from "../brief";
 import type { BriefResponder, BriefAuthor } from "../ai/brief";
 import { ZodError } from "zod";
@@ -42,6 +44,7 @@ export type AppDependencies = {
   candidateAnalyzer?: CandidateAnalyzer;
   briefResponder?: BriefResponder;
   briefAuthor?: BriefAuthor;
+  researcher?: Researcher;
   // Trusted, already grounded local replay inputs. These never come from requests.
   previous?: {source?:CandidateComparison;opportunity?:OpportunityAssessment};
   scopeReceipts?: ScopeReceipts;
@@ -96,6 +99,20 @@ export function createApp(dependencies: AppDependencies = {}) {
 
   const getSnapshot = async (id:string) => await dependencies.localSources?.get(id) ??
     await dependencies.comparisonSources?.get(id) ?? await dependencies.sourceStore?.get(id);
+
+  app.post("/api/brief/read",async context=>{
+    const parsed=ReadingRequest.safeParse(await context.req.json().catch(()=>null));
+    if (!parsed.success) return context.json({error:"Invalid research request"},400);
+    if (!dependencies.researcher) return context.json({error:"Model provider is not configured"},503);
+    try {
+      return context.json(await researchSources(parsed.data,getSnapshot,dependencies.researcher,context.req.raw.signal));
+    } catch (error) {
+      if (error instanceof InvalidBriefEvidence) return context.json({error:"No readable public version"},422);
+      const code=error instanceof InvalidBriefReference?"uncited":error instanceof ZodError?"invalid-answer":
+        error instanceof Error && error.name==="TimeoutError"?"timeout":"unavailable";
+      return context.json({error:"Reading unavailable",code},502);
+    }
+  });
 
   app.post("/api/brief/synthesize",async context=>{
     const parsed=SynthesisRequest.safeParse(await context.req.json().catch(()=>null));

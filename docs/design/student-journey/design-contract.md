@@ -76,3 +76,39 @@ comparison view. A single model request provides the summary, concise
 comparison cells, ordered actions and specific follow-up searches. All
 claims must resolve to supplied reference IDs. Earlier assessment details
 stay readable without a model. Consent applies to this generation only.
+
+
+## First-use extension for general information work
+
+| Evidence | Confidence | Keep | Change | Do not copy |
+| --- | --- | --- | --- | --- |
+| [ChatGPT Deep Research](https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt) | observed in official guide | Scope review, progress and revision before further work, cited output | A short scope preview and explicit data boundaries | No claim of autonomous deep research, no branded layout |
+| [Perplexity Search](https://www.perplexity.ai/en-GB/hub/products/search) | observed in published product images | Question at the top, inline source access, follow-up in context | Use local versioned citations | No third-party UI artwork or claims |
+| [Morphic](https://github.com/miurla/morphic/blob/main/components/chat-panel.tsx) | observed in React source | Centered max-w-3xl, px-4, gap-2, rounded-3xl composer | Use the existing V2 MUI theme and separate public search | No external runtime, client state or identity |
+| [V2 baseline](../../../CONTEXT.md) | provided | Open questions can end at an explanation. Students decide | Put research alongside option comparison | No opportunity requirement |
+
+The public OpenAI guide was available through web reading. Its signed-in
+product was not inspected. Local Chromium did not load the OpenAI page.
+The two forms of evidence are intentionally distinguished.
+
+Test a first-time user with one policy page, two tool guides and the existing
+multi-opportunity workflow. A direct question must not require a constraint,
+a decision or an external search. A closed workspace must not silently reuse a
+previous task's question as the current intent.
+
+## Campus Lumen brand
+
+Use the owner-provided [open compass](../../../public/campus-lumen-mark.svg)
+unchanged. It is the only brand asset imported from V1. Preserve the SVG
+viewBox, open ring, proportions, clear space and blue (#0969DA). Use the
+same file in the home view, application navigation, sidebar, favicon and
+future presentation materials. No generated sparkle mark, badge behind
+the compass, gradients, shadows or institutional co-branding. The visible
+name stays Campus Lumen. An adjacent name makes the image decorative.
+
+The local ustc-vis skill explicitly excludes independent products from
+the university identity. Apply only its document reading principles here.
+Use plain paper, ink, fine rules, restrained metadata, sans-serif controls
+and readable serif source excerpts with generous leading. No official
+emblem, university wordmark, masthead or university color system. V2
+retains its own Material UI theme, application structure and components.

@@ -1,6 +1,6 @@
 # Campus Lumen v2
 
-An independent, evidence-grounded information discovery and decision workspace, initially for USTC students. Not an official university service.
+Campus Lumen 是面向大学生的通用智能信息工作台，帮助用户获取、整理、筛选、研究和比较资料，核对证据并自主决策。中科大学生是最初的服务对象。暑研、实习、竞赛、交流和政策查询均是验证场景。项目独立开发，与学校官方服务无隶属关系。
 
 Status: Phase 0 — experiments and a minimal vertical slice, not a production service.
 
@@ -211,6 +211,21 @@ missing documents automatically.
 contract, limits and opt-in Bun tests for known and independent synthetic
 cases. Normal test runs do not contact the live provider.
 
+
+## Questions about saved sources
+
+Choose 问已有资料, select up to four public versions, review the question and
+choose an answer, digest or checklist. Generation sends that question and
+format together with the selected titles, acquisition dates and up to 16,000
+characters per document to the configured model. No discovery request,
+requirement or opportunity is necessary. Click a reference to check the
+original passage. Follow-up questions use only the selected excerpts.
+Notes stay in this browser and are included in the Markdown download.
+Use 修改问题和来源 to change the reading scope.
+
+Starting a research task can also propose a focus, output format and public
+query. Edit the query and decide whether to include confirmed criteria before
+searching. A proposal never runs a search on its own.
 
 ## Student brief
 

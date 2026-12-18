@@ -1,3 +1,6 @@
+import { StudyDialog, type StudySelection } from "./StudyDialog";
+import { briefSources, briefType } from "./brief";
+import { CHECKPOINT_KEY, restoreCheckpoint } from "./workspace-checkpoint";
 import { BriefLibrary, BriefReader } from "./BriefReader";
 import { useBrief, type BriefWorkspace } from "./useBrief";
 import { OpportunityDialog } from "./OpportunityWorkspace";
@@ -33,17 +36,15 @@ import {
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import AddRounded from "@mui/icons-material/AddRounded";
-import ArchiveOutlined from "@mui/icons-material/ArchiveOutlined";
-import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
+import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
 import BookmarkBorderRounded from "@mui/icons-material/BookmarkBorderRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
-import FolderOutlined from "@mui/icons-material/FolderOutlined";
+import ScienceOutlined from "@mui/icons-material/ScienceOutlined";
 import HelpOutlineRounded from "@mui/icons-material/HelpOutlineRounded";
 import HistoryRounded from "@mui/icons-material/HistoryRounded";
 import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import MenuRounded from "@mui/icons-material/MenuRounded";
-import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import SourceOutlined from "@mui/icons-material/SourceOutlined";
@@ -78,47 +79,38 @@ type Message = {
   search?: boolean;
 };
 
-const promptCards = [
+const examples = [
   {
-    title: "寻找暑期科研机会",
-    description: "结合年级、研究方向和时间安排",
-    prompt: "帮我寻找适合本科生的暑期科研机会，先从官方实验室和学院来源开始。",
+    title: "查图书馆借阅规则",
+    description: "查清借书上限、借期和续借时间",
+    prompt: "中科大图书馆学生一次能借几本书、借多久？什么时候能续借？",
     icon: <LibraryBooksOutlined />,
   },
   {
-    title: "比较实习与项目",
-    description: "整理要求、时间、地点与申请成本",
-    prompt: "帮我比较适合我的实习机会，并把硬性要求、软性偏好和未知信息分开。",
+    title: "整理 Zotero 小组协作指南",
+    description: "合读多份资料，理清共享权限和空间用量",
+    prompt: "我们小组想用 Zotero 一起读论文。请整理小组类型、谁能编辑附件，以及存储额度记在谁名下。",
     icon: <WorkspacesOutlined />,
   },
   {
-    title: "探索竞赛与跨领域机会",
-    description: "从兴趣出发，不局限于单一类别",
-    prompt: "我还不确定想参加什么，可以先通过几个问题帮我明确方向，再寻找相关竞赛和项目。",
-    icon: <AutoAwesomeRounded />,
+    title: "寻找暑期科研机会",
+    description: "从院系公告出发，比较项目和申请条件",
+    prompt: "帮我寻找适合本科生的暑期科研机会，先从官方实验室和学院来源开始。",
+    icon: <ScienceOutlined />,
   },
 ];
 
-const sourceGroups = [
-  { title: "学校与学院通知", detail: "官方通知、培养方案、校内资源", icon: <LibraryBooksOutlined /> },
-  { title: "实验室与课题组", detail: "研究方向、招募信息、导师主页", icon: <SourceOutlined /> },
-  { title: "企业与招聘页面", detail: "实习岗位、校招与申请要求", icon: <WorkspacesOutlined /> },
-  { title: "竞赛与组织方", detail: "赛事公告、规则与时间节点", icon: <BookmarkBorderRounded /> },
-];
-
 function BrandMark() {
-  return (
-    <Box className="brand-mark" aria-hidden="true">
-      <AutoAwesomeRounded sx={{ fontSize: 19 }} />
-    </Box>
-  );
+  return <img className="brand-mark" src="/campus-lumen-mark.svg" alt="" width={36} height={36}/>;
 }
 
 function Sidebar({
   activeNav,
   onNavigate,
   onNewConversation,
+  brief,
 }: {
+  brief:BriefWorkspace;
   activeNav: string;
   onNavigate: (value: string) => void;
   onNewConversation: () => void;
@@ -127,7 +119,7 @@ function Sidebar({
     { id: "workspace", label: "工作台", icon: <WorkspacesOutlined /> },
     { id: "recent", label: "最近对话", icon: <HistoryRounded /> },
     { id: "saved", label: "已保存", icon: <BookmarkBorderRounded /> },
-    { id: "archive", label: "归档", icon: <ArchiveOutlined /> },
+    { id: "library", label: "资料库", icon: <LibraryBooksOutlined /> },
   ];
 
   return (
@@ -136,7 +128,7 @@ function Sidebar({
         <BrandMark />
         <Box sx={{ minWidth: 0 }}>
           <Typography className="brand-name">Campus Lumen</Typography>
-          <Typography className="brand-caption">信息发现工作台</Typography>
+          <Typography className="brand-caption">大学生信息工作台</Typography>
         </Box>
       </Stack>
 
@@ -166,26 +158,20 @@ function Sidebar({
         ))}
       </List>
 
-      <Divider sx={{ my: 2.1 }} />
-      <Stack direction="row" sx={{ px: 1.2, mb: 0.8, alignItems: "center", justifyContent: "space-between" }}>
-        <Typography className="nav-section-label" sx={{ mb: 0 }}>项目</Typography>
-        <Tooltip title="项目功能原型">
-          <IconButton size="small" aria-label="添加项目" onClick={() => onNavigate("projects")}>
-            <AddRounded fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      </Stack>
-      <List disablePadding className="nav-list">
-        <ListItemButton selected={activeNav === "projects"} onClick={() => onNavigate("projects")} className="nav-item">
-          <ListItemIcon><FolderOutlined /></ListItemIcon>
-          <ListItemText primary="科研与升学" secondary="示例项目" />
-        </ListItemButton>
-        <ListItemButton onClick={() => onNavigate("projects")} className="nav-item">
-          <ListItemIcon><FolderOutlined /></ListItemIcon>
-          <ListItemText primary="实习与职业" secondary="尚未开始" />
-        </ListItemButton>
-      </List>
-
+      {(brief.library?.length || brief.dirty) ? <Box sx={{mt:3}}>
+        <Typography className="nav-section-label">最近成果</Typography>
+        <List disablePadding>
+          {brief.active && brief.dirty && <ListItemButton sx={{borderRadius:1}} onClick={()=>{onNavigate("workspace");brief.show(brief.active!);}}>
+            <ListItemText primary={briefType(brief.active)+" · 未保存"} secondary={brief.active.goal}
+              slotProps={{primary:{variant:"body2"},secondary:{noWrap:true}}}/>
+          </ListItemButton>}
+          {brief.library?.slice(0,4).map(item=><ListItemButton key={item.id} sx={{borderRadius:1}}
+            onClick={()=>{onNavigate("workspace");brief.show(item);}}>
+            <ListItemText primary={item.goal||item.choices[0]?.name} secondary={briefType(item)+" · "+item.createdAt.slice(0,10)}
+              slotProps={{primary:{noWrap:true,variant:"body2"},secondary:{variant:"caption"}}}/>
+          </ListItemButton>)}
+        </List>
+      </Box> : null}
       <Box sx={{ flex: 1, minHeight: 24 }} />
       <Box className="sidebar-footer">
         <Button
@@ -211,11 +197,9 @@ function Sidebar({
           <Avatar sx={{ width: 32, height: 32, bgcolor: "#E6ECF2", color: "#3D5D79", fontSize: 13 }}>U</Avatar>
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Typography className="account-name">本地工作区</Typography>
-            <Typography className="account-caption">个人空间 · 原型</Typography>
+            <Typography className="account-caption">仅在此浏览器保存</Typography>
           </Box>
-          <IconButton size="small" aria-label="更多账户选项" onClick={() => onNavigate("settings")}>
-            <MoreHorizRounded fontSize="small" />
-          </IconButton>
+
         </Stack>
       </Box>
     </Box>
@@ -264,6 +248,7 @@ function safeWebUrl(value: string): string | null {
 
 function SourcePanel({
   onConnect,
+  onRead,
   onSelect,
   tab,
   onTabChange,
@@ -286,6 +271,7 @@ function SourcePanel({
   onSearchTask,
 }: {
   onConnect: (title: string) => void;
+  onRead: (ids?:string[])=>void;
   onSelect: (source: SelectedSource) => void;
   tab: ContextTab;
   onTabChange: (value: ContextTab) => void;
@@ -311,7 +297,6 @@ function SourcePanel({
     <Box className="source-panel">
       <Stack direction="row" sx={{ mb: 1.5, alignItems: "center", justifyContent: "space-between" }}>
         <Box>
-          <Typography className="panel-eyebrow">WORKSPACE CONTEXT</Typography>
           <Typography variant="h4" sx={{ mt: 0.45 }}>当前工作区</Typography>
         </Box>
         <Tooltip title="工作区设置">
@@ -321,10 +306,7 @@ function SourcePanel({
         </Tooltip>
       </Stack>
 
-      <WorkspaceControls requirements={requirements} comparison={comparison} onRestore={onRestoreWorkspace}
-        discovery={{results:searchResults,selected:selectedSearchIds,meta:searchMeta,acquired:batchResults.flatMap(item=>
-          item.source && (item.status==="done" || item.status==="extraction-failed") ?
-            [{title:item.title,url:item.url,status:item.status,source:item.source}] : [])}}/>
+
       <Tabs
         value={tab}
         onChange={(_, value: ContextTab) => onTabChange(value)}
@@ -343,7 +325,7 @@ function SourcePanel({
           <Stack direction="row" sx={{ mb: 1.1, alignItems: "center", justifyContent: "space-between" }}>
             <Typography className="panel-section-title">公开来源</Typography>
             <Typography className="muted-count">
-              {searchResults.length > 0 ? searchResults.length + " 条累计候选" : "检索与连接"}
+              {searchResults.length > 0 ? searchResults.length + " 条累计候选" : "本机资料库"}
             </Typography>
           </Stack>
 
@@ -386,7 +368,10 @@ function SourcePanel({
                 <Alert key={"warning-" + index} severity="warning" variant="outlined" className="search-error">{warning}</Alert>
               ))}
               <Stack spacing={1} sx={{position:"sticky",top:0,zIndex:1,bgcolor:"background.default",py:1}}>
-                {batchResults.some(item=>item.source) && <Button variant="outlined" onClick={()=>onTabChange("comparison")}>查看已保存候选并比较</Button>}
+                {batchResults.some(item=>item.source) && <>
+                  <Button variant="contained" onClick={()=>onRead()}>研读已获取资料</Button>
+                  <Button onClick={()=>onTabChange("comparison")}>查看已保存候选并比较</Button>
+                </>}
                 <Typography variant="caption" color="text.secondary">勾选公开来源，获取后会保存快照，并将选定正文发送给配置的模型。</Typography>
                 {batchLoading
                   ? <Button variant="outlined" onClick={onCancelBatch}>取消全文获取</Button>
@@ -492,47 +477,13 @@ function SourcePanel({
             </Box>
           )}
 
-          {searchState === "idle" && (
-            <Stack spacing={0.8}>
-              {sourceGroups.map((source) => (
-                <Paper
-                  key={source.title}
-                  variant="outlined"
-                  className="source-row"
-                  onClick={() => onConnect(source.title)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") onConnect(source.title);
-                  }}
-                >
-                  <Box className="source-icon">{source.icon}</Box>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography className="source-title">{source.title}</Typography>
-                    <Typography className="source-description">{source.detail}</Typography>
-                  </Box>
-                  <ChevronRightRounded sx={{ color: "text.disabled", fontSize: 19 }} />
-                </Paper>
-              ))}
-            </Stack>
-          )}
-
-          <Button
-            fullWidth
-            variant="outlined"
-            startIcon={<AddRounded />}
-            onClick={() => onConnect("连接信息源")}
-            className="connect-source-button"
-          >
-            连接信息源
-          </Button>
-          <LocalSources onSelect={onSelect} />
-          <Box className="prototype-note">
-            <Typography className="prototype-note-title">来源与证据</Typography>
-            <Typography className="prototype-note-text">
-              搜索摘要只用于发现候选页面，不等于已核验的证据。重要结论仍需获取原文并检查具体出处。
-            </Typography>
-          </Box>
+          {searchState === "idle" && <>
+            <Typography variant="body2" color="text.secondary" sx={{mb:1.5}}>选择已获取的资料提问。也可以在中间输入问题，搜索新的公开页面。</Typography>
+            <Button fullWidth variant="outlined" startIcon={<LibraryBooksOutlined/>} onClick={()=>onRead()}>选择资料研读</Button>
+          </>}
+          <LocalSources onSelect={onSelect} onRead={id=>onRead([id])}/>
+          <Button size="small" startIcon={<AddRounded />} onClick={() => onConnect("连接信息源")}
+            sx={{mt:1}}>连接信息源</Button>
         </Box>
       )}
 
@@ -546,7 +497,7 @@ function SourcePanel({
       {tab === "comparison" && <ComparisonPanel workspace={comparison} requirements={requirements.confirmed} />}
 
       {tab === "artifacts" && <Stack spacing={1.5}>
-        <BriefLibrary w={brief}/>
+        <BriefLibrary w={brief} onRead={()=>onRead()}/>
         <Divider/>
         <Stack spacing={0.75}>
           <Typography variant="subtitle2">机会对比表</Typography>
@@ -557,24 +508,11 @@ function SourcePanel({
         </Stack>
       </Stack>}
 
-      <Divider sx={{ my: 2.2 }} />
-      <Typography className="panel-section-title" sx={{ mb: 1.1 }}>工作原则</Typography>
-      <Stack spacing={1.25}>
-        <Stack direction="row" spacing={1.1} sx={{ alignItems: "flex-start" }}>
-          <Box className="principle-dot" />
-          <Box>
-            <Typography className="principle-title">保留未知</Typography>
-            <Typography className="principle-description">信息不足时，不把未知直接当成不符合。</Typography>
-          </Box>
-        </Stack>
-        <Stack direction="row" spacing={1.1} sx={{ alignItems: "flex-start" }}>
-          <Box className="principle-dot" />
-          <Box>
-            <Typography className="principle-title">证据可追溯</Typography>
-            <Typography className="principle-description">重要结论可以回到来源和原文位置。</Typography>
-          </Box>
-        </Stack>
-      </Stack>
+      <Divider sx={{my:2}}/>
+      <WorkspaceControls requirements={requirements} comparison={comparison} onRestore={onRestoreWorkspace}
+        discovery={{results:searchResults,selected:selectedSearchIds,meta:searchMeta,acquired:batchResults.flatMap(item=>
+          item.source && (item.status==="done" || item.status==="extraction-failed") ?
+            [{title:item.title,url:item.url,status:item.status,source:item.source}] : [])}}/>
     </Box>
   );
 }
@@ -605,6 +543,15 @@ export default function App() {
     if (isMobile) setMobileSourcesOpen(true);
   };
   const [messages, setMessages] = useState<Message[]>([]);
+  const [study,setStudy]=useState<StudySelection|null>(null);
+  const [recent,setRecent]=useState<ReturnType<typeof restoreCheckpoint>|null>(null);
+  const [includeCriteria,setIncludeCriteria]=useState(true);
+  const activeCriteria=includeCriteria?requirements.confirmed.filter(r=>r.importance!=="unresolved"):[];
+  const defaultQuestion=composer.trim() || requirements.text.trim() || messages.find(m=>m.role==="user")?.content || "";
+  function readSources(ids=comparison.selected,question=defaultQuestion,format=requirements.proposal?.plan?.format) {
+    setStudy({question,versionIds:ids,format:format && format!=="comparison"?format:"answer"});
+    void comparison.refresh();
+  }
   const [sourceDialog, setSourceDialog] = useState("");
   const [selectedSource, setSelectedSource] = useState<SelectedSource | null>(null);
   const [searchConfirmOpen, setSearchConfirmOpen] = useState(false);
@@ -615,20 +562,27 @@ export default function App() {
   useEffect(() => () => { activeSearch.current?.abort(); activeBatch.current?.abort(); }, []);
 
   const navigate = (value: string) => {
-    setActiveNav(value);
+    setActiveNav(value==="saved"?"saved":"workspace");
     setMobileNavOpen(false);
     if (value==="saved") { reveal("artifacts"); return; }
+    if (value==="library") {readSources();return;}
+    if (value==="recent") {
+      try {
+        const raw=localStorage.getItem(CHECKPOINT_KEY);
+        setRecent(raw?restoreCheckpoint(JSON.parse(raw)):null);
+      } catch {setRecent(null);}
+    }
     if (value !== "workspace") {
       setSourceDialog(
         value === "recent" ? "最近对话" :
-        value === "archive" ? "归档" :
-        value === "projects" ? "项目空间" :
-        value === "settings" ? "设置" : "使用帮助",
+        value === "settings" ? "工作区设置" : "使用帮助",
       );
     }
   };
 
   const newConversation = () => {
+    if (brief.dirty && !window.confirm("还有未保存的成果。要放弃草稿并新建对话吗？")) return;
+    brief.reset();setStudy(null);
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
     requirements.reset();
     comparison.reset();
@@ -679,25 +633,25 @@ export default function App() {
     setMessages([
       { id: Date.now(), role: "user", content: goal },
       { id: Date.now()+1, role: "assistant", task: true,
-        content: "已启动信息任务。先确认你在意的条件，再搜索公开来源或使用已保存的资料。比较完成后可以生成简报。" },
+        content: "已启动信息任务。可以直接问已有资料，也可以先搜索。要比较不同选择时，再确认你在意的条件。" },
     ]);
     setContextTab("requirements");
     setSourcesVisible(true);
-    if (isMobile) setMobileSourcesOpen(true);
     void requirements.generate(goal);
     void comparison.refresh();
   };
 
   const openRequirements = () => {
-    if (composer.trim()) requirements.editText(composer.trim());
+    if (composer.trim()) requirements.editText([requirements.text.trim(),composer.trim()].filter((v,i,list)=>v && list.indexOf(v)===i).join("\n\n"));
     setContextTab("requirements");
     setSourcesVisible(true);
     if (isMobile) setMobileSourcesOpen(true);
   };
 
-  const requestSearchConfirmation = (input?: string) => {
+  const requestSearchConfirmation = (input?: string,withCriteria=true) => {
     const query = (input ?? composer).trim();
     if (query.length < 2 || searchState === "loading") return;
+    setIncludeCriteria(withCriteria);
     setEditingSearch(false);
     setPendingSearchQuery(query);
     setSearchConfirmOpen(true);
@@ -710,7 +664,8 @@ export default function App() {
       startInformationTask(content);
       return;
     }
-    requestSearchConfirmation(content);
+    if (comparison.selected.length) readSources(comparison.selected,content);
+    else requestSearchConfirmation(content);
   };
 
   const searchPublicSources = async (taskQuery?: string) => {
@@ -739,7 +694,7 @@ export default function App() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           query,
-          confirmedRequirements: requirements.confirmed.filter(r=>r.importance!=="unresolved"),
+          confirmedRequirements: activeCriteria,
           limit: 8,
         }),
       });
@@ -862,8 +817,30 @@ export default function App() {
     else setSourcesVisible((visible) => !visible);
   };
 
+  const home=messages.length===0;
+  const plan=requirements.proposal?.plan;
+  const questionBox=<Paper variant="outlined" className={home?"composer-card":"composer-card conversation-composer"}>
+    <TextField inputRef={composerRef} fullWidth multiline minRows={2} maxRows={6} variant="standard"
+      placeholder={home?"例如：我想找图书借阅规则，核对续借时间……":"补充条件，或描述下一轮检索目标……"}
+      value={composer} onChange={e=>setComposer(e.target.value)}
+      onKeyDown={e=>{
+        if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {e.preventDefault();sendMessage();}
+      }}
+      slotProps={{input:{disableUnderline:true},htmlInput:{"aria-label":"你的问题",maxLength:8000}}}/>
+    <Stack direction="row" className="question-actions" useFlexGap sx={{gap:0.5,mt:1,alignItems:"center",flexWrap:"wrap"}}>
+      <Button size="small" onClick={()=>readSources()}>问已有资料</Button>
+      <Button size="small" disabled={composer.trim().length<2||composer.trim().length>4000||searchState==="loading"}
+        onClick={()=>requestSearchConfirmation()}>搜索公开来源</Button>
+      <Button size="small" onClick={openRequirements}>帮我明确需求</Button>
+      {home && <Button variant="contained" size="small" endIcon={<ArrowUpwardRounded/>} sx={{ml:"auto"}}
+        aria-label="开始研究，启动信息任务" disabled={!composer.trim() || requirements.loading || comparison.loading}
+        onClick={()=>startInformationTask()}>开始研究</Button>}
+    </Stack>
+  </Paper>;
+
   const sidebar = (
     <Sidebar
+      brief={brief}
       activeNav={activeNav}
       onNavigate={navigate}
       onNewConversation={newConversation}
@@ -901,140 +878,39 @@ export default function App() {
               </IconButton>
             )}
             <Box sx={{ minWidth: 0 }}>
-              <Typography className="topbar-title">工作台</Typography>
-              <Typography className="topbar-subtitle">把信息整理成可以判断的依据</Typography>
+              <Typography className="topbar-title">{isMobile?"Campus Lumen":home?"新对话":"当前任务"}</Typography>
             </Box>
           </Stack>
           <Stack direction="row" spacing={0.8} sx={{ alignItems: "center" }}>
-            <Chip size="small" label="Preview" className="preview-chip" />
-            <Tooltip title="搜索">
-              <IconButton aria-label="搜索" onClick={() => composerRef.current?.focus()}>
-                <SearchRounded />
-              </IconButton>
-            </Tooltip>
             <Tooltip title="当前工作区信息">
               <IconButton aria-label="切换信息源面板" onClick={openSourcePanel}>
                 <SourceOutlined />
               </IconButton>
             </Tooltip>
-            <Avatar className="topbar-avatar">U</Avatar>
+
           </Stack>
         </Box>
 
         <Box className={sourcesVisible ? "workspace-content" : "workspace-content no-sources"}>
           <Box className="center-column">
-            <Stack direction="row" spacing={1} className="breadcrumb" sx={{ alignItems: "center" }}>
-              <Typography>工作空间</Typography>
-              <ChevronRightRounded sx={{ fontSize: 15 }} />
-              <Typography color="text.primary">{messages.length?"当前任务":"新对话"}</Typography>
-            </Stack>
-
-            {messages.length === 0 ? (
+            {home ? (
               <Box className="welcome-area">
-                <Box className="welcome-kicker">
-                  <BrandMark />
-                  <Typography>从探索开始，不必先有完整答案</Typography>
-                </Box>
-                <Typography variant="h1" className="welcome-title">
-                  让信息主动找到你。
-                </Typography>
-                <Typography className="welcome-subtitle">
-                  说说你正在寻找什么。我们会逐步澄清目标、发现信息来源，再把证据和不确定性整理清楚。
-                </Typography>
-
-                <Paper variant="outlined" className="composer-card">
-                  <TextField
-                    inputRef={composerRef}
-                    fullWidth
-                    multiline
-                    minRows={2}
-                    maxRows={6}
-                    variant="standard"
-                    placeholder="例如：我想找适合本科生的暑期科研机会……"
-                    value={composer}
-                    onChange={(event) => setComposer(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
-                        event.preventDefault();
-                        sendMessage();
-                      }
-                    }}
-                    slotProps={{ input: { disableUnderline: true } }}
-                  />
-                  <Stack direction="row" sx={{ mt: 1.5, alignItems: "center", justifyContent: "space-between" }}>
-                    <Stack direction="row" spacing={0.8} useFlexGap sx={{ flexWrap: "wrap" }}>
-                      <Tooltip title="先通过简短问题明确目标与约束" describeChild>
-                        <Chip
-                          icon={<AutoAwesomeRounded />}
-                          label="帮我明确需求"
-                          aria-label="帮我明确需求"
-                          onClick={openRequirements}
-                          className="composer-action-chip"
-                        />
-                      </Tooltip>
-                      <Tooltip title="允许后续连接经授权的信息来源">
-                        <Chip
-                          icon={<SourceOutlined />}
-                          label="信息来源"
-                          onClick={openSourcePanel}
-                          className="composer-action-chip"
-                        />
-                      </Tooltip>
-                      <Tooltip title="搜索前可检查将发送给外部搜索服务的任务描述和已确认条件。请勿包含个人敏感信息。">
-                        <span>
-                          <Button
-                            size="small"
-                            startIcon={<SearchRounded />}
-                            disabled={composer.trim().length < 2 || composer.trim().length > 4000 || searchState === "loading"}
-                            onClick={() => requestSearchConfirmation()}
-                            className="composer-action-button"
-                            aria-label="搜索公开来源"
-                          >
-                            搜索公开来源
-                          </Button>
-                        </span>
-                      </Tooltip>
-                    </Stack>
-
-                  </Stack>
-                </Paper>
-                <Stack direction="row" useFlexGap sx={{mt:1,flexWrap:"wrap",alignItems:"center",gap:1}}>
-                  <Button variant="contained" disabled={!composer.trim() || composer.trim().length > 8000 || requirements.loading || comparison.loading} onClick={() => startInformationTask()}>启动信息任务</Button>
-                  <Typography variant="caption" color="text.secondary">将目标发送给模型并加载此前保存的候选资料；不会自动搜索外部网站。</Typography>
+                <Stack className="home-heading" direction="row" sx={{alignItems:"center",gap:1}}>
+                  <BrandMark/>
+                  <Typography variant="h1" className="welcome-title">让信息主动找到你。</Typography>
                 </Stack>
-                <Typography className="search-privacy-note">搜索前会展示即将发送给外部搜索服务的任务描述和已确认条件。当前默认不启用 AI 查询扩展；未确认条件不会参与检索。</Typography>
-
-                <Stack direction="row" className="suggestion-heading" sx={{ alignItems: "center", justifyContent: "space-between" }}>
-                  <Typography className="suggestion-title">可以从这些方向开始</Typography>
-                  <Typography className="suggestion-caption">示例问题</Typography>
-                </Stack>
-                <Box className="prompt-grid">
-                  {promptCards.map((card) => (
-                    <Paper
-                      key={card.title}
-                      variant="outlined"
-                      className="prompt-card"
-                      onClick={() => fillPrompt(card.prompt)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") fillPrompt(card.prompt);
-                      }}
-                    >
-                      <Box className="prompt-card-icon">{card.icon}</Box>
-                      <Typography className="prompt-card-title">{card.title}</Typography>
-                      <Typography className="prompt-card-description">{card.description}</Typography>
-                      <ChevronRightRounded className="prompt-card-arrow" />
-                    </Paper>
-                  ))}
-                </Box>
-
-                <Box className="principle-strip">
-                  <AutoAwesomeRounded sx={{ fontSize: 18, color: "primary.main" }} />
-                  <Typography>
-                    不确定的信息会被保留下来。你可以随时补充条件、改变方向或打断当前任务。
-                  </Typography>
-                </Box>
+                {questionBox}
+                <Typography className="search-privacy-note">按回车开始研究，将问题交给模型梳理。联网检索前会请你确认。</Typography>
+                {brief.active && <Button sx={{mt:2}} onClick={()=>brief.show(brief.active!)}>
+                  {brief.dirty?"继续编辑":"打开"}{briefType(brief.active)} · {brief.active.goal.slice(0,30)}
+                </Button>}
+                <List disablePadding className="example-list" aria-label="示例问题">
+                  {examples.map(example=><ListItemButton key={example.title} onClick={()=>fillPrompt(example.prompt)}>
+                    <ListItemIcon>{example.icon}</ListItemIcon>
+                    <ListItemText primary={example.title} secondary={example.description}/>
+                    <ChevronRightRounded fontSize="small" color="action"/>
+                  </ListItemButton>)}
+                </List>
               </Box>
             ) : (
               <Box className="conversation-area">
@@ -1047,69 +923,51 @@ export default function App() {
                         className={message.role === "user" ? "message-bubble user-message" : "message-bubble assistant-message"}
                       >
                         <Typography>{message.content}</Typography>
-                        {message.role === "assistant" && (message.task || message.search) && (
-                          <Typography className="message-footnote">{message.task ? "信息任务 · 需求与资料准备" : "公开来源检索 · 搜索摘要尚待全文核验"}</Typography>
-                        )}
+
                       </Paper>
                     </Stack>
                   ))}
                 </Stack>
-                {messages.some(m => m.task) && <Paper variant="outlined" sx={{p:2,mt:2}}>
-                  <Typography variant="subtitle1">{brief.canOpportunity || brief.canSource ? "比较已完成，可以生成简报" :
-                    batchLoading ? "正在获取全文，完成后可比较" : batchResults.some(item=>item.source) ? "选择资料或具体机会进行比较" :
-                    searchResults.length ? "挑选与你相关的来源" : requirements.confirmed.length ? "核对后搜索公开资料" : "先确认需求，再开始查找"}</Typography>
-                  <Typography variant="body2">需求理解：{requirements.loading ? "进行中" : requirements.confirmed.length ? requirements.confirmed.length + " 项已确认" : requirements.proposal ? "建议待确认" : requirements.error ? "未完成，可手动补充" : "待补充"}；公开资料：{comparison.refreshing ? "加载中" : comparison.error && !comparison.sources.length ? "加载或比较未完成" : comparison.sources.length + " 份"}。{searchResults.length>0 && "检索候选 "+searchResults.length+" 条。"}</Typography>
-                  <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",mt:1}}>
+                {(messages.some(m=>m.task) || searchResults.length>0) && <Stack spacing={1.5}>
+                  {plan && <Box>
+                    <Typography variant="subtitle1" component="h2">{requirements.proposal?.goal}</Typography>
+                    <Typography>{plan.approach}</Typography>
+                  </Box>}
+                  {requirements.proposal?.questions.length && !searchResults.length ?
+                    <Button sx={{textAlign:"left",alignSelf:"flex-start",p:0}} onClick={()=>reveal("requirements")}>
+                      {requirements.proposal.questions[0]}　补充回答
+                    </Button> : null}
+                  <Typography variant="body2" color="text.secondary" role="status">
+                    {requirements.loading?"需求理解：进行中":requirements.confirmed.length?requirements.confirmed.length+" 项条件已确认":
+                      requirements.error?"可直接检索或手动补充条件":""}
+                    {(requirements.loading||requirements.confirmed.length>0||requirements.error)?" · ":""}
+                    公开资料：{comparison.refreshing?"加载中":comparison.error && !comparison.sources.length?"未能读取":comparison.sources.length+" 份"}
+                    {batchLoading?" · 正在获取全文":batchResults.some(item=>item.source)?" · 本次已获取 "+batchResults.filter(item=>item.source).length+" 份":""}
+                  </Typography>
+                  <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap"}}>
                     {searchResults.length>0 && <Button size="small" variant="outlined" onClick={()=>reveal("sources")}>挑选来源并获取全文</Button>}
-                    <Button size="small" onClick={() => {setContextTab("requirements");setSourcesVisible(true);if(isMobile)setMobileSourcesOpen(true);}}>确认需求</Button>
-                    <Button size="small" disabled={searchState === "loading" || requirements.loading || requirements.text.trim().length < 2 || requirements.text.length > 4000} onClick={() => requestSearchConfirmation(requirements.text)}>搜索本任务公开来源</Button>
-                    <Button size="small" onClick={() => {setContextTab("comparison");setSourcesVisible(true);if(isMobile)setMobileSourcesOpen(true);}}>选择候选并比较</Button>
-                    <Typography variant="caption" color="text.secondary">搜索前会展示本次将发送的描述和已确认条件；未确认条件不会参与检索。</Typography>
-                    {(requirements.loading || comparison.loading) && <Button size="small" onClick={() => {requirements.cancel();comparison.cancel();}}>停止分析</Button>}
+                    {comparison.selected.length>0 && <Button variant="contained" size="small" onClick={()=>readSources()}>研读所选资料</Button>}
+                    {requirements.text.trim().length>=2 && <Button variant={searchResults.length?"text":"contained"} size="small"
+                      disabled={searchState==="loading" || requirements.loading}
+                      onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>搜索本任务公开来源</Button>}
+                    {requirements.proposal && <Button size="small" onClick={()=>reveal("requirements")}>确认需求</Button>}
+                    {(comparison.selected.length>0||requirements.confirmed.length>0||plan?.format==="comparison") &&
+                      <Button size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
+                    {(requirements.loading || comparison.loading) && <Button size="small" onClick={()=>{requirements.cancel();comparison.cancel();}}>停止分析</Button>}
                   </Stack>
-                </Paper>}
+                </Stack>}
                 {(brief.canOpportunity || brief.canSource || brief.active) && <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",gap:1,mt:1}}>
                   {brief.canOpportunity && <Button variant="contained" onClick={()=>brief.create("opportunity")}>生成机会简报</Button>}
                   {brief.canSource && <Button variant="outlined" onClick={()=>brief.create("source")}>生成资料简报</Button>}
-                  {brief.active && <Button onClick={()=>brief.show(brief.active!)}>打开简报并追问</Button>}
+                  {brief.active && <Button onClick={()=>brief.show(brief.active!)}>打开{briefType(brief.active)}并追问</Button>}
                 </Stack>}
-                <Paper variant="outlined" className="composer-card conversation-composer">
-                  <TextField
-                    inputRef={composerRef}
-                    fullWidth
-                    multiline
-                    minRows={2}
-                    maxRows={5}
-                    variant="standard"
-                    placeholder="补充条件，或描述下一轮检索目标……"
-                    value={composer}
-                    onChange={(event) => setComposer(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
-                        event.preventDefault();
-                        sendMessage();
-                      }
-                    }}
-                    slotProps={{ input: { disableUnderline: true } }}
-                  />
-                  <Stack direction="row" sx={{ mt: 1, alignItems: "center", justifyContent: "space-between" }}>
-                    <Button size="small" onClick={openRequirements}>帮我明确需求</Button>
-                    <Tooltip title="搜索前可检查将发送给外部搜索服务的任务描述和已确认条件。请勿包含个人敏感信息。">
-                      <span>
-                        <Button size="small" startIcon={<SearchRounded />} disabled={composer.trim().length < 2 || composer.trim().length > 4000 || searchState === "loading"} onClick={() => requestSearchConfirmation()}>
-                          搜索公开来源
-                        </Button>
-                      </span>
-                    </Tooltip>
-
-                  </Stack>
-                </Paper>
+                {questionBox}
               </Box>
             )}
 
             <Box className="main-footer">
               <Typography>Campus Lumen 是独立开发中的信息工作台原型，并非学校官方服务。</Typography>
-              <Typography>原型阶段 · 示例交互与数据不代表实时检索结果</Typography>
+
             </Box>
           </Box>
 
@@ -1126,14 +984,14 @@ export default function App() {
                 searchMeta={searchMeta}
                 requirements={requirements}
                 comparison={comparison}
-                brief={brief} onRestoreWorkspace={restoreWorkspaceView}
+                brief={brief} onRead={readSources} onRestoreWorkspace={restoreWorkspaceView}
                 selectedSearchIds={selectedSearchIds}
                 batchResults={batchResults}
                 batchLoading={batchLoading}
                 batchError={batchError}
                 onToggleSearchResult={toggleSearchResult}
                 onAnalyzeSelectedSources={analyzeSelectedSources}
-                onStopSearch={stopSearch} onSearchTask={()=>requestSearchConfirmation(requirements.text)}
+                onStopSearch={stopSearch} onSearchTask={()=>requestSearchConfirmation(requirements.proposal?.plan?.publicQuery??requirements.text)}
                 onCancelBatch={() => {activeBatch.current?.abort();setBatchLoading(false);setBatchError("已请求取消；服务端已完成保存的快照会保留。");}}
               />
             </Box>
@@ -1163,18 +1021,28 @@ export default function App() {
           searchMeta={searchMeta}
                 requirements={requirements}
                 comparison={comparison}
-                brief={brief} onRestoreWorkspace={restoreWorkspaceView}
+                brief={brief} onRead={readSources} onRestoreWorkspace={restoreWorkspaceView}
                 selectedSearchIds={selectedSearchIds}
                 batchResults={batchResults}
                 batchLoading={batchLoading}
                 batchError={batchError}
                 onToggleSearchResult={toggleSearchResult}
                 onAnalyzeSelectedSources={analyzeSelectedSources}
-                onStopSearch={stopSearch} onSearchTask={()=>requestSearchConfirmation(requirements.text)}
+                onStopSearch={stopSearch} onSearchTask={()=>requestSearchConfirmation(requirements.proposal?.plan?.publicQuery??requirements.text)}
                 onCancelBatch={() => {activeBatch.current?.abort();setBatchLoading(false);setBatchError("已请求取消；服务端已完成保存的快照会保留。");}}
         />
       </Drawer>
 
+      {study && <StudyDialog initial={study} sources={comparison.sources} refreshing={comparison.refreshing}
+        failed={!!comparison.error && !comparison.sources.length} onRefresh={()=>void comparison.refresh()}
+        onClose={()=>setStudy(null)} onSearch={query=>{setStudy(null);requestSearchConfirmation(query,false);}}
+        onPreview={source=>setSelectedSource({kind:"local",source:{...source,kind:"public-discovery",characters:0}})}
+        onReady={result=>{
+          if (!brief.show(result,true)) return;
+          setStudy(null);
+          setMobileSourcesOpen(false);
+          if (composer.trim()===result.goal) setComposer("");
+        }}/>}
       <OpportunityDialog onBrief={brief.canOpportunity?()=>brief.create("opportunity"):undefined}
         briefError={brief.error} sources={comparison.sources} requirements={requirements.confirmed} workspace={comparison.opportunities} selected={comparison.selected} onOpenSnapshot={(source,evidence)=>setSelectedSource({
         kind:"local",source:{versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0},
@@ -1200,24 +1068,31 @@ export default function App() {
                 <Button size="small" onClick={()=>setEditingSearch(true)}>编辑检索描述</Button>
               </Box>}
             {pendingSearchQuery.trim().length>4000 && <Alert severity="info">请编辑检索描述，将其精简到 4000 字以内。</Alert>}
-            {requirements.confirmed.filter(r=>r.importance!=="unresolved").length>12 && <Alert severity="info">请先把参与检索的条件精简到 12 项以内。</Alert>}
+            {activeCriteria.length>12 && <Alert severity="info">请先把参与检索的条件精简到 12 项以内。</Alert>}
+            {requirements.confirmed.some(r=>r.importance!=="unresolved") && <FormControlLabel
+              control={<Checkbox checked={includeCriteria} onChange={e=>setIncludeCriteria(e.target.checked)}/>}
+              label="附上当前任务已确认的条件"/>}
             <Typography variant="subtitle2">参与检索的已确认条件</Typography>
-            {requirements.confirmed.filter(item=>item.importance!=="unresolved").length ? requirements.confirmed.filter(item=>item.importance!=="unresolved").map(item=>
+            {activeCriteria.length ? activeCriteria.map(item=>
               <Typography key={item.id} variant="body2">{item.importance === "hard" ? "硬性条件" : "偏好"}：{item.description}</Typography>
-            ) : <Typography variant="body2" color="text.secondary">尚无已确认条件，本轮仅按任务描述检索。</Typography>}
+            ) : <Typography variant="body2" color="text.secondary">本轮仅按上述文字检索。</Typography>}
             <Typography variant="caption" color="text.secondary">标记为“待确认/未知”的建议不会发送。检索命中不代表来源满足条件；请勿提交个人敏感信息。</Typography>
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={()=>setSearchConfirmOpen(false)}>返回编辑</Button>
-          <Button variant="contained" disabled={pendingSearchQuery.trim().length<2 || pendingSearchQuery.trim().length>4000 || requirements.confirmed.filter(r=>r.importance!=="unresolved").length>12} onClick={()=>{
+          <Button variant="contained" disabled={pendingSearchQuery.trim().length<2 || pendingSearchQuery.trim().length>4000 || activeCriteria.length>12} onClick={()=>{
             const query=pendingSearchQuery;setSearchConfirmOpen(false);setPendingSearchQuery("");void searchPublicSources(query);
           }}>确认并搜索</Button>
         </DialogActions>
       </Dialog>
       {brief.open && brief.active && <BriefReader key={brief.active.id} w={brief} brief={brief.active}
-        onSearch={query=>{comparison.setOpen(false);comparison.opportunities.setOpen(false);requestSearchConfirmation(query);}}
-        onAdjust={()=>{comparison.setOpen(false);comparison.opportunities.setOpen(false);reveal("requirements");}}
+        onSearch={query=>{comparison.setOpen(false);comparison.opportunities.setOpen(false);requestSearchConfirmation(query,false);}}
+        onAdjust={()=>{
+          comparison.setOpen(false);comparison.opportunities.setOpen(false);
+          if (brief.active?.reading) readSources(briefSources(brief.active).map(s=>s.member.source.versionId),brief.active.goal,brief.active.reading.format);
+          else reveal("requirements");
+        }}
         onOpen={(source,evidence)=>setSelectedSource({kind:"local",source:{
           versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0,
         },...(evidence?{focusEvidence:evidence}:{})})}/>}
@@ -1230,7 +1105,20 @@ export default function App() {
           </IconButton>
         </DialogTitle>
         <DialogContent dividers>
-          {sourceDialog==="创建：机会对比表"? <Stack spacing={1.5}>
+          {sourceDialog==="最近对话"? <Stack spacing={1.5}>
+            {messages.length>0 && <Button variant="outlined" onClick={()=>setSourceDialog("")} sx={{textAlign:"left",justifyContent:"flex-start"}}>
+              返回当前对话 · {messages[0]?.content.slice(0,70)}
+            </Button>}
+            {recent ? <>
+              <Typography variant="subtitle2">本机保存于 {new Date(recent.savedAt).toLocaleString("zh-CN")}</Typography>
+              <Typography>{recent.requirement.text || recent.discovery?.meta?.queries[0]?.query || "已保存的任务"}</Typography>
+              <Button variant="contained" onClick={()=>{
+                requirements.restore(recent.requirement);comparison.restore(recent.comparison);
+                restoreWorkspaceView(recent.requirement.text,recent.discovery,!!recent.comparison.results.length||!!recent.comparison.opportunity);
+              }}>继续上次保存的任务</Button>
+            </> : <Typography>当前浏览器还没有可恢复的任务。在工作区选择「保存工作区」，下次就能从这里继续。</Typography>}
+            <Button onClick={()=>{setSourceDialog("");reveal("artifacts");}}>查看已保存的成果</Button>
+          </Stack> : sourceDialog==="创建：机会对比表"? <Stack spacing={1.5}>
             <Typography>选择两份资料，再按你已确认的条件比较。有多个岗位时，可先识别并选择具体岗位。</Typography>
             <Button variant="contained" onClick={()=>{setSourceDialog("");reveal("comparison");if (!comparison.sources.length) void comparison.refresh();}}>选择候选并比较</Button>
           </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
@@ -1251,13 +1139,16 @@ export default function App() {
               <Typography variant="body2" color="text.secondary">由 API 服务环境变量 CAMPUS_LUMEN_SEARCH_PLANNER 控制。当前建议保持 0；如需实验，可在本机 .env 显式改为 1 并重启 API，再用同一组任务复测质量与成本。</Typography>
             </Box>
           </Stack> : <Stack spacing={1.5}>
-            <Chip label="原型占位" size="small" className="preview-chip" sx={{ alignSelf: "flex-start" }} />
-            <Typography variant="body2">
-              这一部分尚未接入持久化或真实服务。后续会复用成熟组件，并在连接信息源前明确授权范围、数据用途和撤销方式。
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              当前可以继续使用已接通的需求、搜索、全文获取和候选比较流程；不会在此处请求或保存你的账号凭据。
-            </Typography>
+            {sourceDialog==="连接信息源" ? <>
+              <Typography>可以读取本机已保存的公开快照，或检索新的公开页面。暂不支持登录私人账号。</Typography>
+              <Typography variant="body2" color="text.secondary">不会在此处请求或保存你的账号凭据。检索前可以编辑将要发送的内容。</Typography>
+              <Button variant="outlined" onClick={()=>{setSourceDialog("");readSources();}}>选择已有资料</Button>
+              <Button onClick={()=>{setSourceDialog("");setMobileSourcesOpen(false);composerRef.current?.focus();}}>回到输入框查找来源</Button>
+            </> : <>
+              <Typography>有具体问题时，输入问题后点「问已有资料」。选择资料和成果形式，点生成按钮就能得到带原文编号的答复。</Typography>
+              <Typography>还没有材料时，点「搜索公开来源」并确认检索词。勾选想读的页面，获取全文后就能研读。</Typography>
+              <Typography>需要筛选和比较时，点「开始研究」梳理需求，在工作区确认条件，再选「比较」。保存的成果可从「已保存」打开。</Typography>
+            </>}
           </Stack>}
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>

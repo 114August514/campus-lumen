@@ -1,3 +1,5 @@
+import { readDocuments } from "../ai/research";
+import type { Researcher } from "../research";
 import { answerBrief, authorBrief, type BriefResponder, type BriefAuthor } from "../ai/brief";
 import { scopeReceipts } from "./scope-receipts";
 import { proposeScopedMatches, type OpportunityAssessor } from "../ai/opportunity-assessment";
@@ -23,6 +25,7 @@ const contentProvider = process.env.EXA_API_KEY?.trim()
   : undefined;
 const sourceStore = new FileSourceStore(process.env.CAMPUS_LUMEN_SOURCE_STORE);
 
+let researcher:Researcher|undefined;
 let briefAuthor:BriefAuthor|undefined;
 let briefResponder: BriefResponder | undefined;
 let candidateAnalyzer: CandidateAnalyzer | undefined;
@@ -33,6 +36,7 @@ let intentAnalyzer: ((text: string, signal?: AbortSignal) => Promise<IntentPropo
 let searchPlanner: SearchPlanner | undefined;
 try {
   const { model } = configuredModel();
+  researcher=(input,signal)=>readDocuments(model,input,signal);
   briefAuthor=(input,signal)=>authorBrief(model,input,signal);
   briefResponder=(input,signal)=>answerBrief(model,input,signal);
   candidateAnalyzer = (source, requirements, signal) => assessCandidate(model, source, requirements, signal);
@@ -54,6 +58,7 @@ const app = createApp({
   ...(contentProvider ? { contentProvider } : {}),
   sourceStore,
   comparisonSources: sourceStore,
+  ...(researcher ? {researcher} : {}),
   ...(briefAuthor ? {briefAuthor} : {}),
   ...(briefResponder ? {briefResponder} : {}),
   ...(candidateAnalyzer ? { candidateAnalyzer } : {}),

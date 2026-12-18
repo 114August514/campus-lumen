@@ -28,6 +28,13 @@ describe("intent proposals", () => {
     }
     expect(() => groundIntentDraft(text, { ...draft, questions: ["1", "2", "3", "4"] })).toThrow();
   });
+  test("a public research proposal stays editable and creates no conditions",()=>{
+    const plan={publicQuery:"图书馆 开放时间",approach:"先查馆方公告中的日期和校区。",format:"answer" as const};
+    const result=groundIntentDraft("开放时间？",{goal:"核对时间",suggestions:[],questions:[],plan});
+    expect(result.plan).toEqual(plan);
+    expect(result.suggestions).toEqual([]);
+    expect(groundIntentDraft(text,draft).plan).toBeUndefined();
+  });
   test("deduplicates suggestions and questions", () => {
     const result = groundIntentDraft(text, { ...draft, suggestions: [draft.suggestions[0], draft.suggestions[0]], questions: ["a", "a"] });
     expect(result.suggestions).toHaveLength(1);

@@ -2,10 +2,12 @@
 
 ## 1. Visual Theme & Atmosphere
 
-One focused workspace for checking a decision. Keep the existing MUI home
+One workspace for exploring an open question, organizing information or checking a decision. Keep the MUI home
 and open a calm, full-screen reader from either comparison. Sources,
 reading and a grounded follow-up remain adjacent. Retain the original
-independent brand.
+independent brand. The canonical open compass in public/campus-lumen-mark.svg
+is shared by the home, navigation, favicon and future deck. Keep its #0969DA.
+Institutional marks and V1 UI code are outside the design system.
 
 ## 2. Color
 
@@ -44,7 +46,7 @@ For synthesis, lead with one paragraph answering the decision, then
 a native MUI Table with sticky column labels and a pinned criterion.
 Citations sit in the cell they support. Give the table an expanded
 reading mode and keep prioritized actions within one scroll.
-One surface per pane. Row-level separators inside. Use MUI icons only.
+One surface per pane. Row-level separators inside. Use MUI action icons and the original Campus Lumen compass for brand marks.
 Primary actions save locally or ask explicitly. Keep secondary downloads
 and returning to the task visible. A local saved brief is distinct from a
 workspace checkpoint.
@@ -69,3 +71,14 @@ No fake rows, example judgments, dead primary actions, logos borrowed from
 Google or a university, gradients, KPI scores, nested card walls, raw
 identifiers as document titles, hidden off-screen actions or dashboard
 navigation that loses an unfinished draft.
+
+
+**Open questions**
+
+Keep the same typography and source reader. Start with a centered,
+768 px maximum question area using a softly tinted 24 px radius input and
+a 16 px horizontal inset. Use a clear primary action, independent public
+search and the existing material selector. Show policy lookup, cross-source
+organization and option comparison together. Use concise file-like example
+rows and contextual actions. Never force a ranking, application form or
+decision recommendation onto a simple question.

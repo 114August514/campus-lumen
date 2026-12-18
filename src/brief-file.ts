@@ -1,4 +1,4 @@
-import { Brief, briefSources, choiceStatus, importanceLabels, nextSteps, referenceId, statusLabels, synthesisInputs, validSynthesis, validAnswer } from "./brief";
+import { Brief, briefType, briefSources, choiceStatus, importanceLabels, nextSteps, referenceId, statusLabels, synthesisInputs, validSynthesis, validAnswer } from "./brief";
 
 const LIBRARY="campus-lumen.saved-briefs.v1";
 type StoragePort=Pick<Storage,"getItem"|"setItem">;
@@ -11,6 +11,7 @@ export function loadBriefs(storage:StoragePort) {
       const request=synthesisInputs(brief,brief.goal);
       if (!request.success || !validSynthesis(brief.synthesis,request.data)) throw new Error("Invalid saved analysis");
     }
+    if (brief.reading && !validAnswer(brief.reading.answer,contexts)) throw new Error("Invalid saved answer");
     if (!brief.turns.every(t=>validAnswer(t.answer,contexts))) throw new Error("Invalid saved citations");
   }
   return saved;
@@ -35,9 +36,21 @@ function plain(value:string) {
 
 export function briefMarkdown(brief:Brief) {
   const sources=briefSources(brief);
-  const lines=["# 研究简报","",plain(brief.goal)||"我的选择","",
-    (brief.mode==="source"?"资料级比较":"机会级评估")+" · "+brief.createdAt.slice(0,10),
-    "以下判断来自评估时的资料，仅供核对。未知条件无法证明符合或不符合。",""];
+  const lines=["# "+briefType(brief),"",plain(brief.goal)||"我的选择",""];
+  if (brief.reading) {
+    const {answer,format}=brief.reading;
+    lines.push(brief.createdAt.slice(0,10)+" 生成 · 根据 "+sources.length+" 份公开快照整理","");
+    for (const [i,p] of answer.passages.entries()) {
+      const prefix=format==="checklist"?"- ["+(brief.completed.includes(i)?"x":" ")+"] ":format==="digest"?"- ":"";
+      lines.push(prefix+plain(p.text)+" "+p.references.map(id=>"["+id+"]").join(" "),"");
+    }
+    if (brief.openQuestions.length || answer.unanswered.length) {
+      lines.push("## 还需核实","",...[...brief.openQuestions,...answer.unanswered].map(q=>"- "+plain(q)),"");
+    }
+  } else {
+    lines.push((brief.mode==="source"?"资料级比较":"机会级评估")+" · "+brief.createdAt.slice(0,10),
+      "以下判断来自评估时的资料，仅供核对。未知条件无法证明符合或不符合。","");
+  }
   const report=brief.synthesis;
   const refs=(values:string[])=>values.map(id=>"["+id.slice(1)+"]").join(" ");
   if (report) {
@@ -51,8 +64,8 @@ export function briefMarkdown(brief:Brief) {
     if (report.searches.length) lines.push("","## 建议补查","");
     for (const item of report.searches) lines.push("- "+plain(item.question)+"　可检索「"+plain(item.query)+"」");
   }
-  if (brief.note.trim()) lines.push("","## 我的决定与下一步","",plain(brief.note));
-  lines.push("","## 逐项比较");
+  if (brief.note.trim()) lines.push("",brief.reading?"## 我的笔记":"## 我的决定与下一步","",plain(brief.note));
+  if (!brief.reading) lines.push("","## 逐项比较");
   for (const [i,r] of brief.requirements.entries()) {
     lines.push("","### "+plain(r.description)+"（"+importanceLabels[r.importance]+"）","");
     for (const c of brief.choices) {
@@ -65,7 +78,7 @@ export function briefMarkdown(brief:Brief) {
       }
     }
   }
-  if (!report) lines.push("","## 核查与行动","",...nextSteps(brief).map((step,i)=>
+  if (!report && !brief.reading) lines.push("","## 核查与行动","",...nextSteps(brief).map((step,i)=>
     "- ["+(brief.completed.includes(i)?"x":" ")+"] "+plain(step)));
   for (const turn of brief.turns) {
     lines.push("","## 追问 · "+plain(turn.question),"");
@@ -77,6 +90,7 @@ export function briefMarkdown(brief:Brief) {
     const source=s.member.source;
     lines.push("### "+s.number+". "+plain(source.title),"","<"+new URL(source.url).href+">","",
       "获取时间 "+source.acquiredAt+" · 版本 "+source.versionId,"");
+    if (s.member.incomplete) lines.push(brief.reading?"仅读取了这份资料的前 16,000 个字符。":"这份资料的处理尚未完成。","");
     for (const q of s.quotes) lines.push("- ["+q.id+"] "+plain(q.evidence.quote)+"（原文 "+q.evidence.start+"–"+q.evidence.end+"）");
     lines.push("");
   }
@@ -87,7 +101,7 @@ export function downloadBrief(brief:Brief) {
   const url=URL.createObjectURL(new Blob([briefMarkdown(brief)],{type:"text/markdown;charset=utf-8"}));
   const link=document.createElement("a");
   link.href=url;
-  link.download="Campus-Lumen-研究简报-"+brief.createdAt.slice(0,10)+".md";
+  link.download="Campus-Lumen-"+briefType(brief)+"-"+brief.createdAt.slice(0,10)+".md";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
 }

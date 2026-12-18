@@ -39,12 +39,13 @@ export function WorkspaceControls({requirements, comparison, discovery, onRestor
     catch {setError(true);setNotice("无法删除浏览器保存的副本。");}
   }
   return <Stack spacing={1} sx={{my:1.5}}>
-    <Typography variant="caption" color="text.secondary">手动保存需求、检索和比较进度到此浏览器，会覆盖上次进度。请勿在共享设备保存敏感内容。</Typography>
-    <Stack direction="row" useFlexGap sx={{flexWrap:"wrap"}}>
+    <Typography variant="subtitle2">任务进度</Typography>
+    <Stack direction="row" useFlexGap sx={{flexWrap:"wrap","& .MuiButton-root":{px:0.75}}}>
       <Button size="small" onClick={save}>保存工作区</Button>
       <Button size="small" onClick={restore}>恢复工作区</Button>
       <Button size="small" onClick={clear}>删除保存副本</Button>
     </Stack>
+    <Typography variant="caption" color="text.secondary">只保留本浏览器最近一次保存的需求、检索和比较进度。成果需单独保存。</Typography>
     {notice && <Alert severity={error?"warning":"info"}>{notice}</Alert>}
   </Stack>;
 }

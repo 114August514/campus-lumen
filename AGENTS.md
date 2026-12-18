@@ -9,7 +9,7 @@ Read CONTEXT.md for business semantics. Do not infer product scope from a single
 - Preserve uncertainty, evidence versions and access scope; no fabricated citations or pretend live data. Do not send credentials or private data to unauthorized services. Never commit secrets, personal data, machine-specific paths or private source captures.
 - Verify changes with relevant deterministic tests, real cross-domain cases, and browser E2E/visual checks for UI changes. Separate synthetic fixtures from independently verified benchmarks. AI Computer Use is complementary, not a ground-truth oracle.
 - Prefer incremental delivery, concurrent independent work, observable cancellation and recovery. Measure first useful result and user benefit, not only throughput.
-- Frontend: use actual Gemini/NotebookLM/Drive/Material references, consistent tokens and accessibility; browser screenshots before claiming visual acceptance. Independent brand, no school logos without permission.
+- Frontend: use actual Gemini/NotebookLM/Drive/Material references, consistent tokens and accessibility; browser screenshots before claiming visual acceptance. Independent brand. Use the unchanged `public/campus-lumen-mark.svg` open compass on the home, navigation, favicon and future presentation materials. No university marks or V1 implementation. See `docs/design/student-journey/design-contract.md`.
 - Report failures and unverified claims explicitly. Do not label prototypes as production-ready.
 
 ## Integration First — 集成优先
@@ -90,6 +90,8 @@ memory for observed references or copy another product's branding.
 
 
 ## Defense First — 答辩交付优先
+
+Defense priority changes what to deliver first, never what Campus Lumen is. Keep open information questions, research, organization and comparison first-class. An opportunity is an optional specialization.
 
 For the competition, prioritize one complete, credible student demonstration
 over isolated capability improvements. The first screen, the steps a judge

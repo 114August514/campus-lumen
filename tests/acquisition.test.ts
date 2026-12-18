@@ -14,6 +14,11 @@ describe("public source pilot", () => {
     expect(text).not.toContain("not evidence");
     expect(text).not.toContain("secret");
   });
+  test("keeps repeated choices and cells in their original sections",()=>{
+    const html="<h2>Access</h2><ul><li>Members</li></ul><h2>Editing</h2><ul><li>Members</li></ul>"+
+      "<table><tr><td>A</td><td>60</td></tr><tr><td>B</td><td>60</td></tr></table>";
+    expect(extractText(html)).toBe("Access\nMembers\nEditing\nMembers\nA\n60\nB\n60");
+  });
   test("version identity is stable for identical normalized content", async () => {
     const a = await capturePublicSource(source, allow, page);
     const b = await capturePublicSource(source, allow, page);
