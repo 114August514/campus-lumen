@@ -1,0 +1,84 @@
+[
+  {
+    "id": "bursary",
+    "evidence": {
+      "title": "向晚助学奖学金秋季轮次",
+      "eligibility": "全日制本科生均可申报，但本学年毕业的学生除外。",
+      "cost": "获奖后仍可同时领取校内勤工助学津贴。"
+    },
+    "checks": [
+      ["我是本学年毕业的全日制本科生，这轮也得允许我申请。", "violated", "eligibility"],
+      ["我不能为了领这笔奖学金放弃校内勤工助学津贴。", "met", "cost"],
+      ["我需要能用同一份申请参加下一轮评选。", "unknown"]
+    ]
+  },
+  {
+    "id": "coastal-exchange",
+    "evidence": {
+      "title": "Coastal Archives Visiting Semester",
+      "timing": "Exchange students must attend on campus from 9 September to 12 December 2027, inclusive.",
+      "eligibility": "Applicants must expect to graduate in June 2028 or later.",
+      "cost": "The host waives tuition for exchange students. The waiver does not cover the mandatory studio fee."
+    },
+    "checks": [
+      ["我只能在 2027 年 9 月 1 日到 12 月 15 日之间到校参加交流，全部到校要求都得落在这段时间内。", "met", "timing"],
+      ["我预计 2028 年 6 月毕业，必须符合这个项目对毕业时间的要求。", "met", "eligibility"],
+      ["接收方必须连必缴的工作室费用也一并免掉。", "violated", "cost"]
+    ]
+  },
+  {
+    "id": "masters-admission",
+    "evidence": {
+      "title": "Master en conservation du papier — candidature internationale",
+      "documents": "Les candidats peuvent rédiger leur lettre de motivation en anglais. Le projet de recherche doit être rédigé en français.",
+      "supervisor": "Il est conseillé de contacter un directeur de recherche avant le dépôt du dossier, mais ce contact reste facultatif.",
+      "deadline": "Le dossier complet doit être déposé au plus tard le 15 mars."
+    },
+    "checks": [
+      ["研究计划书必须能直接交英文版。", "violated", "documents"],
+      ["我需要能在没有事先联系导师的情况下递交申请。", "met", "supervisor"],
+      ["我必须能在截止日后补交成绩单。", "violated", "deadline"]
+    ]
+  },
+  {
+    "id": "loft-lease",
+    "evidence": {
+      "title": "青石里公寓单间招租",
+      "eligibility": "本期出租的每个单间都允许租客在室内养一只猫。",
+      "prerequisites": "本期出租的所有单间一律禁止养猫。",
+      "cost": "房租已含水费，电费由租客按表另付。"
+    },
+    "checks": [
+      ["我要能带一只只在室内活动的猫入住单间。", "conflicting", "eligibility"],
+      ["我需要每月房租已经包含电费。", "violated", "cost"],
+      ["得允许我把自行车停在楼内。", "unknown"]
+    ]
+  },
+  {
+    "id": "coffee-mill",
+    "evidence": {
+      "title": "Kiri 2 手挽きコーヒーミル",
+      "capacity": "一度に挽けるコーヒー豆の量は最大25グラムです。",
+      "topic": "粉受けは水洗いできますが、本体は乾いた布でのみお手入れしてください。",
+      "cost": "表示価格には交換用の刃が一枚含まれています。"
+    },
+    "checks": [
+      ["我每次要把 30 克咖啡豆一次磨完，中途不能分批。", "violated", "capacity"],
+      ["我需要接粉的容器能直接用水洗。", "met", "topic"],
+      ["I need a spare blade included in the listed price.", "met", "cost"]
+    ]
+  },
+  {
+    "id": "doorstep-laundry",
+    "evidence": {
+      "title": "Lavado del Barrio — servicio a domicilio",
+      "timing": "Recogemos ropa de lunes a sábado. Las entregas a domicilio se realizan únicamente de lunes a viernes.",
+      "cost": "La recogida es gratuita para pedidos de 20 euros o más."
+    },
+    "checks": [
+      ["I need someone to collect my laundry on Saturdays.", "met", "timing"],
+      ["我必须能让店家在周六把洗好的衣服送回家。", "violated", "timing"],
+      ["订单刚好满 20 欧元时，洗好后送回家的运费也必须全免。", "unknown", "cost"]
+    ]
+  }
+]

@@ -1,6 +1,7 @@
 import { entails, denial, contradicts, wrongPeriod, insufficient } from "./semantic-fixture";
 import { expect, test } from "bun:test";
 import { createSourceVersionFromText, type Capture } from "../src/acquisition";
+import { compatiblePeriods } from "../src/participation";
 import { detectComparisonWarnings, groundAssessments } from "../src/comparison";
 import { verifiesEvidence, type Requirement } from "../src/domain";
 import { appendOpportunityPage, canGroupAliases, mentionKey, OpportunityCheckpoint,
@@ -179,4 +180,9 @@ test("a separate caveat about exceptions does not erase an explicitly supported 
     ]}));
     expect(result.rows[0]?.status).toBe(status);
   }
+});
+
+test("identity respects precise titles and does not treat embedded cohort codes as periods",()=>{
+  expect(compatiblePeriods([{title:"交流 2027年7月1日",period:"2027"},{title:"交流 2027年8月1日",period:"2027"}])).toBe(false);
+  expect(compatiblePeriods([{title:"面向2028届毕业生",timing:"2027年暑期"},{title:"面向2028届毕业生",timing:"2027年暑期"}])).toBe(true);
 });

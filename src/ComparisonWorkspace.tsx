@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
-import { CandidateComparison, ComparisonRequest, ComparisonSources, type CandidateSource } from "./comparison";
+import { recoverComparison, CandidateComparison, ComparisonRequest, ComparisonSources, type CandidateSource } from "./comparison";
 import type { ComparisonCheckpoint, ComparisonResult } from "./workspace-checkpoint";
 import type { Requirement } from "./domain";
 import { useOpportunityResolution } from "./useOpportunityResolution";
 
 type Result = ComparisonResult;
+const shouldRetry=(r:Result)=>r.state!=="done" || r.comparison?.modelStatus==="unavailable";
 const statusLabels = { met: "可能符合", violated: "可能不符合", unknown: "待核验", conflicting: "存在冲突" } as const;
 
 export function useComparison() {
@@ -59,8 +60,8 @@ export function useComparison() {
     if (loading || JSON.stringify(requirements) !== JSON.stringify(evaluatedRequirements)) {
       setError("条件已变化，请重新比较。"); return;
     }
-    if (!results.some(r => r.state !== "done")) return;
-    await execute(results.map(r => r.state === "done" ? r : {source:r.source,state:"pending"}), evaluatedRequirements);
+    if (!results.some(shouldRetry)) return;
+    await execute(results.map(r => !shouldRetry(r) ? r : {source:r.source,state:"pending"}), evaluatedRequirements);
   }
   async function execute(initial: Result[], requirements: Requirement[]) {
     cancel();
@@ -83,7 +84,11 @@ export function useComparison() {
             throw new Error("Mismatched evaluation");
           if (!controller.signal.aborted) setResults(old => old.map(r => r.source.versionId === source.versionId ? {...r, state:"done", comparison} : r));
         } catch {
-          if (!controller.signal.aborted) setResults(old => old.map(r => r.source.versionId === source.versionId ? {...r, state:"failed"} : r));
+          if (controller.signal.aborted) return;
+          const prior=results.find(r=>r.source.versionId===source.versionId)?.comparison;
+          const saved=recoverComparison(prior,source,requirements);
+          setResults(old=>old.map(r=>r.source.versionId!==source.versionId ? r :
+            saved ? {source,state:"done",comparison:saved} : {source,state:"failed"}));
         }
       }
     }
@@ -118,7 +123,7 @@ export function ComparisonPanel({ workspace: w, requirements }: {workspace: Comp
     <Typography variant="subtitle2">候选比较</Typography>
     <Typography variant="body2">从已保存的公开资料中选取最多 4 份。可先识别实际机会，非岗位表格的正文将发送给配置的模型。下方逐资料比较仍是来源级评估。</Typography>
     <Typography variant="caption" color="text.secondary">已确认条件：{requirements.length} 项。评估时将这些条件与资料正文发送给配置的模型。</Typography>
-    {!w.loading && w.results.some(r => r.state !== "done") && <Button disabled={JSON.stringify(requirements) !== JSON.stringify(w.evaluatedRequirements)} onClick={() => w.resume(requirements)}>继续未完成评估</Button>}
+    {!w.loading && w.results.some(shouldRetry) && <Button disabled={JSON.stringify(requirements) !== JSON.stringify(w.evaluatedRequirements)} onClick={() => w.resume(requirements)}>继续未完成评估</Button>}
     <Button variant="outlined" size="small" disabled={w.refreshing || w.loading} onClick={() => w.refresh()}>加载候选资料</Button>
     {w.error && <Alert severity="warning">{w.error}</Alert>}
     {w.sources.map(s => <Paper key={s.versionId} variant="outlined" sx={{p:1}}>

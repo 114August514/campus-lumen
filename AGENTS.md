@@ -58,3 +58,32 @@ contract and program errors before changing the product. Keep evaluation
 labels outside production logic and prompts. Report citation integrity,
 semantic quality and student benefit separately. Freeze prompts and behavior
 before evaluating fresh cross-domain cases.
+
+
+## End-to-End First
+
+A student should be able to express a need, clarify it, discover and read
+real sources, compare options, verify claims, make a decision, save a usable
+brief and ask follow-up questions or change direction without developer
+guidance. Start with a USTC student looking for research opportunities.
+Sprints 3, 4 and 5 organize capabilities. They do not constrain delivery
+order. Prefer the next vertical slice that removes a journey blocker.
+Track non-blocking refinements in GitHub Issues. Verify the journey in a real
+browser and distinguish operator testing from real student trials.
+
+## Reference-First frontend workflow
+
+Simple connections to existing components can proceed directly. Before
+new layouts, interactions, information architecture or significant visual
+changes, collect real product references, prioritizing NotebookLM, Gemini,
+Google Drive and Material. Then follow this sequence.
+
+1. Establish the reference contract with `reference-design-contract`.
+2. Use `frontend-scaffold` with Reference-Clone First. Verify the reference
+   structure before adapting it to the Campus Lumen brand.
+3. Apply `frontend-design`, then `frontend-engineering`, then Impeccable.
+4. Verify actual interactions and inspect desktop and mobile screenshots
+   in a real browser.
+
+Keep the evidence and implementation constraints reusable. Never substitute
+memory for observed references or copy another product's branding.

@@ -1,3 +1,4 @@
+import type { Requirement } from "./domain";
 import { z } from "zod";
 
 export const MatchStatus=z.enum(["met","violated","conflicting","unknown"]);
@@ -32,3 +33,7 @@ export function supportedStatus(status:MatchStatus, interpretation:Interpretatio
 }
 
 export const unsupportedReason="证据关系或适用范围不足以支持该判断，需核对原文。";
+
+export function sameRequirement(a:Requirement,b:Requirement) {
+  return a.id===b.id && a.importance===b.importance && a.description===b.description && a.origin===b.origin;
+}

@@ -1,4 +1,4 @@
-import { supportedStatus, unsupportedReason } from "../semantic-assessment";
+import { sameRequirement, supportedStatus, unsupportedReason } from "../semantic-assessment";
 import type { ScopeReceipts } from "./scope-receipts";
 import { verifiesCapture, type Capture } from "../acquisition";
 import { verifiesEvidence } from "../domain";
@@ -64,7 +64,10 @@ function groundRow(target:AssessmentTarget, condition:OpportunityAssessmentReque
   const draft=parsed.data;
   const status=supportedStatus(draft.status,draft.interpretation,condition.description,
     draft.citations.map(key=>evidenceOf(target,key)!.quote));
-  if (status!==draft.status) return {...draft,status,basis:"guardrail",reason:unsupportedReason};
+  if (status!==draft.status) {
+    const uncertain=draft.interpretation.relation==="insufficient" || draft.interpretation.applicability!=="applies";
+    return {...draft,status,basis:uncertain?"guardrail":"unknown",reason:unsupportedReason};
+  }
   // Keep the existing warning channel, with the model interpretation
   // attached so the UI can distinguish this from a verified fact.
   return {...draft,basis:draft.interpretation.concern && status!=="met" ? "guardrail" : "model"};
@@ -75,7 +78,7 @@ function groundRow(target:AssessmentTarget, condition:OpportunityAssessmentReque
 function retainedRows(request:OpportunityAssessmentRequest, prior?:OpportunityAssessment) {
   if (!prior || JSON.stringify(prior.request.target)!==JSON.stringify(request.target)) return [];
   return prior.rows.filter((row,i)=>row.basis!=="unknown" && row.interpretation &&
-    request.requirements.some(r=>JSON.stringify(r)===JSON.stringify(prior.request.requirements[i])));
+    request.requirements.some(r=>sameRequirement(r,prior.request.requirements[i]!)));
 }
 
 export async function assessOpportunity(capture:Capture, request:OpportunityAssessmentRequest,

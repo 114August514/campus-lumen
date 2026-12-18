@@ -1,4 +1,4 @@
-import { Interpretation, MatchStatus, supportedStatus, unsupportedReason } from "./semantic-assessment";
+import { sameRequirement, Interpretation, MatchStatus, supportedStatus, unsupportedReason } from "./semantic-assessment";
 import { z } from "zod";
 import { Evidence, Requirement, type SourceVersion, verifiesEvidence } from "./domain";
 
@@ -80,4 +80,16 @@ export function groundAssessments(
     return {requirement,status,interpretation:draft.interpretation,evidence,
       reason:status===draft.status ? draft.reason : unsupportedReason};
   });
+}
+
+/** Browser recovery after a failed refresh. Reuse only the exact same
+ * public version and unchanged confirmed inputs. Never send old answers. */
+export function recoverComparison(prior:CandidateComparison|undefined, source:CandidateSource, requirements:Requirement[]) {
+  if (!prior || source.versionId!==prior.source.versionId) return;
+  const kept=prior.assessments.filter(row=>requirements.some(r=>sameRequirement(row.requirement,r)));
+  if (!kept.length) return;
+  const assessments=requirements.map(requirement=>kept.find(r=>r.requirement.id===requirement.id) ??
+    {requirement,status:"unknown" as const,reason:"本次评估未完成，待重试。",evidence:[]});
+  const warnings=prior.warnings.filter(w=>kept.some(r=>r.requirement.id===w.requirementId));
+  return CandidateComparison.parse({...prior,assessments,warnings,modelStatus:"unavailable"});
 }

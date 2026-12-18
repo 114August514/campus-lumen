@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { createSourceVersionFromText } from "../src/acquisition";
-import { groundAssessments } from "../src/comparison";
+import { groundAssessments, recoverComparison } from "../src/comparison";
 import { createApp } from "../src/server/app";
 import { assessOpportunity } from "../src/server/opportunity-assessment";
 import { compareSnapshot } from "../src/server/comparison";
 import { resolveOpportunities } from "../src/server/opportunities";
 import { resolutionMentions } from "../src/opportunities";
-import { targetFor } from "../src/opportunity-assessment";
+import { targetFor, retryConditions } from "../src/opportunity-assessment";
 import { supportedStatus, type Interpretation } from "../src/semantic-assessment";
 import { entails, insufficient, both, contradicts, denial, outside } from "./semantic-fixture";
 
@@ -93,4 +93,25 @@ test("a negative claim cannot borrow its counterevidence from a different field 
   expect(supportedStatus("violated",denial("C","B"),"A",["B"])).toBe("unknown");
   expect(supportedStatus("violated",denial("A","C"),"A",["B"])).toBe("unknown");
   expect(supportedStatus("violated",denial("A","B"),"A",["B"])).toBe("violated");
+});
+
+test("invalid counterevidence can be retried without retrying genuine uncertainty",async()=>{
+  const target=(await targets())[0]!;
+  const sibling={...requirement,id:"b"};
+  const checked=await assessOpportunity(capture,{target,requirements:[requirement,sibling]},async()=>({
+    assessments:[{...item,status:"violated",interpretation:denial("A","Evidence B"),citations:["eligibility"]},
+      {...item,requirementId:"b",status:"unknown",interpretation:insufficient,citations:[]}],
+  }));
+  expect(checked.modelStatus).toBe("partial");
+  expect(retryConditions(checked)).toEqual(requirements);
+});
+
+test("a comparison refresh failure retains only the previous, unchanged condition",async()=>{
+  const prior=await compareSnapshot(capture,{versionId,requirements},async()=>sourceDraft);
+  const added={...requirement,id:"new"};
+  const saved=recoverComparison(prior,prior.source,[...requirements,added]);
+  expect(saved?.assessments.map(a=>a.status)).toEqual(["met","unknown"]);
+  expect(saved?.modelStatus).toBe("unavailable");
+  expect(recoverComparison(prior,prior.source,[{...requirement,description:"changed"}])).toBeUndefined();
+  expect(recoverComparison(prior,{...prior.source,versionId:"f".repeat(64)},requirements)).toBeUndefined();
 });

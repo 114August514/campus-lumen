@@ -1,3 +1,4 @@
+import { sameRequirement } from "../semantic-assessment";
 import { CandidateComparison, detectComparisonWarnings, groundAssessments, type CandidateSource, type ComparisonRequest } from "../comparison";
 import { COMPARISON_TEXT_LIMIT, type CandidateAnalyzer } from "../ai/comparison";
 import { verifiesEvidence } from "../domain";
@@ -17,7 +18,7 @@ export async function compareSnapshot(capture:Capture, request:ComparisonRequest
   const prior=previous && CandidateComparison.parse(previous);
   const retained=prior?.source.versionId===version.id ? prior.assessments.filter(row=>
     row.interpretation && row.evidence.every(e=>e.end<=processed && verifiesEvidence(e,version)) &&
-    request.requirements.some(r=>JSON.stringify(r)===JSON.stringify(row.requirement))) : [];
+    request.requirements.some(r=>sameRequirement(r,row.requirement))) : [];
   const requirements=request.requirements.filter(r=>r.importance!=="unresolved" && !retained.some(a=>a.requirement.id===r.id));
   let draft:unknown={assessments:[]};
   let modelStatus:CandidateComparison["modelStatus"]="complete";

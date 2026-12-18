@@ -32,9 +32,19 @@ export function compatiblePeriods(items:Identity[]) {
     for (const value of [item.title,item.period,item.timing]) {
       if (!value) continue;
       const label=normalized(value);
-      const dates=calendarYears(label);
+      // A title is not a participation field. Only literal date forms
+      // and standalone version markers can veto grouping, not arbitrary
+      // embedded numbers. A cohort label cannot mask two precise dates.
+      const inTitle=value===item.title;
+      const dates=inTitle ? [...label.matchAll(yearToken)].filter(m=>{
+        const next=label[m.index+4];
+        return !next || !next.trim() || "年-–—/.至~".includes(next);
+      }).map(m=>m[0]) : calendarYears(label);
       if (!dates.length) continue;
-      if (value===item.title && !item.period && !item.timing) undated.add(label);
+      // With only a year for both options, different dated titles lack
+      // sufficiently precise identity evidence. Leave them for review.
+      const coarse=item.timing??item.period;
+      if (inTitle && (!coarse || calendarYears(coarse).length===1 && interval(normalized(coarse)))) undated.add(label);
       const span=interval(label.slice(label.indexOf(dates[0]!),label.lastIndexOf(dates.at(-1)!)+4));
       if (span && span[0]!==span[1]) {
         if (span[0]>span[1]) return false;

@@ -201,3 +201,43 @@ test("a missing version and unresolved prefix survive restore, then a later posi
   await expect(dialog.getByRole("button",{name:"关闭",exact:true})).toBeInViewport();
   await page.screenshot({animations:"disabled",path:"data/captures/ui-screenshots/reliability-mobile.png"});
 });
+
+test("updating a comparison during an outage keeps the old warning and allows retry",async({page})=>{
+  const source=candidateSource(tables[0]!);
+  let calls=0;
+  await page.route("**/api/comparison/sources",r=>r.fulfill({json:{sources:[source]}}));
+  await page.route("**/api/comparison/assess",r=>{
+    const {requirements}=r.request().postDataJSON();
+    if (++calls===2) return r.fulfill({status:502,json:{error:"offline"}});
+    const start=tables[0]!.version.content.indexOf("Alpha-1");
+    const evidence=[{sourceVersionId:source.versionId,quote:"Alpha-1",start,end:start+7}];
+    return r.fulfill({json:{source,textCoverage:"partial",
+      assessments:requirements.map((requirement:{id:string},i:number)=>({
+        requirement,status:i?"unknown":"violated",reason:i?"需另行确认":"已核对往期",evidence,
+      })),
+      warnings:[{code:"historical-period",message:"原先的期次提示",requirementId:requirements[0].id,evidence}],
+    }});
+  });
+  await page.goto("/");
+  const panel=page.locator(".source-panel");
+  const add=async(text:string)=>{
+    await panel.getByRole("tab",{name:"需求"}).click();
+    await panel.getByRole("textbox",{name:"手动添加条件"}).fill(text);
+    await panel.getByRole("button",{name:"添加硬性条件"}).click();
+    await panel.getByRole("tab",{name:"比较"}).click();
+  };
+  await add("暑期项目");
+  await panel.getByRole("button",{name:"加载候选资料"}).click();
+  await panel.getByRole("checkbox",{name:/Alpha/}).check();
+  const dialog=page.getByRole("dialog",{name:"候选资料对比"});
+  for (const n of [1,2]) {
+    if (n===2) await add("有补助");
+    await panel.getByRole("button",{name:"开始候选比较"}).click();
+    await expect(dialog.getByText("原先的期次提示")).toBeVisible();
+    if (n===2) await expect(dialog.getByText(/本次评估未完成/)).toBeVisible();
+    await dialog.getByRole("button",{name:"关闭",exact:true}).click();
+  }
+  await panel.getByRole("button",{name:"继续未完成评估"}).click();
+  await expect(dialog.getByText("需另行确认")).toBeVisible();
+  expect(calls).toBe(3);
+});
