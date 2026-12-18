@@ -214,7 +214,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
         </Stack>
         {stale && <Alert severity="warning">条件已变化：此处展示上次评估时的条件。请重新比较。</Alert>}
         {allWarnings.length > 0 && <Collapse in={warningsOpen}>
-          <Stack spacing={1} sx={{p:1.5,bgcolor:"#FDF8EF",border:1,borderColor:"#EBD8B5",borderRadius:1}}>
+          <Stack spacing={1} sx={{p:1.25,maxHeight:136,overflowY:"auto",overscrollBehavior:"contain",bgcolor:"#FDF8EF",border:1,borderColor:"#EBD8B5",borderRadius:1}}>
             <Typography variant="subtitle2" sx={{color:"warning.main"}}>核验与风险提示（{allWarnings.length}）</Typography>
             {allWarnings.map(item => <Box key={item.key} sx={{pt:0.75,borderTop:1,borderColor:"divider","&:first-of-type":{borderTop:0,pt:0}}}>
               <Typography variant="caption" sx={{fontWeight:600,display:"block"}}>{item.source.title}</Typography>
