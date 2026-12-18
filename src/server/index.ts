@@ -66,8 +66,8 @@ const hostname = process.env.HOST ?? "127.0.0.1";
 Bun.serve({
   hostname,
   port,
-  // Up to five source extractions run in three bounded waves after retrieval.
-  idleTimeout: 120,
+  // Five sources can take three 60-second waves plus retrieval.
+  idleTimeout: 240,
   fetch: app.fetch,
 });
 
