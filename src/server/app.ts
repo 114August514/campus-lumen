@@ -1,7 +1,7 @@
-import { BriefQuestion } from "../brief";
-import type { BriefResponder } from "../ai/brief";
+import { BriefQuestion, SynthesisRequest } from "../brief";
+import type { BriefResponder, BriefAuthor } from "../ai/brief";
 import { ZodError } from "zod";
-import { askBrief, InvalidBriefEvidence, InvalidBriefReference } from "./brief";
+import { askBrief, synthesizeBrief, InvalidBriefEvidence, InvalidBriefReference } from "./brief";
 import { scopeReceipts, type ScopeReceipts } from "./scope-receipts";
 import type { OpportunityAssessor } from "../ai/opportunity-assessment";
 import { OpportunityAssessmentRequest, type OpportunityAssessment } from "../opportunity-assessment";
@@ -41,6 +41,7 @@ export type AppDependencies = {
   comparisonSources?: Pick<FileSourceStore, "list" | "get">;
   candidateAnalyzer?: CandidateAnalyzer;
   briefResponder?: BriefResponder;
+  briefAuthor?: BriefAuthor;
   // Trusted, already grounded local replay inputs. These never come from requests.
   previous?: {source?:CandidateComparison;opportunity?:OpportunityAssessment};
   scopeReceipts?: ScopeReceipts;
@@ -95,6 +96,20 @@ export function createApp(dependencies: AppDependencies = {}) {
 
   const getSnapshot = async (id:string) => await dependencies.localSources?.get(id) ??
     await dependencies.comparisonSources?.get(id) ?? await dependencies.sourceStore?.get(id);
+
+  app.post("/api/brief/synthesize",async context=>{
+    const parsed=SynthesisRequest.safeParse(await context.req.json().catch(()=>null));
+    if (!parsed.success) return context.json({error:"Invalid brief scope"},400);
+    if (!dependencies.briefAuthor) return context.json({error:"Model provider is not configured"},503);
+    try {
+      return context.json(await synthesizeBrief(parsed.data,getSnapshot,receipts,dependencies.briefAuthor,context.req.raw.signal));
+    } catch (error) {
+      if (error instanceof InvalidBriefEvidence) return context.json({error:"Evidence unavailable"},422);
+      const code=error instanceof InvalidBriefReference?"uncited":error instanceof ZodError?"invalid-answer":
+        error instanceof Error && error.name==="TimeoutError"?"timeout":"upstream";
+      return context.json({error:"Brief unavailable",code},502);
+    }
+  });
 
   app.post("/api/brief/ask",async context=>{
     const parsed=BriefQuestion.safeParse(await context.req.json().catch(()=>null));

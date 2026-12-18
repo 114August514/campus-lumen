@@ -27,3 +27,11 @@ and 390 px each tab exposed one full-width surface with no page overflow.
 The initial preview collapsed to its content height. A viewport-bound
 parent corrected it. The adapted reader keeps the same hierarchy and
 moves extra width to the reading pane so quotations stay legible.
+
+## Decision table
+
+Use TableContainer, Table, TableHead, TableBody, TableRow and TableCell.
+Validate the reference geometry with a data-free table first. Verify left-to-right
+comparison and keyboard horizontal scrolling at 390 px. Ensure a citation
+opens its own snapshot, including from expanded mode. Use the screenshot
+references in the contract, not a generic dashboard grid.

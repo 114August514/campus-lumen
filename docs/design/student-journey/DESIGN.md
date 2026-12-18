@@ -40,6 +40,10 @@ reader and returns focus to the reference.
 
 Compose existing MUI Dialog, Paper, Typography, List, Divider, Tabs, Stack,
 Chip, TextField, Checkbox, Button, IconButton, Alert and progress controls.
+For synthesis, lead with one paragraph answering the decision, then
+a native MUI Table with sticky column labels and a pinned criterion.
+Citations sit in the cell they support. Give the table an expanded
+reading mode and keep prioritized actions within one scroll.
 One surface per pane. Row-level separators inside. Use MUI icons only.
 Primary actions save locally or ask explicitly. Keep secondary downloads
 and returning to the task visible. A local saved brief is distinct from a

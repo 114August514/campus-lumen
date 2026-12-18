@@ -25,8 +25,25 @@ export const Answer=z.object({
 }).strict().refine(a=>a.passages.length+a.unanswered.length>0,"Empty answer");
 export type Answer=z.infer<typeof Answer>;
 
+const Statement=z.object({
+  text:z.string().trim().min(1).max(650),
+  refs:z.array(z.string().min(1).max(24)).min(1).max(12),
+}).strict();
+
+export const Synthesis=z.object({
+  summary:Statement,
+  table:z.array(z.object({
+    label:z.string().trim().min(1).max(64),
+    cells:z.array(Statement.nullable()).min(1).max(4),
+  }).strict()).min(1).max(6),
+  actions:z.array(Statement).min(1).max(4),
+  searches:z.array(z.object({question:z.string().trim().min(1).max(200),query:z.string().trim().min(2).max(300)}).strict()).max(3),
+}).strict();
+export type Synthesis=z.infer<typeof Synthesis>;
+
 export const Brief=z.object({
   id:z.uuid(),createdAt:z.iso.datetime(),mode:z.enum(["source","opportunity"]),
+  synthesis:Synthesis.optional(),
   goal:z.string().max(8000),requirements:z.array(confirmed).min(1).max(12),
   choices:z.array(Choice).min(1).max(4),
   openQuestions:z.array(z.string()).default([]),completed:z.array(z.int().nonnegative()).default([]),
@@ -75,19 +92,13 @@ export function choiceStatus(choice:Choice,index:number) {
   return aggregateStatus(choice.members.map(m=>m.findings[index]?.status));
 }
 
+// Without an authored plan, show open items verbatim, never invent advice.
 export function nextSteps(brief:Brief) {
-  const steps=brief.openQuestions.map(q=>"先确认自己的需求 · "+q);
-  for (const choice of brief.choices) {
-    if (choice.members.some(m=>m.incomplete)) steps.push("补全「"+choice.name+"」尚未读完或未评估的资料。");
-    brief.requirements.forEach((r,i)=>{
-      const status=choiceStatus(choice,i);
-      if (status==="met") return;
-      const action=status==="conflicting"?"对照各来源确认差异":status==="violated"?"先核对限制和例外":"向发布方核实";
-      steps.push("「"+choice.name+"」"+action+" · "+r.description);
-    });
-  }
-  if (!steps.length) steps.push("打开原始通知，核对当前是否开放、办理方式和截止时间。");
-  return steps;
+  if (brief.synthesis) return brief.synthesis.actions.map(a=>a.text);
+  const pending=brief.requirements.filter((_,i)=>brief.choices.some(c=>choiceStatus(c,i)!=="met"));
+  const open=[...new Set([...brief.openQuestions,...pending.map(r=>r.description)])];
+  if (brief.choices.some(c=>c.members.some(m=>m.incomplete))) open.unshift("补全未完成的资料或评估");
+  return open.length ? open : ["核对最新原文"];
 }
 
 const sourceContext=z.object({mode:z.literal("source"),versionId:CandidateSource.shape.versionId,
@@ -131,3 +142,38 @@ export function validAnswer(answer:Answer,contexts:Context[]) {
 }
 export const MAX_QUESTION_CHARS=24000;
 export const briefSize=(contexts:Context[])=>contexts.flatMap(passages).reduce((sum,p)=>sum+p.evidence.quote.length,0);
+
+export const SynthesisRequest=z.object({
+  background:z.string().trim().max(8000),
+  requirements:z.array(confirmed.refine(r=>r.importance!=="unresolved" && r.description.length<=500)).min(1).max(12),
+  contexts:z.array(Context).min(1).max(16),
+  groups:z.array(z.array(z.int().min(1).max(16)).min(1).max(4)).min(1).max(4),
+}).strict().refine(v=>{
+  const ids=v.groups.flat();
+  return ids.length===v.contexts.length && new Set(ids).size===ids.length &&
+    new Set(v.requirements.map(r=>r.id)).size===v.requirements.length &&
+    v.contexts.every((c,i)=>c.number===ids[i]) && new Set(v.contexts.map(c=>c.data.mode)).size===1;
+},"Invalid candidate membership");
+export type SynthesisRequest=z.infer<typeof SynthesisRequest>;
+
+export function synthesisInputs(brief:Brief,background:string) {
+  const sources=briefSources(brief);
+  return SynthesisRequest.safeParse({
+    background,
+    requirements:brief.requirements.filter(r=>r.importance!=="unresolved"),
+    contexts:sources.flatMap(s=>s.context?[s.context]:[]),
+    groups:brief.choices.map(c=>sources.filter(s=>s.context && c.members.includes(s.member)).map(s=>s.number)),
+  });
+}
+
+// Never allow a cell to cite a different candidate's passage, even when
+// that other passage is valid elsewhere in this same report.
+export function validSynthesis(report:Synthesis,input:SynthesisRequest) {
+  const ids=new Map(input.contexts.flatMap(c=>passages(c).map(p=>["E"+p.id,c.number] as const)));
+  const supported=(s:z.infer<typeof Statement>,group?:number[])=>new Set(s.refs).size===s.refs.length &&
+    s.refs.every(id=>ids.has(id) && (!group || group.includes(ids.get(id)!)));
+  return supported(report.summary) && report.actions.every(a=>supported(a)) &&
+    report.table.every(row=>row.cells.length===input.groups.length &&
+      row.cells.every((cell,i)=>!cell || supported(cell,input.groups[i]))) &&
+    input.groups.every((_,i)=>report.table.some(row=>row.cells[i]));
+}

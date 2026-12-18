@@ -44,3 +44,35 @@ comprehension remains unknown. Acceptance requires all of the following.
 - A student can read, save, reopen, download, ask and revise on a phone.
 - Images and keyboard checks at desktop and narrow widths show visible
   controls, focus return, working scroll and no horizontal overflow.
+
+
+## Defense extension
+
+The first Chromium pass made users scan a long goal and repeated checks
+before they could see a decision. Use the same verified sources and
+Open Notebook shell. Put the authorized recommendation, alternatives,
+priority actions and suggested searches first in the reading pane.
+Keep the complete per-condition record directly below. Opening the brief
+shows the authorization screen, with editable background and explicit scope.
+
+The home composer inherits Gemini's centered question and clear action.
+Use compact Drive-style rows for examples and existing documents. Remove
+unavailable navigation and separate a live task from dated playback. The
+replay uses a Material list-detail structure with the same paired reader
+and source check as the live UI. A permanent recording label and a visible
+date must distinguish replay from a new request. Keep the original data
+and the later AI synthesis separately dated. Do not simulate waiting.
+
+## Data Tables rehearsal
+
+| Evidence | Confidence | Keep | Change | Do not copy |
+| --- | --- | --- | --- | --- |
+| [Google announcement](https://blog.google/innovation-and-ai/models-and-research/google-labs/notebooklm-data-tables/) | observed | Build one structured comparison from several sources | Use existing confirmed criteria as a default brief | Branding, examples and export claims |
+| [Gemini Notebook walkthrough](https://goodroid.mediadoma.com/how-to-create-a-table-from-sources-in-gemini-notebook) | observed in screenshots | Studio entry, source count, free-text scope, a finished table with linked citations and expanded view | Per-cell references, editable authorized context and explicit fallback | Product names, images, personal notebook data |
+| [Material UI table](https://mui.com/material-ui/react-table/#sticky-header) | observed in Chromium | Native table, sticky header, 440 px scroll region, 16 px cells and 14 px text | Keep the row label visible. Read one candidate per column and collapse unsupported cells to unknown | Example values or external site navigation |
+
+The existing three-pane scaffold carries a compact table and an expanded
+comparison view. A single model request provides the summary, concise
+comparison cells, ordered actions and specific follow-up searches. All
+claims must resolve to supplied reference IDs. Earlier assessment details
+stay readable without a model. Consent applies to this generation only.

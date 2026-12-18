@@ -1216,6 +1216,7 @@ export default function App() {
         </DialogActions>
       </Dialog>
       {brief.open && brief.active && <BriefReader key={brief.active.id} w={brief} brief={brief.active}
+        onSearch={query=>{comparison.setOpen(false);comparison.opportunities.setOpen(false);requestSearchConfirmation(query);}}
         onAdjust={()=>{comparison.setOpen(false);comparison.opportunities.setOpen(false);reveal("requirements");}}
         onOpen={(source,evidence)=>setSelectedSource({kind:"local",source:{
           versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0,

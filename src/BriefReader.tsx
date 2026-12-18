@@ -1,3 +1,4 @@
+import { AuthorControls, DecisionContent } from "./BriefAuthor";
 import { useMemo, useState } from "react";
 import { Alert, Box, Button, Checkbox, Chip, Dialog, Divider, FormControlLabel, IconButton,
   Stack, TextField, Tooltip, Typography } from "@mui/material";
@@ -55,7 +56,8 @@ function Sources({sources,selected,toggle,onOpen}:{
   </>;
 }
 
-function Reading({brief,sources,update,onOpen}:{
+function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
+  wide:boolean;toggle:()=>void;locate:(id:string)=>void;search:(query:string)=>void;
   brief:Brief;sources:BriefSource[];update:BriefWorkspace["update"];onOpen:Open;
 }) {
   const steps=nextSteps(brief);
@@ -77,7 +79,11 @@ function Reading({brief,sources,update,onOpen}:{
       </Typography>
     </Box>
     {partial && <Alert severity="info">部分资料读取或评估尚未完成。以下保留已有结果，未完成项仍需核实。</Alert>}
-    <Typography variant="body1">{subtitle}</Typography>
+    {!brief.synthesis && <AuthorControls brief={brief} update={update}/>}
+    <DecisionContent brief={brief} onQuote={locate} wide={wide} toggle={toggle} update={update} search={search}/>
+    <Divider/>
+    <Typography component="h2" variant="h4">逐项评估依据</Typography>
+    {!brief.synthesis && <Typography variant="body1">{subtitle}</Typography>}
     <Typography variant="body2" color="text.secondary">
       以下是生成时的模型判断。选择原文编号可回到保存的快照，当前开放状态以发布方为准。
     </Typography>
@@ -111,21 +117,23 @@ function Reading({brief,sources,update,onOpen}:{
       })}
     </Box>)}
     <Divider/>
-    <Box>
-      <Typography component="h2" variant="subtitle1">核查与行动</Typography>
+    {!brief.synthesis && <Box>
+      <Typography component="h2" variant="subtitle1">核查清单</Typography>
       {steps.map((text,i)=><Box key={i}><FormControlLabel control={<Checkbox checked={brief.completed.includes(i)} size="small"
         onChange={()=>update({completed:brief.completed.includes(i)?brief.completed.filter(x=>x!==i):[...brief.completed,i]})}/>}
         label={<Typography variant="body2">{text}</Typography>}/></Box>)}
-    </Box>
+    </Box>}
     <TextField label="我的决定与下一步" placeholder="例如，先向主办方确认资格，再决定是否准备材料。" multiline
       minRows={2} value={brief.note} onChange={e=>update({note:e.target.value})}
       slotProps={{htmlInput:{maxLength:4000}}} helperText="个人笔记只保存在本机，下载文件时会一并包含。"/>
   </Stack>;
 }
 
-export function BriefReader({brief,w,onOpen,onAdjust}:{
+export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
+  onSearch:(query:string)=>void;
   brief:Brief;w:BriefWorkspace;onOpen:Open;onAdjust:()=>void;
 }) {
+  const [wide,setWide]=useState(false);
   const [pane,setPane]=useState<BriefPane>("brief");
   const sources=useMemo(()=>briefSources(brief),[brief]);
   const [selected,setSelected]=useState(()=>sources.filter(s=>s.context).map(s=>s.number));
@@ -138,7 +146,7 @@ export function BriefReader({brief,w,onOpen,onAdjust}:{
   }
   const close=()=>w.setOpen(false);
   return <Dialog fullScreen open onClose={close} aria-labelledby="brief-heading">
-    <BriefLayout pane={pane} setPane={setPane} toolbar={<>
+    <BriefLayout wide={wide} pane={pane} setPane={setPane} toolbar={<>
       <Stack direction="row" sx={{alignItems:"center",gap:0.75,flexWrap:"wrap"}}>
         <Tooltip title="返回任务"><IconButton aria-label="返回任务" onClick={close}><ArrowBackRounded/></IconButton></Tooltip>
         <Typography id="brief-heading" variant="h4" component="h2" sx={{flex:1}}>研究简报</Typography>
@@ -154,7 +162,9 @@ export function BriefReader({brief,w,onOpen,onAdjust}:{
     </>} panels={{
       sources:<Sources sources={sources} selected={selected} onOpen={onOpen}
         toggle={n=>setSelected(old=>old.includes(n)?old.filter(i=>i!==n):[...old,n])}/>,
-      brief:<Reading brief={brief} sources={sources} update={w.update} onOpen={onOpen}/>,
+      brief:<Reading brief={brief} sources={sources} update={w.update} onOpen={onOpen} wide={wide}
+        toggle={()=>{setPane("brief");setWide(!wide);}} locate={locate}
+        search={query=>{close();onSearch(query);}}/>,
       questions:<BriefQuestions brief={brief} contexts={contexts} onQuote={locate}
         onAppend={turn=>w.update({turns:[...brief.turns,turn]})}/>,
     }}/>
