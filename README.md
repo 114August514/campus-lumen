@@ -74,8 +74,8 @@ The current slice evaluates a source document directly against confirmed require
 through the existing AI SDK. Each non-unknown match proposal must include exact
 quotes in the evaluated text window. It does not promote match proposals into
 verified Claims, infer missing user constraints, or automatically exclude candidates.
-One source document is currently treated as one candidate; multi-source opportunity
-resolution is not implemented. The UI keeps failures visible, streams completed
+This original comparison still treats one document as one candidate.
+Use the separate opportunity workflow below for multi-position sources. The UI keeps failures visible, streams completed
 candidate results into the comparison table (at most two concurrent requests),
 and can export the results and evaluated requirements as JSON. Cancellation aborts
 the browser request; upstream cancellation and cost recovery are not guaranteed.
@@ -157,3 +157,22 @@ matched queries, domains, latency and external provider cost, and leaves
 relevance/primary-source/freshness fields for manual adjudication. It does not
 invent a relevance score. The application feature flag stays off until this
 small acceptance set shows a useful improvement.
+
+
+## Opportunity evidence (Sprint 2)
+
+In 比较 load saved public sources, select up to four versions and choose
+识别实际机会. Recognized position tables are read by row locally. Other
+documents use the configured model. 查看岗位证据 opens the exact excerpts and
+unknown fields. 定位原文 jumps into the saved text. Review prose attribution
+before assessment. 确认同一机会 and 选择别名 support reversible identity
+decisions across sources.
+
+继续提取 reads another page of the same version, up to 12 rows or proposals
+per request and 16,000 UTF-16 code units per model input. A completed scan
+does not imply that the capture includes the full upstream document. Use
+保存工作区 and 恢复工作区 for explicit local checkpointing. The checkpoint
+includes selected evidence excerpts and can grow with long listings.
+
+See [evidence scope](docs/adr/0007-opportunity-evidence.md) and
+[resolution experiments](docs/experiments/opportunity-resolution.md).

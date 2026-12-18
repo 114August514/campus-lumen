@@ -52,12 +52,25 @@ source failures, and the distinction between proposed and user-reviewed
 groups. Browser tests cover evidence navigation and restoration of a
 review from a local checkpoint.
 
-## Next slice
+## Sprint 2.2 — scoped evidence replay
 
-- Opportunity-scoped evidence retrieval from long/multi-position documents
-  (including explicit coverage and continuation).
-- User-directed cross-source grouping and alias review where exact matching
-  has low recall. Keep individual positions and different editions separate.
+The implementation now reads recognized position tables in pages of 12
+rows and keeps unique exact spans in a separate scope for each position.
+Other snapshots use bounded model proposals and explicit user review. See
+[ADR 0007](../adr/0007-opportunity-evidence.md) for the distinction between
+identity, attribution and downstream evidence.
+
+On the saved Westlake public version beginning `04577105` the existing
+16,000-character extract ends inside row 50. Five pages covered 12, 24,
+36, 48 and 50 physical data rows cumulatively. There were 49 complete
+positions, one skipped trailing row and 25 empty eligibility cells. All
+318 title, organization and named field spans matched the original
+snapshot. No model, search or content call was needed for this replay.
+This does not verify all pages of the original PDF or establish that a
+missing local condition is waived.
+
+## Follow-up
+
 - Evaluate requirements against the selected opportunity's scoped evidence,
   rather than indiscriminately against whole documents; preserve conflict and
   unknowns. Do not reuse source-level judgments as opportunity-level facts.

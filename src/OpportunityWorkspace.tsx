@@ -1,85 +1,123 @@
-import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, Typography } from "@mui/material";
-import { deriveOpportunityCandidates, OpportunityResolution, type OpportunityResolution as Resolution, type OpportunityCheckpoint, type OpportunityReview } from "./opportunities";
+import { useState } from "react";
+import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Paper, Stack, Typography } from "@mui/material";
+import { deriveOpportunityCandidates, mentionKey, resolutionMentions, type OpportunityMention, type OpportunityResolution } from "./opportunities";
+import { Field, fieldLabels } from "./opportunity-evidence";
+import type { OpportunityWorkspace } from "./useOpportunityResolution";
 import type { CandidateSource } from "./comparison";
 import type { Evidence } from "./domain";
 
-export function useOpportunityResolution() {
-  const [result,setResult]=useState<Resolution|null>(null);
-  const [reviews,setReviews]=useState<OpportunityCheckpoint["reviews"]>({});
-  const [loading,setLoading]=useState(false);
-  const [error,setError]=useState("");
-  const [open,setOpen]=useState(false);
-  const active=useRef<AbortController|null>(null);
-  useEffect(()=>()=>active.current?.abort(),[]);
-  function reset() { active.current?.abort();setLoading(false);setResult(null);setReviews({});setError("");setOpen(false); }
-  function cancel() { active.current?.abort();setLoading(false);setError("已取消本次识别；此前结果仍保留。"); }
-  async function run(versionIds:string[]) {
-    if(!versionIds.length||versionIds.length>4)return;
-    active.current?.abort();
-    const controller=new AbortController();active.current=controller;
-    setLoading(true);setError("");setOpen(true);
-    try {
-      const response=await fetch("/api/opportunities/resolve",{method:"POST",headers:{"content-type":"application/json"},signal:controller.signal,body:JSON.stringify({versionIds})});
-      if(!response.ok)throw new Error("HTTP "+response.status);
-      const parsed=OpportunityResolution.parse(await response.json());
-      if(JSON.stringify(parsed.versionIds)!==JSON.stringify(versionIds))throw new Error("Source mismatch");
-      if(!controller.signal.aborted){setResult(parsed);setReviews({});}
-    } catch { if(!controller.signal.aborted)setError("机会识别失败；此前结果仍保留，可重试。"); }
-    finally { if(!controller.signal.aborted)setLoading(false); }
-  }
-  function review(id:string,value:OpportunityReview|null) {
-    if(!result?.proposals.some(p=>p.id===id&&p.status==="possible-match"))return;
-    setReviews(old=>{const next={...old};if(value===null)delete next[id];else next[id]=value;return next;});
-  }
-  function checkpoint():OpportunityCheckpoint|undefined {return result?{resolution:result,reviews}:undefined;}
-  function restore(value:OpportunityCheckpoint|undefined) {reset();if(value){setResult(value.resolution);setReviews(value.reviews);}}
-  return {result,reviews,review,checkpoint,restore,loading,error,open,setOpen,run,cancel,reset};
+type OpenSnapshot = (source:CandidateSource, evidence:Evidence)=>void;
+const labels = {program:"项目",position:"岗位","standing-opportunity":"长期机会",competition:"竞赛",other:"其他"} as const;
+
+function CoverageLine({row, workspace:w}: {row: OpportunityResolution["sources"][number]; workspace: OpportunityWorkspace}) {
+  const coverage = row.coverage;
+  return <Box>
+    <Typography variant="body2">{row.source.title}</Typography>
+    <Typography variant="caption" color="text.secondary" component="div">
+      {row.failure==="model-unconfigured"?"未配置模型，正文未识别":row.state==="failed"?"识别失败":row.state==="no-mentions"?"未识别到明确机会":row.mentionCount+" 条机会提及"}
+      {coverage ? <> · {coverage.unit==="rows"?"仅检查表格":"已处理正文"} {coverage.through} / {coverage.total} {coverage.unit==="rows"?"行":"字符"}
+        {coverage.skipped > 0 && " · "+coverage.skipped+" 行不完整或无法解析，已跳过"}
+      </> : row.textCoverage==="partial" ? " · 仅分析部分正文" : ""}
+      {row.unanchoredCount>0 && " · "+row.unanchoredCount+" 条未能定位原文"}
+      {row.limitReached && " · 达到本轮上限"}
+    </Typography>
+    {coverage?.possiblyTruncated && <Typography variant="caption" component="div" color="warning.main">
+      保存的快照可能被截断。继续提取仅覆盖现有内容，更多岗位需获取完整来源。
+    </Typography>}
+    {coverage && coverage.through < coverage.total &&
+      <Button size="small" disabled={w.loading} onClick={()=>w.run([row.source.versionId],coverage.through)}>继续提取</Button>}
+  </Box>;
 }
-export type OpportunityWorkspace=ReturnType<typeof useOpportunityResolution>;
+
+function MentionEvidence({mention:m, workspace:w, onOpenSnapshot, allowAlias}: {
+  mention:OpportunityMention; workspace:OpportunityWorkspace; onOpenSnapshot:OpenSnapshot; allowAlias:boolean;
+}) {
+  const [expanded,setExpanded] = useState(!m.scope);
+  const key = mentionKey(m);
+  const scope = m.scope;
+  const alias = w.value?.aliases?.find(keys=>keys.includes(key));
+  const aliasNames = alias && w.result && resolutionMentions(w.result)
+    .filter(other=>alias.includes(mentionKey(other)) && other!==m).map(other=>other.title.quote);
+  const quoted = (label:string,e?:Evidence|null)=><Box key={label}>
+    <Typography variant="body2" component="span">{label}：{e?.quote??"未知"}</Typography>
+    {e && <Button size="small" onClick={()=>onOpenSnapshot(m.source,e)}>定位原文</Button>}
+  </Box>;
+  return <Stack spacing={0.5} sx={{borderLeft:"2px solid",borderColor:"divider",pl:1}}>
+    <Typography component="a" variant="body2" href={m.source.url} target="_blank" rel="noopener noreferrer">{m.source.title}</Typography>
+    {scope && <Typography variant="caption" color="text.secondary">
+      {scope.origin==="table-row"?"同一表格行":"模型提议的引文"} · {scope.start}–{scope.end}
+      {scope.fields.supervisor && " · 导师 "+scope.fields.supervisor.quote}
+    </Typography>}
+    <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap"}}>
+      {scope && <Button size="small" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?"收起证据":"查看岗位证据"}</Button>}
+      {allowAlias && !alias && <FormControlLabel sx={{m:0}} control={<Checkbox size="small" checked={w.aliasKeys.includes(key)}
+        disabled={w.loading} onChange={()=>w.selectAlias(key)}/>} label="选择别名"/>}
+    </Stack>
+    {alias && <Typography variant="body2">已确认同一机会：{aliasNames?.join("、")}
+      <Button size="small" disabled={w.loading} onClick={()=>w.unlink(key)}>撤销别名归组</Button></Typography>}
+    {expanded && <>
+      <Typography variant="caption" color="text.secondary">版本 {m.source.versionId} · {m.source.acquiredAt.slice(0,10)} 获取</Typography>
+      {quoted("名称",m.title)}
+      {quoted("组织",m.organizer)}
+      {m.period && !scope?.fields.timing && quoted("期次",m.period)}
+      {scope && <>
+        {Field.options.map(field=>quoted(fieldLabels[field],scope.fields[field]))}
+        {scope.rejectedCount>0 && <Alert severity="warning">{scope.rejectedCount} 条提议未能在本机会内唯一定位，保留未知。</Alert>}
+        {scope.origin==="prose" && <FormControlLabel control={<Checkbox checked={w.value?.accepted?.includes(key)??false}
+          disabled={w.loading} onChange={()=>w.accept(key)}/>} label="我已核对名称和字段引文属于这个机会，可用于评估"/>}
+      </>}
+    </>}
+  </Stack>;
+}
 
 export function OpportunityDialog({workspace:w,selected,onOpenSnapshot}:{
   workspace:OpportunityWorkspace;selected:string[];
-  onOpenSnapshot:(source:CandidateSource,evidence:Evidence)=>void;
+  onOpenSnapshot:OpenSnapshot;
 }) {
-  const result=w.result;
-  const labels={program:"项目",position:"岗位", "standing-opportunity":"长期机会",competition:"竞赛",other:"其他"} as const;
+  const value = w.value;
+  const result = value?.resolution;
+  const stale = JSON.stringify(result?.versionIds)!==JSON.stringify(selected);
   return <Dialog open={w.open} onClose={()=>w.setOpen(false)} maxWidth="md" fullWidth>
     <DialogTitle>识别实际机会</DialogTitle>
     <DialogContent dividers>
-      <Stack spacing={2}>
-        <Typography variant="body2">所选公开资料正文将发送给配置的模型。识别具体项目、岗位或长期机会；归并仅为候选建议，不证明资格或当前开放状态。</Typography>
-        {w.loading&&<Alert severity="info">正在识别已选资料……</Alert>}
-        {w.error&&<Alert severity="warning">{w.error}</Alert>}
-        {result&&<>
-          <Typography variant="caption" color="text.secondary">每份资料本轮最多识别 12 条；全文已分析不代表机会已穷尽。历史项目和常设渠道不代表当前正式招募。</Typography>
-          {JSON.stringify(result.versionIds)!==JSON.stringify(selected)&&<Alert severity="info">以下结果来自上一次选择，当前选择已变更。</Alert>}
-          <Typography variant="subtitle2">{result.sources.length} 份资料 · {deriveOpportunityCandidates({resolution:result,reviews:w.reviews}).length} 个当前独立候选</Typography>
-          {result.sources.map(s=><Box key={s.source.versionId}>
-            <Typography variant="body2">{s.source.title}</Typography>
-            <Typography variant="caption" color="text.secondary">{s.state==="failed"?"识别失败":s.state==="no-mentions"?"未识别到明确机会":s.mentionCount+" 条机会提及"}{s.textCoverage==="partial"?" · 仅分析部分正文":""}{s.unanchoredCount?" · "+s.unanchoredCount+" 条未能定位原文":""}{s.limitReached?" · 达到本轮上限，可能还有未识别机会":""}</Typography>
-          </Box>)}
-          {result.proposals.map(p=><Paper key={p.id} variant="outlined" sx={{p:1.5}}>
-            <Stack spacing={1}>
-              <Typography variant="subtitle2">{p.title} · {labels[p.kind as keyof typeof labels]??p.kind}</Typography>
-              <Typography variant="caption" color="text.secondary">{p.status==="possible-match"?(w.reviews[p.id]==="same-opportunity"?"用户确认归并关系 · 不代表资格或时效已核实":w.reviews[p.id]==="keep-separate"?"用户选择保持来源分开":"可能是同一机会 · 尚待核验"):"单一来源机会候选"}</Typography>
-              {p.status==="possible-match"&&<Stack direction="row" spacing={1} sx={{flexWrap:"wrap"}}>
-                <Button size="small" disabled={w.loading||w.reviews[p.id]==="same-opportunity"} onClick={()=>w.review(p.id,"same-opportunity")}>确认同一机会</Button>
-                <Button size="small" disabled={w.loading||w.reviews[p.id]==="keep-separate"} onClick={()=>w.review(p.id,"keep-separate")}>保持分开</Button>
-                {w.reviews[p.id]&&<Button size="small" onClick={()=>w.review(p.id,null)}>撤销确认</Button>}
-              </Stack>}
-              {p.mentions.map((m,i)=><Box key={m.source.versionId+":"+i} sx={{borderLeft:"2px solid",borderColor:"divider",pl:1}}>
-                <Typography component="a" variant="body2" href={m.source.url} target="_blank" rel="noopener noreferrer">{m.source.title}</Typography>
-                {([["名称",m.title],["主办方",m.organizer],["期次",m.period]] as const).map(([label,e])=><Stack key={label} direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
-                  <Typography variant="caption">{label}：{e?.quote??"原文未定位"}</Typography>
-                  {e&&<Button size="small" onClick={()=>onOpenSnapshot(m.source,e)}>定位原文</Button>}
-                </Stack>)}
-              </Box>)}
-            </Stack>
-          </Paper>)}
+      <Stack spacing={2} sx={{overflowWrap:"anywhere"}}>
+        <Typography variant="body2">每份快照每次最多提取 12 条。表格按岗位行读取，其他正文由配置的模型提议。原文定位不证明资格或当前开放状态。</Typography>
+        {w.loading && <Alert severity="info">正在识别已选资料……</Alert>}
+        {w.error && <Alert severity="warning">{w.error}</Alert>}
+        {value && result && <>
+          {stale && <Alert severity="info">以下结果来自上一次选择，当前选择已变更。</Alert>}
+          <Typography variant="subtitle2">{result.sources.length} 份资料 · {deriveOpportunityCandidates(value).length} 个当前独立候选</Typography>
+          {result.sources.map(s=><CoverageLine key={s.source.versionId} row={s} workspace={w}/>)}
+          {result.sources.length>1 && <Typography variant="caption">若同一机会在不同来源使用不同名称，可勾选别名并确认。请核对岗位和期次，归组不会合并原文。</Typography>}
+          {result.proposals.map(p=>{
+            const decision = value.reviews[p.id];
+            const hasAlias = p.mentions.some(m=>w.linked.has(mentionKey(m)));
+            return <Paper key={p.id} variant="outlined" sx={{p:1.5}}>
+              <Stack spacing={1}>
+                <Typography variant="subtitle2">{p.title} · {labels[p.mentions[0]!.kind]}</Typography>
+                {p.status==="possible-match" && !hasAlias && <>
+                  <Typography variant="caption" color="text.secondary">{decision==="same-opportunity"?"用户确认归并关系 · 不代表资格或时效已核实":decision==="keep-separate"?"用户选择保持来源分开":"可能是同一机会 · 尚待核验"}</Typography>
+                  <Stack direction="row" spacing={1} sx={{flexWrap:"wrap"}}>
+                    <Button size="small" disabled={w.loading||decision==="same-opportunity"} onClick={()=>w.review(p.id,"same-opportunity")}>确认同一机会</Button>
+                    <Button size="small" disabled={w.loading||decision==="keep-separate"} onClick={()=>w.review(p.id,"keep-separate")}>保持分开</Button>
+                    {decision && <Button size="small" onClick={()=>w.review(p.id,null)} disabled={w.loading}>撤销确认</Button>}
+                  </Stack>
+                </>}
+                {p.mentions.map(m=><MentionEvidence key={mentionKey(m)} mention={m} workspace={w} onOpenSnapshot={onOpenSnapshot}
+                  allowAlias={!decision && result.sources.length>1}/>)}
+              </Stack>
+            </Paper>;
+          })}
         </>}
       </Stack>
     </DialogContent>
-    <DialogActions>{w.loading&&<Button onClick={w.cancel}>取消识别</Button>}<Button onClick={()=>w.setOpen(false)}>关闭</Button></DialogActions>
+    <DialogActions sx={{flexWrap:"wrap"}}>
+      {w.aliasKeys.length>0 && <>
+        {!w.canLink && <Typography variant="caption">请选择 2–4 个不同来源、类型相同且期次不冲突的机会</Typography>}
+        <Button disabled={w.loading||!w.canLink} onClick={w.link}>确认别名归组（{w.aliasKeys.length}）</Button>
+      </>}
+      {w.loading && <Button onClick={w.cancel}>取消识别</Button>}
+      <Button onClick={()=>w.setOpen(false)}>关闭</Button>
+    </DialogActions>
   </Dialog>;
 }
