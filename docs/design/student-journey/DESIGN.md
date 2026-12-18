@@ -1,84 +1,80 @@
-# Campus Lumen · Student research journey
+# Campus Lumen · V2 research workspace
 
 ## 1. Visual Theme & Atmosphere
 
-One workspace for exploring an open question, organizing information or checking a decision. Keep the MUI home
-and open a calm, full-screen reader from either comparison. Sources,
-reading and a grounded follow-up remain adjacent. Retain the original
-independent brand. The canonical open compass in public/campus-lumen-mark.svg
-is shared by the home, navigation, favicon and future deck. Keep its #0969DA.
-Institutional marks and V1 UI code are outside the design system.
+A quiet white reading surface with a low-contrast navigation rail. Open to
+one question. Bring context in beside the answer when the reader needs it.
+The open blue compass is the recognizable element. The product is for
+university students across subject areas.
 
 ## 2. Color
 
-Use V2 theme tokens. Primary #426A8D, deep ink #202B38, muted #667382,
-canvas #F6F8FB, paper #FFFFFF and divider #E4E9EF. Use pale primary for
-selection. Color always has a text counterpart for status and uncertainty.
+Paper #FFFFFF, navigation #F7F8FA, ink #1C2331, secondary #596575, fine
+rules #E3E7ED. Preserve the original #0969DA compass and use a darker
+blue #075DC5 for primary controls, links, keyboard focus and active
+references. Pale blue indicates selection. Reserve warning and error
+colors for genuine uncertainty or failure. Always include text.
 
 ## 3. Typography
 
-Use the existing sans-serif and CJK fallbacks. Use normal Chinese casing
-and tracking. Titles use h3 or h4. Reading text uses body1 or body2 and
-line height 1.65 or greater. Reserve caption for metadata. Wrap long titles,
-original-language passages and unbroken identifiers.
+Use the system sans-serif stack with PingFang SC, Microsoft YaHei and
+Noto Sans CJK SC. Normal tracking. Use 14 px navigation, 13 px metadata,
+16 px reading text, 20–24 px article headings and one 28–32 px home prompt.
+Keep article line height near 1.8. Use the local serif stack for original
+source text at 16 px and 1.85 leading. Wrap long and multilingual content.
 
 ## 4. Spacing & Grid
 
-Start with Open Notebook's 24 px shell inset and gutters, two one-third
-bases and one flexible pane. Use a 48 px collapsed rail. Adapt the center
-for reading after verifying the reference scaffold. Use the theme's 8 px
-grid and 16 px inside compact panels. Below 1024 px show one pane at a
-time with three accessible tabs. Inspect at 1440, 1015 and 390 px.
+Use 4 and 8 px increments. Reference shell width 256 px with 8 px rail inset.
+Cap the question surface at 768 px including its breathing space. Keep text
+near 38–44 em. Use a narrow inspector for secondary controls. No page-wide
+horizontal scroll. Give only tables and source excerpts their own scroll.
 
 ## 5. Layout & Composition
 
-Keep a fixed top action row and independently scrolling panes. Source
-versions on the left, the current brief in the center, questions and
-next steps on the right. At narrow widths open on the brief. The same
-selection survives pane changes. A quote opens the existing original-text
-reader and returns focus to the reference.
+The home view presents one open question, compact entry actions and three
+real examples. Recent work appears only when real data exists. In a task,
+put the proposed focus and next useful action together. Reveal requirements,
+saved sources, comparisons and generated work on demand. The reader gives
+the most width to the answer, with source selection and follow-up within
+reach. At narrow widths, show one reading pane at a time. Use drawers for
+the two workspace side panels and full-height dialogs for source selection.
 
 ## 6. Components
 
-Compose existing MUI Dialog, Paper, Typography, List, Divider, Tabs, Stack,
-Chip, TextField, Checkbox, Button, IconButton, Alert and progress controls.
-For synthesis, lead with one paragraph answering the decision, then
-a native MUI Table with sticky column labels and a pinned criterion.
-Citations sit in the cell they support. Give the table an expanded
-reading mode and keep prioritized actions within one scroll.
-One surface per pane. Row-level separators inside. Use MUI action icons and the original Campus Lumen compass for brand marks.
-Primary actions save locally or ask explicitly. Keep secondary downloads
-and returning to the task visible. A local saved brief is distinct from a
-workspace checkpoint.
+Keep V2 React, Material UI and shared theme overrides. Use flat lists,
+ordinary text buttons, compact toolbars and inline source links. Use a
+single moderate radius on the composer. Keep ordinary controls at 6–8 px.
+Use checkboxes for selection, normal links for original web pages and
+buttons for local actions. Keep native table semantics, sticky labels,
+expandable comparison, status text and accessible horizontal scrolling.
 
 ## 7. Motion & Interaction
 
-Keep focus visible and use the existing MUI transitions. Honor reduced
-motion. At most 150 ms for pane resizing. Keep a readable status during
-requests and allow cancellation. Opening a brief never causes a search
-or a model call. Check the disclosed context before a user asks a question.
+Use a visible focus ring and respect reduced motion. Keep focus in modal
+surfaces and return it to the trigger. No model call on opening a reader or
+restoring local state. Enter submits only outside input-method composition.
+Do not hide a pending selection, unsaved work or a failed request. No
+automatic retrieval. Review exactly what goes out before searching.
 
 ## 8. Voice & Brand
 
-Use plain Chinese tied to actions. State whether evidence is a snapshot,
-model interpretation, unknown or a conflict. Say when a brief is a saved
-snapshot and when a claim needs checking. No ranking of people, unsupported
-endorsement or claim that a student qualifies.
+Use the unchanged [open compass](../../../public/campus-lumen-mark.svg)
+from the owner in navigation, home, browser favicon and future presentation
+materials. Preserve its proportions and clear area. An adjacent text name
+makes the image decorative. Show Campus Lumen as an independent service.
+Use the document typography and restraint discussed in ustc-vis. No school
+marks, official lockups, institutional palette or copied V1 implementation.
+
+Use short Chinese labels that tell students what will happen. Name the
+source, scope, evidence and missing facts at the point of use. Hide
+implementation detail behind an explicit disclosure.
 
 ## 9. Anti-patterns
 
-No fake rows, example judgments, dead primary actions, logos borrowed from
-Google or a university, gradients, KPI scores, nested card walls, raw
-identifiers as document titles, hidden off-screen actions or dashboard
-navigation that loses an unfinished draft.
-
-
-**Open questions**
-
-Keep the same typography and source reader. Start with a centered,
-768 px maximum question area using a softly tinted 24 px radius input and
-a 16 px horizontal inset. Use a clear primary action, independent public
-search and the existing material selector. Show policy lookup, cross-source
-organization and option comparison together. Use concise file-like example
-rows and contextual actions. Never force a ranking, application form or
-decision recommendation onto a simple question.
+No slogan above the question, duplicated title, fictional account, sample
+activity, sparkle icon, gradients, outer frame around every section, repeated
+chip rows, decorative shadows, fake progress or permanently visible setup
+manuals. Do not present the summer research case as the product definition.
+Never suppress a conflict, an unconfirmed suggestion, an external request
+or the distinction between saved public snapshots and live search.

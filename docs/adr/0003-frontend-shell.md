@@ -17,7 +17,18 @@ The local USTC VIS skill explicitly prohibits applying the official USTC logo or
 - Keep source, task and result states explicit. Do not present simulated data as live retrieval.
 - Use Playwright for repeatable browser interaction and responsive smoke tests; inspect actual desktop and mobile screenshots before acceptance.
 
-## Current prototype
+## Sprint 4 refinement
+
+The [design contract](../design/student-journey/design-contract.md) and
+[theme](../../src/theme.ts) govern the current surfaces. The three parts
+remain available. The question is central, navigation collapses and the
+context panel opens on demand. Search results stay in the main column.
+The reader keeps sources beside a document and follow-up at desktop sizes,
+with source, reading and question tabs on phones. Use the original compass
+in V2 and future presentation materials. The SVG is the only shared asset.
+Keep V1 engineering independent. Keep independent service disclosure in help.
+
+## Original prototype
 
 - New conversation, prompt suggestions, message composition and local demo response.
 - Explicit public-source search action calls the application API; search results are labeled as unverified snippets, and a missing provider is shown as a configuration error rather than fabricated data.

@@ -11,6 +11,7 @@ async function begin(page:Page, conditions:string[], selected:{name:RegExp;id:st
     expect(sources.filter(s=>item.name.test(s.title)).map(s=>s.versionId)).toEqual([item.id]);
   }
   await page.goto("/");
+  await page.getByRole("button",{name:"切换信息源面板"}).click();
   const panel=page.locator(".source-panel");
   await panel.getByRole("tab",{name:"需求"}).click();
   for (const condition of conditions) {
@@ -68,6 +69,7 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
       await page.getByRole("button",{name:"保存工作区",exact:true}).click();
       await expect(page.getByText(/已保存此工作区/)).toBeVisible();
       await page.reload();
+      await page.getByRole("button",{name:"切换信息源面板"}).click();
       await page.getByRole("button",{name:"恢复工作区",exact:true}).click();
       await panel.getByRole("button",{name:"查看机会识别结果"}).click();
       await expect(last).toBeVisible();
@@ -122,7 +124,7 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
           expect(data.versionId).toBe(notice.id);
           expect(quote).toBe(data.content.slice(start,end));
           quotes.push(quote!);
-          const reader=page.getByRole("dialog",{name:"来源分析"});
+          const reader=page.getByRole("dialog",{name:"核对原文"});
           await expect(reader.locator("mark")).toHaveText(quote!);
           await expect(reader.locator("mark")).toBeInViewport();
           await reader.getByRole("button",{name:"关闭",exact:true}).click();

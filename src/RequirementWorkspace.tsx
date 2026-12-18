@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, Chip, Divider, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Divider, Stack, TextField, Typography } from "@mui/material";
 import { IntentProposal, IntentRequest } from "./requirements";
 import type { RequirementCheckpoint } from "./workspace-checkpoint";
 import type { Requirement } from "./domain";
@@ -86,38 +86,37 @@ export function RequirementPanel({ workspace: w }: { workspace: RequirementWorks
   const [allSuggestions,setAllSuggestions]=useState(false);
   const [editing,setEditing]=useState<Requirement>();
   const [duplicate,setDuplicate]=useState(false);
-  return <Stack spacing={1.6}>
-    <Typography className="panel-section-title">需求结构</Typography>
-    <TextField label="你的目标与条件" multiline minRows={3} maxRows={8} fullWidth size="small"
+  return <Stack spacing={1.5} sx={{"& .MuiButton-sizeSmall":{px:0.75}}}>
+    <TextField label="你的目标与条件" multiline minRows={2} maxRows={6} fullWidth size="small"
       value={w.text} onChange={event => w.editText(event.target.value)}
       slotProps={{ htmlInput: { maxLength: 8000 } }}
       placeholder="描述你想做什么、有什么限制或偏好" />
-    <Typography variant="caption" color="text.secondary">生成建议会将这段文字发送给已配置的模型；请仅填写愿意发送的内容。</Typography>
+    <Typography variant="caption" color="text.secondary">生成建议时会把上面的文字发给模型。</Typography>
     {w.loading ? <Button variant="outlined" onClick={w.cancel}>取消需求理解</Button> :
-      <Button variant="contained" disabled={!w.text.trim()} onClick={() => w.generate()}>生成需求建议</Button>}
+      <Button variant="outlined" disabled={!w.text.trim()} onClick={() => w.generate()}>生成需求建议</Button>}
     {w.error && <Alert severity="warning">{w.error}</Alert>}
     {w.proposal && <>
-      <Paper variant="outlined" sx={{ p: 1.5 }}>
-        <Typography variant="caption" color="text.secondary">模型建议的目标（待确认）</Typography>
-        <Typography variant="body2">{w.proposal.goal}</Typography>
-      </Paper>
-      {w.proposal.suggestions.length>0 && <Typography variant="body2">
-        只确认你在意的条件，其余可跳过。确认后仍能编辑。
-      </Typography>}
-      {w.proposal.suggestions.slice(0,allSuggestions?undefined:3).map(s => <Paper key={s.requirement.id} variant="outlined" sx={{ p: 1.5 }}>
+      <Box component="details">
+        <Typography component="summary" variant="body2" sx={{color:"text.secondary"}}>模型理解的目标</Typography>
+        <Typography variant="body2" sx={{mt:0.75}}>{w.proposal.goal}</Typography>
+      </Box>
+      {w.proposal.suggestions.slice(0,allSuggestions?undefined:3).map(s => <Box key={s.requirement.id} sx={{pt:1.5,borderTop:1,borderColor:"divider"}}>
         <Typography variant="body2">{s.requirement.description}</Typography>
-        <Chip size="small" label={"待确认 · 建议" + labels[s.suggestedImportance]} sx={{ my: 0.75 }} />
-        {s.userQuote && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>原话：{s.userQuote}</Typography>}
+        <Typography variant="caption" sx={{color:"text.secondary"}}>{"待确认 · 建议"+labels[s.suggestedImportance]}</Typography>
+        {s.userQuote && <Box component="details" sx={{mt:0.5,color:"text.secondary"}}>
+          <Typography component="summary" variant="caption">核对原话</Typography>
+          <Typography variant="body2">{s.userQuote}</Typography>
+        </Box>}
         <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap" }}>
           <Button size="small" onClick={() => w.add(s.requirement.description, "hard", s.requirement.id)}>确认为硬性</Button>
           <Button size="small" onClick={() => w.add(s.requirement.description, "soft", s.requirement.id)}>确认为偏好</Button>
           <Button size="small" onClick={() => w.add(s.requirement.description, "unresolved", s.requirement.id)}>保留未知</Button>
         </Stack>
-      </Paper>)}
+      </Box>)}
       {w.proposal.suggestions.length>3 && <Button variant="text" aria-expanded={allSuggestions}
         onClick={()=>setAllSuggestions(open=>!open)}>{allSuggestions?"收起其他建议":"查看其余 "+(w.proposal.suggestions.length-3)+" 条建议"}</Button>}
       {w.proposal.questions.length > 0 && <Box>
-        <Typography variant="subtitle2" sx={{ mb: 1 }}>可选澄清问题</Typography>
+        <Typography variant="subtitle2" sx={{ mb: 1 }}>补充信息（可选）</Typography>
         <Stack spacing={1}>
           {w.proposal.questions.map((q, i) => <Box key={i}>
             <Typography component="label" htmlFor={"clarification-" + i} variant="body2" sx={{ display: "block", mb: 0.5, overflowWrap: "anywhere" }}>{q}</Typography>
@@ -126,14 +125,13 @@ export function RequirementPanel({ workspace: w }: { workspace: RequirementWorks
               multiline size="small" fullWidth placeholder="可选回答" />
           </Box>)}
           <Button size="small" variant="outlined" disabled={!Object.values(w.answers).some(a => a.trim())} onClick={w.applyAnswers}>将回答补充到需求</Button>
-          <Typography variant="caption" color="text.secondary">可跳过问题；补充后可再次生成建议，已确认的条件不会被自动覆盖。</Typography>
+
         </Stack>
       </Box>}
       <Divider />
     </>}
-    {(["hard", "soft", "unresolved"] as const).map(importance => <Paper variant="outlined" key={importance} sx={{ p: 1.5 }}>
+    {(["hard", "soft", "unresolved"] as const).filter(importance=>w.confirmed.some(r=>r.importance===importance)).map(importance => <Box key={importance} sx={{py:0.5}}>
       <Typography className="requirement-title">{labels[importance]}</Typography>
-      {w.confirmed.filter(r => r.importance === importance).length === 0 && <Typography variant="caption" color="text.secondary">尚未添加</Typography>}
       {w.confirmed.filter(r => r.importance === importance).map(r => editing?.id===r.id ?
         <Stack key={r.id} spacing={1} sx={{mt:1}}>
           <TextField autoFocus multiline size="small" label="修改条件" value={editing.description}
@@ -158,13 +156,13 @@ export function RequirementPanel({ workspace: w }: { workspace: RequirementWorks
           <Button size="small" aria-label={"移除 " + r.description} onClick={() => w.remove(r.id)}>移除</Button>
         </Stack>
       </Stack>)}
-    </Paper>)}
+    </Box>)}
     <TextField size="small" label="手动添加条件" value={w.manual} onChange={e => w.setManual(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} />
     <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap" }}>
       <Button size="small" disabled={!w.manual.trim()} onClick={() => w.addManual("hard")}>添加硬性条件</Button>
       <Button size="small" disabled={!w.manual.trim()} onClick={() => w.addManual("soft")}>添加偏好</Button>
       <Button size="small" disabled={!w.manual.trim()} onClick={() => w.addManual("unresolved")}>添加未知</Button>
     </Stack>
-    <Typography variant="caption" color="text.secondary">已确认条件可用于候选比较。使用工作区保存功能可在本浏览器恢复。</Typography>
+
   </Stack>;
 }

@@ -1,6 +1,6 @@
 import { confirmedConditions } from "./opportunity-assessment";
 import { useRef, useState } from "react";
-import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, Typography, useMediaQuery } from "@mui/material";
 import { deriveOpportunityCandidates, mentionKey, resolutionMentions, type OpportunityMention, type OpportunityResolution } from "./opportunities";
 import { Field, fieldLabels } from "./opportunity-evidence";
 import type { OpportunityWorkspace } from "./useOpportunityResolution";
@@ -47,7 +47,7 @@ function MentionEvidence({mention:m, workspace:w, onOpenSnapshot, allowAlias}: {
     <Typography variant="body2" component="span">{label}：{e?.quote??"未知"}</Typography>
     {e && <Button size="small" onClick={()=>onOpenSnapshot(m.source,e)}>定位原文</Button>}
   </Box>;
-  return <Stack spacing={0.5} sx={{borderLeft:"2px solid",borderColor:"divider",pl:1}}>
+  return <Stack spacing={0.5}>
     <Typography component="a" variant="body2" href={m.source.url} target="_blank" rel="noopener noreferrer">{m.source.title}</Typography>
     {scope && <Typography variant="caption" color="text.secondary">
       {scope.origin==="table-row"?"同一表格行":"正文引文，需核对归属"} · {scope.start}–{scope.end}
@@ -61,7 +61,10 @@ function MentionEvidence({mention:m, workspace:w, onOpenSnapshot, allowAlias}: {
     {alias && <Typography variant="body2">已确认同一机会：{aliasNames?.join("、")}
       <Button size="small" disabled={w.busy} onClick={()=>w.unlink(key)}>撤销别名归组</Button></Typography>}
     {expanded && <>
-      <Typography variant="caption" color="text.secondary">版本 {m.source.versionId} · {m.source.acquiredAt.slice(0,10)} 获取</Typography>
+      <Box component="details">
+        <Typography component="summary" variant="caption" sx={{color:"text.secondary"}}>{m.source.acquiredAt.slice(0,10)} 获取 · 快照版本</Typography>
+        <Typography variant="caption">{m.source.versionId}</Typography>
+      </Box>
       {quoted("名称",m.title)}
       {quoted("组织",m.organizer)}
       {m.period && !scope?.fields.timing && quoted("期次",m.period)}
@@ -80,16 +83,20 @@ export function OpportunityDialog({workspace:w,selected,sources,requirements,onO
   onOpenSnapshot:OpenSnapshot;onBrief:(()=>void)|undefined;briefError:string;
 }) {
   const content=useRef<HTMLDivElement>(null);
+  const compact=useMediaQuery("(max-width:699px)");
   const value = w.value;
   const candidates=value ? deriveOpportunityCandidates(value) : [];
   const count=confirmedConditions(requirements).length;
   const result = value?.resolution;
   const stale = JSON.stringify(result?.versionIds)!==JSON.stringify(selected);
-  return <Dialog open={w.open} onClose={()=>w.setOpen(false)} maxWidth="md" fullWidth>
+  return <Dialog open={w.open} onClose={()=>w.setOpen(false)} maxWidth="md" fullWidth fullScreen={compact}>
     <DialogTitle>识别实际机会</DialogTitle>
     <DialogContent dividers ref={content}>
       <Stack spacing={2} sx={{overflowWrap:"anywhere"}}>
-        <Typography variant="body2">每份快照每次最多提取 12 条。表格按岗位行读取，其他正文由配置的模型提议。原文定位不证明资格或当前开放状态。</Typography>
+        <Box component="details" sx={{color:"text.secondary"}}>
+          <Typography component="summary" variant="body2">识别范围与限制</Typography>
+          <Typography variant="body2">每份快照每次最多 12 条。表格按行读取，正文由模型解读。资格和开放时间需核对原文。</Typography>
+        </Box>
         {w.loading && <Alert severity="info">正在识别已选资料……</Alert>}
         {w.error && <Alert severity="warning">{w.error}</Alert>}
         {value && result && <>
@@ -100,13 +107,13 @@ export function OpportunityDialog({workspace:w,selected,sources,requirements,onO
             {sources.find(s=>s.versionId===id)?.title??"快照"}（{id.slice(0,12)}）暂不可用。其他来源的结果已保留，请重新加载候选资料核对缺失版本。
           </Alert>)}
           {result.sources.map(s=><CoverageLine key={s.source.versionId} row={s} workspace={w}/>)}
-          {result.sources.length>1 && <Typography variant="caption">若同一机会在不同来源使用不同名称，可勾选别名并确认。请核对岗位和期次，归组不会合并原文。</Typography>}
+          {result.sources.length>1 && <Typography variant="caption">同一项目用了不同名称？核对期次后，可勾选别名归组。各来源的证据分开保留。</Typography>}
           {result.proposals.map(p=>{
             const decision = value.reviews[p.id];
             const hasAlias = p.mentions.some(m=>w.linked.has(mentionKey(m)));
-            return <Paper key={p.id} variant="outlined" sx={{p:1.5}}>
+            return <Box component="article" key={p.id} sx={{pt:2,borderTop:1,borderColor:"divider"}}>
               <Stack spacing={1}>
-                <Typography variant="subtitle2">{p.title} · {labels[p.mentions[0]!.kind]}</Typography>
+                <Typography variant="subtitle1" component="h3">{p.title} · {labels[p.mentions[0]!.kind]}</Typography>
                 {p.status==="possible-match" && !hasAlias && <>
                   <Typography variant="caption" color="text.secondary">{decision==="same-opportunity"?"用户确认归并关系 · 不代表资格或时效已核实":decision==="keep-separate"?"用户选择保持来源分开":"可能是同一机会 · 尚待核验"}</Typography>
                   <Stack direction="row" spacing={1} sx={{flexWrap:"wrap"}}>
@@ -124,14 +131,14 @@ export function OpportunityDialog({workspace:w,selected,sources,requirements,onO
                   </Box>;
                 })}
               </Stack>
-            </Paper>;
+            </Box>;
           })}
         </>}
       </Stack>
     </DialogContent>
     {briefError && <Alert severity="warning">{briefError}</Alert>}
     <DialogActions sx={{flexWrap:"wrap"}}>
-      {onBrief && <Button variant="contained" onClick={onBrief}>生成研究简报</Button>}
+      <Button color="inherit" onClick={()=>w.setOpen(false)}>关闭</Button>
       {w.aliasKeys.length>0 && <>
         {!w.canLink && <Typography variant="caption">请选择 2–4 个不同来源、类型相同且期次不冲突的机会</Typography>}
         <Button disabled={w.busy||!w.canLink} onClick={w.link}>确认别名归组（{w.aliasKeys.length}）</Button>
@@ -140,7 +147,7 @@ export function OpportunityDialog({workspace:w,selected,sources,requirements,onO
         value && <Button variant={onBrief?"outlined":"contained"} disabled={w.loading||!count||count>12||!w.assessment.state.selected.length}
           onClick={()=>{content.current?.scrollTo(0,0);void w.assessment.start(requirements);}}>评估所选机会</Button>}
       {w.loading && <Button onClick={w.cancel}>取消识别</Button>}
-      <Button onClick={()=>w.setOpen(false)}>关闭</Button>
+      {onBrief && <Button variant="contained" onClick={onBrief}>生成研究简报</Button>}
     </DialogActions>
   </Dialog>;
 }

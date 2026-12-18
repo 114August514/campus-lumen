@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControlLabel, LinearProgress, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from "@mui/material";
-import SearchRounded from "@mui/icons-material/SearchRounded";
+import RefreshRounded from "@mui/icons-material/RefreshRounded";
+import {IconButton,Tooltip} from "@mui/material";
 import { Brief, briefSources, readingTitles, validAnswer } from "./brief";
 import type { CandidateSource } from "./comparison";
 import { ReadingRequest } from "./research";
@@ -61,58 +62,65 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
   }
   return <Dialog open fullWidth maxWidth="sm" fullScreen={mobile} onClose={busy?cancel:onClose}
     aria-labelledby="study-title">
-    <DialogTitle id="study-title">问已有资料</DialogTitle>
-    <DialogContent dividers>
-      <Stack spacing={2}>
-        <TextField multiline autoFocus={!question} minRows={2} maxRows={5} value={question}
-          label="你想了解什么？" placeholder="可以问一个问题，也可以说明希望怎样整理。"
+    <DialogTitle id="study-title" sx={{pb:1}}>问已有资料</DialogTitle>
+    <DialogContent sx={{px:{xs:2,sm:3}}}>
+      <Stack spacing={1.75} sx={{pt:1.25}}>
+        <TextField multiline autoFocus={!question} minRows={1} maxRows={4} value={question}
+          label="问题" placeholder="想查什么，或希望怎样整理？"
           slotProps={{htmlInput:{maxLength:4000}}} disabled={busy} error={question.trim().length>4000}
           helperText={question.trim().length>4000?"请将问题精简到 4,000 字以内。":undefined}
           onChange={e=>setQuestion(e.target.value)}/>
         <ToggleButtonGroup color="primary" fullWidth exclusive size="small" aria-label="成果形式"
           value={format} disabled={busy} onChange={(_,f:StudySelection["format"]|null)=>{if(f)setFormat(f);}}>
-          {Object.entries(readingTitles).map(([key,label])=><ToggleButton sx={{minHeight:42}} key={key} value={key}>{label}</ToggleButton>)}
+          {Object.entries(readingTitles).map(([key,label])=><ToggleButton sx={{minHeight:38,py:0.5,borderColor:"divider"}} key={key} value={key}>{label}</ToggleButton>)}
         </ToggleButtonGroup>
         <Box>
           <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",mb:0.5}}>
-            <Typography variant="subtitle1" component="h2">公开快照 · 已选 {selected.length}/4</Typography>
-            <Button size="small" disabled={busy||refreshing} onClick={onRefresh}>刷新列表</Button>
+            <Typography variant="subtitle2" component="h2">选择资料
+              <Typography variant="caption" component="span" sx={{ml:1,color:"text.secondary"}}>{selected.length} / 4</Typography>
+            </Typography>
+            <Tooltip title="刷新列表"><span><IconButton size="small" aria-label="刷新列表" disabled={busy||refreshing} onClick={onRefresh}><RefreshRounded fontSize="small"/></IconButton></span></Tooltip>
           </Stack>
           {refreshing && <LinearProgress aria-label="正在读取资料库"/>}
           {!refreshing && failed && <Alert severity="warning">暂时无法读取资料库。请稍后刷新。</Alert>}
           {!refreshing && !failed && ids.length!==selected.length && <Alert severity="info">部分原始版本已不可用，请重新选择。</Alert>}
           {sources.length>6 && <TextField label="按标题或网站筛选" fullWidth size="small" disabled={busy} sx={{mt:1,mb:1}}
             value={filter} onChange={e=>setFilter(e.target.value)}/>}
-          <Box sx={{maxHeight:mobile?"none":"32vh",overflowY:"auto",overscrollBehavior:"contain"}}>
+          <Box sx={{maxHeight:mobile?"none":"min(43vh,420px)",overflowY:"auto",overscrollBehavior:"contain"}}>
             {available.map(s=>{
               const checked=selected.includes(s.versionId);
-              return <Stack key={s.versionId} direction="row" sx={{alignItems:"center",py:0.75,borderBottom:1,borderColor:"divider"}}>
-                <FormControlLabel sx={{minWidth:0,flex:1,m:0,alignItems:"center"}} disabled={busy||(!checked&&selected.length>=4)}
+              return <Stack key={s.versionId} direction="row" sx={{alignItems:"center",py:0.85,bgcolor:checked?"primary.light":"transparent",borderRadius:1,"&:hover":{bgcolor:checked?"primary.light":"background.default"}}}>
+                <FormControlLabel sx={{minWidth:0,flex:1,m:0,alignItems:"center"}} disableTypography disabled={busy||(!checked&&selected.length>=4)}
                   control={<Checkbox checked={checked} onChange={()=>setIds(checked?selected.filter(id=>id!==s.versionId):[...selected,s.versionId])}/>}
                   label={<Box sx={{overflowWrap:"anywhere"}}>
                     <Typography variant="body2" sx={{fontWeight:550}}>{s.title||new URL(s.url).hostname}</Typography>
-                    <Typography variant="caption" color="text.secondary">{new URL(s.url).hostname} · {s.acquiredAt.slice(0,10)} 获取</Typography>
+                    <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",columnGap:1,color:"text.secondary"}}>
+                      <Typography variant="caption">{new URL(s.url).hostname}</Typography>
+                      <Typography variant="caption" sx={{whiteSpace:"nowrap"}}>{s.acquiredAt.slice(0,10)}</Typography>
+                    </Stack>
                   </Box>}/>
-                <Button size="small" sx={{flexShrink:0}} onClick={()=>onPreview(s)}>预览</Button>
+                <Button color="inherit" size="small" sx={{minWidth:50,flexShrink:0,color:"text.secondary"}} onClick={()=>onPreview(s)}>预览</Button>
               </Stack>;
             })}
             {filter && !available.length && <Typography variant="body2">未找到匹配的资料。换一个标题或网站试试。</Typography>}
           </Box>
           {!refreshing && !failed && !sources.length && <Typography variant="body2">这里还没有快照。先搜索公开来源，勾选可信的页面获取全文。</Typography>}
-          {!selected.length && <Button size="small" startIcon={<SearchRounded/>} sx={{mt:1}} disabled={busy||question.trim().length<2}
+          {!refreshing && !selected.length && !sources.length && <Button size="small" sx={{mt:1}} disabled={busy||question.trim().length<2}
             onClick={()=>onSearch(question)}>改用公开检索</Button>}
         </Box>
         {selected.length>0 && filter.trim() && <Typography variant="body2">将使用 {sources.filter(s=>selected.includes(s.versionId)).map(s=>s.title).join("、")}</Typography>}
       </Stack>
     </DialogContent>
-    <Box sx={{px:3,pt:1.5}}>
-      <Typography variant="caption" color="text.secondary">只把本次问题、成果形式和勾选的公开快照发给模型，每份最多 16,000 个字符。不会联网搜索或发送个人笔记。</Typography>
+    <Box sx={{px:{xs:2,sm:3},pt:1.5,borderTop:1,borderColor:"divider"}}>
+      <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>
+        仅发送问题、所选格式和公开快照给模型，每份最多 16,000 字符。不会搜索网页或发送笔记。
+      </Typography>
       {busy && <><LinearProgress sx={{my:1}}/><Typography role="status" variant="body2">正在研读 {selected.length} 份资料并核对引文…</Typography></>}
       {error && <Alert severity="warning" sx={{mt:1}}>{error}</Alert>}
     </Box>
-    <DialogActions sx={{p:2}}>
+    <DialogActions>
       {busy ? <Button onClick={cancel}>取消研读</Button> : <>
-        <Button onClick={onClose}>返回</Button>
+        <Button color="inherit" onClick={onClose}>返回</Button>
         <Button variant="contained" disabled={!request.success||refreshing} onClick={submit}>{actions[format]}</Button>
       </>}
     </DialogActions>

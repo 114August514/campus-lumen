@@ -28,6 +28,7 @@ async function openTables(page:Page, withConditions=false, extraPreference=false
     return route.fulfill({json:{versionId:c.version.id,content:c.version.content}});
   });
   await page.goto("/");
+  await page.getByRole("button",{name:"切换信息源面板"}).click();
   const panel=page.locator(".source-panel");
   if (withConditions) {
     await panel.getByRole("tab",{name:"需求"}).click();
@@ -46,7 +47,7 @@ async function openTables(page:Page, withConditions=false, extraPreference=false
   await panel.getByRole("button",{name:"识别实际机会"}).click();
   const dialog=page.getByRole("dialog",{name:"识别实际机会"});
   await expect(dialog.getByText(/12 \/ 13 行/)).toBeVisible();
-  const card=(name:string)=>dialog.locator(".MuiPaper-outlined").filter({hasText:new RegExp("^"+name+" ·")});
+  const card=(name:string)=>dialog.getByRole("article").filter({hasText:new RegExp("^"+name+" ·")});
   return {dialog,panel,calls,card};
 }
 
@@ -65,6 +66,7 @@ test("table evidence, manual aliases and continuation survive checkpoint restore
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();
   await page.getByRole("button",{name:"保存工作区",exact:true}).click();
   await page.reload();
+  await page.getByRole("button",{name:"切换信息源面板"}).click();
   await page.getByRole("button",{name:"恢复工作区",exact:true}).click();
   await panel.getByRole("button",{name:"查看机会识别结果"}).click();
   await dialog.getByRole("button",{name:"继续提取"}).click();
@@ -103,6 +105,7 @@ test("opportunity assessment keeps partial work across cancellation, restore, co
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();
   await page.getByRole("button",{name:"保存工作区",exact:true}).click();
   await page.reload();
+  await page.getByRole("button",{name:"切换信息源面板"}).click();
   await page.getByRole("button",{name:"恢复工作区",exact:true}).click();
   await panel.getByRole("button",{name:"查看机会识别结果"}).click();
   await dialog.getByRole("button",{name:"继续未完成的机会评估"}).click();
@@ -173,6 +176,7 @@ test("a missing version and unresolved prefix survive restore, then a later posi
     await route.fulfill({status:response.status,json:await response.json()});
   });
   await page.goto("/");
+  await page.getByRole("button",{name:"切换信息源面板"}).click();
   const panel=page.locator(".source-panel");
   await panel.getByRole("tab",{name:"比较"}).click();
   await panel.getByRole("button",{name:"加载候选资料"}).click();
@@ -186,6 +190,7 @@ test("a missing version and unresolved prefix survive restore, then a later posi
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();
   await panel.getByRole("button",{name:"保存工作区",exact:true}).click();
   await page.reload();
+  await page.getByRole("button",{name:"切换信息源面板"}).click();
   await panel.getByRole("button",{name:"恢复工作区",exact:true}).click();
   await panel.getByRole("button",{name:"查看机会识别结果"}).click();
   await expect(unavailable).toBeVisible();
@@ -219,6 +224,7 @@ test("updating a comparison during an outage keeps the old warning and allows re
     }});
   });
   await page.goto("/");
+  await page.getByRole("button",{name:"切换信息源面板"}).click();
   const panel=page.locator(".source-panel");
   const add=async(text:string)=>{
     await panel.getByRole("tab",{name:"需求"}).click();
@@ -272,7 +278,7 @@ test("a student can check, question, save, download and reopen a scoped brief",a
   expect(asks).toBe(0);
   const sourceOne=reader.getByRole("button",{name:"原文 1.3",exact:true}).first();
   await sourceOne.click();
-  const snapshot=page.getByRole("dialog",{name:"来源分析"});
+  const snapshot=page.getByRole("dialog",{name:"核对原文"});
   await expect(snapshot.locator("mark")).toHaveCount(1);
   await snapshot.getByRole("button",{name:"关闭",exact:true}).click();
   await expect(snapshot).toBeHidden();
@@ -300,6 +306,19 @@ test("a student can check, question, save, download and reopen a scoped brief",a
     }
     await page.screenshot({animations:"disabled",path:"data/captures/ui-screenshots/brief-"+width+".png"});
   }
+  await reader.getByRole("button",{name:"展开表格"}).click();
+  const grid=reader.getByLabel(/横向比较，左右滚动/);
+  await expect(grid).toBeFocused();
+  await expect(grid).toBeInViewport();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(()=>grid.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  const cite=grid.getByRole("button",{name:/核查引文/}).first();
+  await cite.click();
+  await expect(snapshot.locator("mark")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(snapshot).toBeHidden();
+  await expect(cite).toBeFocused();
+  await reader.getByRole("button",{name:"收起表格"}).click();
   expect(asks).toBe(1);
   await reader.getByRole("button",{name:"调整需求"}).click();
   await expect(page.getByRole("textbox",{name:"你的目标与条件"})).toBeVisible();

@@ -34,7 +34,7 @@ test("a question can end in a cited, downloadable checklist without discovery or
   await expect(reader.getByText("提前一天预约参观。")).toBeVisible();
   await expect(reader.getByText("逐项评估依据")).toHaveCount(0);
   await reader.getByRole("button",{name:"核查引文 1.1"}).click();
-  const snapshot=page.getByRole("dialog",{name:"来源分析"});
+  const snapshot=page.getByRole("dialog",{name:"核对原文"});
   await expect(snapshot.locator("mark")).toHaveText(quote);
   await snapshot.getByRole("button",{name:"关闭",exact:true}).click();
   await reader.getByRole("checkbox",{name:"完成步骤 1"}).check();
@@ -69,14 +69,14 @@ test("a phone preserves the question on cancellation and refuses a mismatched re
   await page.goto("/");
   await page.getByRole("button",{name:"问已有资料",exact:true}).click();
   const form=page.getByRole("dialog",{name:"问已有资料"});
-  await form.getByRole("textbox",{name:"你想了解什么？"}).fill(prompt);
+  await form.getByRole("textbox",{name:"问题",exact:true}).fill(prompt);
   await form.getByRole("checkbox",{name:/校史馆参观指南/}).check();
   await form.getByRole("button",{name:"操作清单"}).click();
   await form.getByRole("button",{name:"生成清单"}).click();
   await expect.poll(()=>count).toBe(1);
   await form.getByRole("button",{name:"取消研读"}).click();
   release();
-  await expect(form.getByRole("textbox",{name:"你想了解什么？"})).toHaveValue(prompt);
+  await expect(form.getByRole("textbox",{name:"问题",exact:true})).toHaveValue(prompt);
   await form.getByRole("button",{name:"生成清单"}).click();
   await expect(form.getByText(/与本次选择不符/)).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(0);
@@ -100,4 +100,27 @@ test("reviewing the proposed search never sends a raw profile, a local note or i
   await expect(consent.getByText(/自己的行程/)).toHaveCount(0);
   await consent.getByRole("button",{name:"返回编辑"}).click();
   expect(searches).toBe(0);
+});
+
+test("home controls fit narrow screens and do not submit during text composition",async({page})=>{
+  const outbound:string[]=[];
+  page.on("request",r=>{if(r.method()==="POST")outbound.push(r.url());});
+  await page.goto("/");
+  const field=page.getByRole("textbox",{name:"你的问题",exact:true});
+  for (const width of [1440,1015,390,320]) {
+    await page.setViewportSize({width,height:800});
+    const controls=page.getByRole("form",{name:"提问"});
+    await expect(controls).toBeInViewport();
+    for (const name of ["问已有资料","搜索公开来源","帮我明确需求","开始研究"]) {
+      const b=controls.getByRole("button",{name});
+      await expect(b).toBeInViewport();
+      expect(await b.evaluate(el=>el.getBoundingClientRect().height)).toBeLessThanOrEqual(44);
+    }
+    expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await field.fill("我想了解图书馆");
+  await field.dispatchEvent("keydown",{key:"Enter",isComposing:true,bubbles:true});
+  await field.press("Shift+Enter");
+  await expect(field).toHaveValue("我想了解图书馆\n");
+  expect(outbound).toEqual([]);
 });

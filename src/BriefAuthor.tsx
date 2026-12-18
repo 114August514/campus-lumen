@@ -33,9 +33,9 @@ export function AuthorControls({brief,update}:{brief:Brief;update:BriefWorkspace
       if (!controller.signal.aborted) setError((e instanceof Error && e.name==="Error"?e.message:"综合分析未完成。")+" 下方保留逐项比较，可重试。");
     } finally { if (!controller.signal.aborted) setBusy(false); }
   }
-  return <Stack spacing={1.2} sx={{p:2,bgcolor:"primary.light",borderRadius:1}}>
-    <Typography variant="h4" component="h2">让研究助理综合比较</Typography>
-    <Typography variant="body2">生成时发送以下背景、已确认的条件和本次比较中所有候选的已核对引文。不会发送个人笔记和追问历史。</Typography>
+  return <Stack spacing={1.5} sx={{py:2,borderBlock:"1px solid",borderColor:"divider"}}>
+    <Typography variant="h4" component="h2">综合分析</Typography>
+    <Typography variant="body2">模型将使用以下背景、已确认条件和各候选的引文，不会收到笔记和追问。</Typography>
     <TextField multiline minRows={2} maxRows={5} label="授权使用的背景与比较重点" value={text}
       onChange={e=>setText(e.target.value)} disabled={busy} slotProps={{htmlInput:{maxLength:8000}}}
       sx={{bgcolor:"background.paper",borderRadius:1}}/>
@@ -50,7 +50,7 @@ export function AuthorControls({brief,update}:{brief:Brief;update:BriefWorkspace
     {error && <Alert severity="warning">{error}</Alert>}
     {busy?<><LinearProgress/><Typography role="status" variant="body2">正在对照证据、分析取舍和安排下一步…</Typography>
       <Button onClick={()=>{active.current?.abort();setBusy(false);}}>取消综合分析</Button></>:
-      <Button variant="contained" disabled={disabled}
+      <Button variant="contained" sx={{alignSelf:"flex-start"}} disabled={disabled}
         onClick={generate}>{error?"重试综合分析":"确认并生成综合分析"}</Button>}
   </Stack>;
 }
@@ -62,8 +62,7 @@ export function DecisionContent({brief,onQuote,wide,toggle,update,search}:{
   const report=brief.synthesis;
   return <>
     {report && <Box>
-      <Typography variant="h4" component="h2" sx={{mb:1}}>决策摘要</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{mb:1}}>模型基于所选引文提出建议。资料未载明的事项，请到原站核实。</Typography>
+      <Typography variant="h3" component="h1" sx={{mb:1.5}}>决策摘要</Typography>
       <Typography component="div" variant="body1" sx={{fontSize:"1.02rem",lineHeight:1.8}}>
         {report.summary.text} <Citations refs={report.summary.refs} onQuote={onQuote}/>
       </Typography>
