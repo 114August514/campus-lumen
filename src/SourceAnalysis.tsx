@@ -35,7 +35,7 @@ export function SourceRows({workspace:w,sources,onSelect,onRead}:{
           aria-label={onSelect?"查看原文 "+title:"切换 "+title} title={title}
           onClick={()=>onSelect?open(source,true):w.toggle(id)}>
           <span className="clamp-two">{title}</span>
-          <span className="row-hint">{new URL(source.url).hostname}　{source.acquiredAt.slice(0,10)}</span>
+          <span className="row-hint"><span className="meta-host">{new URL(source.url).hostname}</span><span className="meta-date">{source.acquiredAt.slice(0,10)}</span></span>
         </ListItemButton>
         {onSelect && <IconButton size="small" aria-haspopup="menu" aria-expanded={menu?.source===source}
           aria-label={"更多操作 "+title} onClick={e=>setMenu({anchor:e.currentTarget,source})}><MoreHorizRounded/></IconButton>}

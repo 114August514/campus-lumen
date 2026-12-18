@@ -23,7 +23,7 @@ export function ContextPanel({onInfo,onClose,onRead,onSelect,tab,onTabChange,sea
 }) {
   const header=useRef<HTMLDivElement>(null);
   useEffect(()=>{
-    const frame=requestAnimationFrame(()=>header.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());
+    const frame=requestAnimationFrame(()=>header.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({preventScroll:true}));
     return ()=>cancelAnimationFrame(frame);
   },[]);
   return <Box className="source-panel">

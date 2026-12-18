@@ -101,6 +101,7 @@ function Workspace({projects}: {projects:Projects}) {
   const muiTheme = useTheme();
   const isMobile = useMediaQuery(muiTheme.breakpoints.down("lg"));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  useEffect(() => { if (isMobile) setMobileNavOpen(false); }, [isMobile]);
   const trigger=useRef<HTMLButtonElement>(null);
   const [sourcesVisible, setSourcesVisible] = useState(false);
   const [navVisible,setNavVisible] = useState(true);
@@ -559,7 +560,7 @@ function Workspace({projects}: {projects:Projects}) {
       </Box>
 
       {isMobile && <Drawer anchor="right" open={showDrawer} onClose={closePanel}
-        slotProps={{paper:{"aria-label":"工作区",sx:{width:"min(392px,100vw)"}}}}>
+        slotProps={{paper:{"aria-label":"工作区",sx:{width:{xs:"100%",sm:"min(392px,100%)"},maxWidth:"100%",overflowX:"hidden"}}}}>
         {workspace}
       </Drawer>}
       <RequirementDetails workspace={requirements}/>

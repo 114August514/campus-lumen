@@ -102,8 +102,8 @@ export function Composer({history,sharing,home,value,inputRef,onChange,onSubmit,
         {actions.map(({label,icon,open,disabled})=>open &&
           <Button key={label} className="source-action" color="inherit" size="small"
             startIcon={icon} onClick={open} disabled={disabled}>{label}</Button>)}
-        <Tooltip title="帮我明确需求">
-          <IconButton size="small" aria-label="帮我明确需求" onClick={onClarify}><TuneRounded fontSize="small"/></IconButton>
+        <Tooltip title="明确需求与筛选条件">
+          <Button className="source-action" color="inherit" size="small" startIcon={<TuneRounded/>} onClick={onClarify}>明确需求</Button>
         </Tooltip>
         <Box sx={{flex:1}}/>
         <Tooltip title={submit}>
