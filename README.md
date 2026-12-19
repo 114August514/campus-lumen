@@ -1,62 +1,256 @@
-# Campus Lumen
+# Campus Lumen v2
 
-Last updated: 2026-10-29
+Campus Lumen 是面向大学生的通用智能信息工作台，帮助用户获取、整理、筛选、研究和比较资料，核对证据并自主决策。中科大学生是最初的服务对象。暑研、实习、竞赛、交流和政策查询均是验证场景。项目独立开发，与学校官方服务无隶属关系。
 
-帮大学生跨机构发现科研、实习、竞赛、交流等机会，看懂实际任务与条件，自主决定下一步。
+Campus Lumen is an independent local-development workspace. Its [interaction and brand contract](docs/design/student-journey/design-contract.md) covers the question surface, source selection and cited reader. It is not a multi-user deployment.
 
-Campus Lumen（原 Campus Agora）是面向大学生个人的机会探索与决策支持工具。中期 demo 让所有机会类型共用“探索 → 发现 → 处理”流程；选导师是内容最深的示例，其他类型使用已有整理入口。AI 整理使用界面明确标注的本地模拟服务，不调用真实模型。
+## Continuing a research task
 
-软件工程材料从[软件工程文档导航](docs/project/index.md)进入；产品范围见[需求分析](docs/product/requirements-handoff.md)，中期判定见[验收与测试计划](docs/project/acceptance.md)。
+Use the project selector in the rail to create a project, choose local
+history settings, confirm reusable context or save local interest topics.
+The recent list reopens a task without reissuing external calls. Enter
+continues the conversation. Use 深度研究 to review the model context, two
+public queries and the per-round page budget before running web research.
+The resulting brief reuses the original reader and export. 项目文件 is
+available when the local USTC-Know parser environment is configured.
 
-Repository: [114August514/campus-lumen](https://github.com/114August514/campus-lumen).
+[Review scope and operator results](docs/experiments/continuous-research.md).
 
-## Repository Layout
+## Development
 
-目录职责与历史／现行边界见[仓库布局](docs/engineering/repository-layout.md)。临时调查、草稿和输出放在 `work/`；仅 `work/README.md` 纳入版本管理。已接受的需求、架构和数据边界应写入正式文档。
-
-## Requirements
-
-- Bun
-- Rust stable（含 `rustfmt`、`clippy`）
-- PostgreSQL 16（当前只用于 readiness 与遗留 migration 检查）
-- uv（MkDocs）
-
-## Run The Demo
-
-在两个终端中运行：
-
-```bash
-bun install
-bun run dev:api
+```sh
+bun install --frozen-lockfile
+bun run server:dev  # terminal 1: local API
+bun run dev         # terminal 2: Vite frontend
 ```
 
-```bash
-bun run dev:web
+Checks:
+
+```sh
+bun run check
+bun run build
+bun run test:e2e
 ```
 
-打开 `http://127.0.0.1:5173`。同一浏览器 profile 和同一 origin 才能恢复本地探索记录。完整说明见[用户手册](docs/project/user-guide.md)。
+Optional live search/content experiments: configure `EXA_API_KEY` in your untracked `.env`, then run `bun run experiment:exa-search` or `bun run experiment:exa-content`.
 
-## API
+The local API binds to 127.0.0.1:3001 and the Vite dev server proxies /api. The workspace has an explicit **搜索公开来源** action that calls /api/search. Without a provider key, /api/health reports `searchProvider: null` and /api/search returns 503 rather than fake results. Returned highlights are discovery snippets, not verified evidence.
 
-当前 API 包括：
+## Project references
 
-- `GET /healthz`
-- `GET /readyz`
-- `GET /api/v1/meta`
-- `POST /api/v1/discoveries` — 有限公开搜索／官网直读，支持 NDJSON 进度
-- `POST /api/v1/analyses` — 中期模拟整理；明确标注模拟，不持久化个人内容
+- [Domain language and product invariants](CONTEXT.md)
+- [Contributor and agent rules](AGENTS.md)
+- [Architecture decisions](docs/adr/)
+- [Model runtime experiment](docs/experiments/model-runtime.md)
+- [Magpie gateway setup and operations](docs/operations/magpie-gateway.md)
+- [Search provider evaluation](docs/experiments/search-provider.md)
+- [Live vertical-slice verification](docs/experiments/live-vertical-slice.md)
+- [Gemini browser-test feedback and remediation](docs/experiments/gemini-ux-feedback-2026-12-18.md)
 
-接口字段以[API 契约](docs/architecture/api-contracts.md)和 `contracts/openapi.json` 为准。
+Work and acceptance are tracked in GitHub Issues and PRs. Apache-2.0. The original campus-lumen repository remains independent.
 
-## Checks
+## Analyze existing public snapshots without a search key
 
-```bash
-bun run ci:frontend
-bun run ci:backend
-bun run ci:desktop
-bun run ci:contract
-bun run ci:docs
-bun run ci:container
-```
+Run `bun run pilot:public` to capture the operator-selected public catalog.
+Set `CAMPUS_LUMEN_PUBLIC_SNAPSHOTS` to its printed directory in the local environment.
+Start the API and frontend as above. Use 问已有资料 for a question or open 工作区 → 来源 → 浏览本地公开资料 to inspect the originals.
+The saved text can be inspected without any model or search key. Configure an
+authorized model endpoint to extract candidate statements from a selected snapshot.
+The UI displays the exact quote offsets and version ID, not verified semantic facts.
+No automatic eligibility decision is made. Model failures leave snapshots intact.
 
-API 变更运行 `bun run api:check`；详细质量门禁见[工程质量](docs/engineering/quality.md)。Tauri、旧社区 migration 和 PostgreSQL readiness 仍参与部分检查，但属于休眠／历史基础，不是中期产品运行路径。
+The local API is not a multi-user deployment. Only configure a directory of
+trusted public captures; do not point it at private or login-state documents.
+
+## Requirement clarification (Phase 1)
+
+The requirement tab accepts a goal description, optionally sends it to the configured
+model for unconfirmed suggestions and clarification questions, and allows manual
+conditions without a model. User confirmation is required before a suggestion becomes
+a hard condition or soft preference. Use 保存工作区 to preserve this state across reloads. Confirmed requirements can now drive candidate comparison.
+
+The search and content adapters both accept optional `EXA_BASE_URL` for a trusted
+Exa-compatible endpoint; it must implement both search and contents. Model endpoints
+use the existing OpenAI-compatible `CAMPUS_LUMEN_LLM_BASE_URL` configuration, including
+compatible AI gateways. Configure only authorized endpoints in the server environment.
+
+## Candidate comparison (Phase 1)
+
+In the Requirements tab, explicitly confirm or manually add conditions, then open
+Comparison and load the public snapshots. Select up to four stored source versions
+and start comparison. The optional operator public-snapshot directory and selected
+public-source store are both available; this is not a new live search.
+
+The current slice evaluates a source document directly against confirmed requirements
+through the existing AI SDK. Each non-unknown match proposal must include exact
+quotes in the evaluated text window. It does not promote match proposals into
+verified Claims, infer missing user constraints, or automatically exclude candidates.
+This original comparison still treats one document as one candidate.
+Use the separate opportunity workflow below for multi-position sources. The UI keeps failures visible, streams completed
+candidate results into the comparison table (at most two concurrent requests),
+and can export the results and evaluated requirements as JSON. Cancellation aborts
+the browser request; upstream cancellation and cost recovery are not guaranteed.
+The export is a local file, not a persisted or resumable in-app artifact.
+
+Comparison is local-development only. Configure an authorized model endpoint
+before invoking it. No search API key is needed for existing public snapshots.
+
+## Resumable local information task (Phase 1)
+
+Enter a goal and press Enter or choose 开始研究 to start model-based requirement proposals
+and local public snapshot listing concurrently. Confirm or manually add the
+conditions; choose candidates and compare. The task does not send the goal
+automatically to an external search provider. Review the proposed wording before
+approving search. Select the pages to capture from the central list.
+
+Use 保存工作区 in the context panel to explicitly save a versioned checkpoint
+in this browser's localStorage. It contains the requirement draft, confirmations,
+clarification answers, selected source references and comparison results, not
+provider credentials or full source snapshots. It replaces the previous single
+checkpoint; 恢复工作区 restores it, and 删除保存副本 clears the stored copy.
+Do not save sensitive information on shared devices. Browser data deletion also
+deletes the checkpoint. No sync, server-side task queue or multi-user support.
+
+On restoration, in-flight comparison rows become interrupted; no request
+automatically resumes. 继续未完成评估 retries failed/interrupted candidates
+only if the confirmed requirements are unchanged. Completed results are reused.
+Changing conditions requires a new comparison. The browser-level abort signal
+does not establish cancellation of upstream model work or billing.
+
+## Selected-source batch acquisition (Phase 1)
+
+After an explicit public-source search, select up to five result URLs and choose
+获取全文并分析. The server calls the configured ContentProvider once for the
+selected URLs, persists each returned text as an immutable public SourceVersion,
+then runs extraction with at most two model requests concurrently. Each item
+reports its own retrieval, persistence or extraction status. If model extraction
+fails after a successful capture, the saved snapshot remains available for a
+later retry; successful sources are not discarded because another source failed.
+The comparison source list refreshes after the batch completes.
+
+Only user-selected HTTPS search results are submitted to the content provider.
+The UI explains that selected full text is sent to the configured model. Search
+highlights and provider scores remain discovery metadata, not evidence. Provider
+publication dates remain unverified. The batch endpoint is a local-development
+boundary, not an authenticated multi-user service. No Exa key is configured on
+the development machine, so live provider behavior remains unverified; tests use
+deterministic provider and model fixtures.
+
+## Semantic multi-query discovery (Phase 1)
+
+The explicit 搜索公开来源 action calls the provider-neutral discovery endpoint.
+When a model endpoint is configured and CAMPUS_LUMEN_SEARCH_PLANNER=1, the planner may add up to two complementary
+natural-language queries; the user's original wording is always searched too.
+Only confirmed hard conditions and soft preferences are sent to the planner.
+Unresolved conditions are excluded and never silently become search filters.
+If planning is unavailable or fails, search falls back to the original query.
+Provider calls are limited to two concurrent requests; duplicate URLs are
+merged while preserving the queries and provider ranks that surfaced them.
+No synthetic cross-query relevance score is produced.
+
+The UI shows the actual queries, purposes, query-match count and external search
+cost (excluding model-planning cost). Search remains an explicit user action.
+The local VLab tunnel exposes Qoder models through an OpenAI-compatible endpoint.
+On the current development machine, `/v1/models` and `/v1/chat/completions` both
+returned HTTP 200 for `Qwen3.8-Flash`; `bun run experiment:model-runtime` also
+passed against that gateway (three quote-attached proposals with exact offsets
+and one completed tool call). The model endpoint is configured in the local,
+git-ignored `.env`. Keep `CAMPUS_LUMEN_SEARCH_PLANNER=0` until the paired USTC
+search benchmark is manually adjudicated and original-query coverage is protected. The Qoder CLI's keyless Exa MCP integration is separate
+from this app's `exa-js` adapter, which still requires `EXA_API_KEY`.
+
+## Search planning benchmark
+
+Before enabling model-assisted query expansion, run the paired direct-vs-expanded
+benchmark described in docs/experiments/search-planning-benchmark.md. The runner
+compares public USTC/campus scenarios, records query sets, URLs, provider ranks,
+matched queries, domains, latency and external provider cost, and leaves
+relevance/primary-source/freshness fields for manual adjudication. It does not
+invent a relevance score. The application feature flag stays off until this
+small acceptance set shows a useful improvement.
+
+
+## Opportunity evidence (Sprint 2)
+
+In 比较 load saved public sources, select up to four versions and choose
+识别实际机会. Recognized position tables are read by row locally. Other
+documents use the configured model. 查看岗位证据 opens the exact excerpts and
+unknown fields. 定位原文 jumps into the saved text. Review prose attribution
+before assessment. 确认同一机会 and 选择别名 support reversible identity
+decisions across sources.
+
+继续提取 reads another page of the same version, up to 12 rows or proposals
+per request and 16,000 UTF-16 code units per model input. A completed scan
+does not imply that the capture includes the full upstream document. Use
+保存工作区 and 恢复工作区 for explicit local checkpointing. The checkpoint
+includes selected evidence excerpts and can grow with long listings.
+
+See [evidence scope](docs/adr/0007-opportunity-evidence.md) and
+[resolution experiments](docs/experiments/opportunity-resolution.md).
+
+## Opportunity assessment (Sprint 2)
+
+In 需求 confirm hard conditions or preferences. In the opportunity dialog,
+select up to four individual or explicitly grouped opportunities. For prose,
+first expand the evidence and confirm the attribution of the quotations.
+Choose 评估所选机会 to send the selected excerpts and confirmed conditions to
+the configured model. Unknown questions remain local. Each reason links back
+to its own saved version. Conflicts and missing information remain visible.
+This is a provisional comparison with no automatic exclusion.
+
+Use 取消机会评估 to stop and 继续未完成的机会评估 to retry interrupted,
+failed or model-unavailable members. Save and restore the workspace explicitly.
+Changed inputs require a fresh assessment. Missing snapshots remain visible
+alongside readable versions. If the proposal limit is reached without a
+unique title, the UI reports the unresolved prefix and offers another
+window. No automatic retry is triggered.
+
+A configured model interprets each confirmed condition for the relevant
+scope. The app validates applicability and relation fields, checks citations,
+and preserves unknowns. Without a model, new natural-language judgments
+are unavailable. See [ADR 0009](docs/adr/0009-semantic-assessment.md).
+
+## Sprint 2 acceptance
+
+[Public opportunity acceptance](docs/experiments/opportunity-acceptance.md)
+documents pinned inputs, offline checks, recorded replay and opt-in configured
+model and browser runs. `bun run experiment:opportunities` performs local
+table checks only. It requires the two pinned snapshots and never fetches
+missing documents automatically.
+
+[Semantic assessment](docs/experiments/semantic-assessment.md) documents the
+contract, limits and opt-in Bun tests for known and independent synthetic
+cases. Normal test runs do not contact the live provider.
+
+
+## Local campus material
+
+[The campus adapter](docs/experiments/campus-local.md) uses an independently
+prepared selection of public pages and the installed USTC-Know V2 retrieval
+tools. When configured on loopback, use 校内资料 for on-device, cited
+excerpts. 搜索网页 is the separate Internet search with explicit review.
+The campus store is outside the model-enabled library.
+
+## Questions about saved sources
+
+Choose 问已有资料, select up to four public versions, review the question and
+choose an answer, digest or checklist. Generation sends that question and
+format together with the selected titles, acquisition dates and up to 16,000
+characters per document to the configured model. No discovery request,
+requirement or opportunity is necessary. Click a reference to check the
+original passage. Follow-up questions use only the selected excerpts.
+Notes stay in this browser and are included in the Markdown download.
+Use 修改问题和来源 to change the reading scope.
+
+Starting a research task can also propose a focus, output format and public
+query. Edit the query and decide whether to include confirmed criteria before
+searching. A proposal never runs a search on its own.
+
+## Student brief
+
+After a comparison, choose 生成研究简报. Review the evidence, record your
+next step, select a subset of sources for a question, then save in this
+browser or download Markdown. A saved brief is a dated snapshot, distinct
+from the editable workspace and its saved discoveries. Neither opening a
+quote nor restoring a workspace starts a paid search. See the
+[observed student journey](docs/experiments/student-journey.md).

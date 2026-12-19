@@ -1,0 +1,77 @@
+import {expect,test} from "bun:test";
+import {createLanguageModel} from "../src/ai/provider";
+import {createSourceVersionFromText,type Capture} from "../src/acquisition";
+import {Brief} from "../src/brief";
+import {chatContext,loadTasks,localKey,makeProject,taskKey} from "../src/projects";
+import {type Investigation,type ResearchUpdate} from "../src/investigation";
+import {investigator} from "../src/server/investigation";
+import {createApp} from "../src/server/app";
+import {fileKey} from "../src/project-files";
+
+test("a private project carries only confirmed model context and conversation turns",()=>{
+  const p=makeProject("研究");p.background="背景甲";p.preferences="偏好乙";
+  const messages=[{id:1,role:"user" as const,content:"对话",conversational:true},
+    {id:2,role:"assistant" as const,content:"检索结果或私有笔记",search:true}];
+  const first=chatContext(messages,"继续",p,[],"");
+  expect(first).toContain("对话");expect(first).not.toContain("检索结果或私有笔记");
+  expect(first).not.toContain(p.background);
+  p.useForChat=true;
+  expect(chatContext(messages,"继续",p,[],"")).toContain(p.preferences);
+  const other=makeProject("课堂");
+  expect(localKey("progress",other.id)).not.toBe(localKey("progress",p.id));
+  expect(fileKey(p.id)).not.toBe(fileKey(other.id));
+  const id=crypto.randomUUID();
+  const storage={length:1,key:()=>taskKey(id),getItem:()=>JSON.stringify({id,projectId:other.id})};
+  expect(loadTasks(storage as unknown as Storage,p.id)).toHaveLength(0);
+});
+
+test("consent and a bounded query list are required before research starts",async()=>{
+  let executions=0;
+  const app=createApp({investigate:async()=>{executions++;}});
+  const post=(scope:unknown)=>app.request("/api/research/run",{method:"POST",body:JSON.stringify(scope)});
+  const request={plan:{goal:"课程时间",queries:["官方课表","开课日期"],pages:2},completed:[],amendment:""};
+  expect((await post(request)).status).toBe(400);
+  expect((await post({...request,approved:true,plan:{...request.plan,pages:3}})).status).toBe(400);
+  expect(executions).toBe(0);
+});
+
+test("real SDK tool loop handles one remaining pass, keeps sources separate and validates final references",async()=>{
+  const previous=createSourceVersionFromText({title:"甲",url:"https://example.org/first",kind:"research-web"},"第一份公告");
+  const stored=new Map<string,Capture>([[previous.version.id,previous]]);
+  const draft:Investigation={plan:{goal:"核对时间",queries:["首轮条件","补查时间"],pages:1},amendment:"只核对今年",
+    completed:[{query:"首轮条件",focus:"条件",gap:"",found:1,skipped:0,cost:0,
+      pages:[{versionId:previous.version.id,title:previous.source.title,url:previous.source.url,acquiredAt:previous.version.acquiredAt}]}]};
+  const calls:string[]=[],updates:ResearchUpdate[]=[];
+  const server=Bun.serve({hostname:"127.0.0.1",port:0,fetch:async req=>{
+    const body=JSON.stringify(await req.json());
+    expect(body).toContain("第一份公告");
+    expect(body).toContain("只核对今年");
+    return Response.json({id:"test",object:"chat.completion",created:1,model:"test",choices:[{index:0,finish_reason:"tool_calls",
+      message:{role:"assistant",content:null,tool_calls:[{type:"function",id:"a",function:{name:"searchAndRead",arguments:JSON.stringify({focus:"查证",gap:"时间不详"})}}]}}]});
+  }});
+  const next="https://example.edu/second";
+  try{
+    const model=createLanguageModel({baseURL:server.url.href+"v1",modelId:"test",apiKey:"fixture"});
+    const run=investigator({model,store:{get:async id=>stored.get(id)??null,save:async c=>{stored.set(c.version.id,c);return {created:true};}},
+      search:{name:"fixture",search:async req=>{
+        calls.push(req.query);
+        return {provider:"fixture",requestId:"1",resolvedSearchType:null,searchTimeMs:1,costUsd:0,warnings:[],notices:[],
+          results:["https://www.xiaohongshu.com/explore/fixture",previous.source.url,next].map((url,i)=>({
+            rank:i+1,providerResultId:String(i),url,author:null,providerScore:null,publishedAt:null,title:"公告",highlights:[],
+          }))};
+      }},content:{name:"fixture",getContents:async req=>{
+        expect(req.urls).toEqual([next]);
+        return {provider:"fixture",requestId:"2",unreturnedUrls:[],costUsd:0,
+          documents:[{providerResultId:"3",url:next,author:null,reportedPublishedAt:null,title:"乙",text:"第二份公告",characterCount:5}]};
+      }},read:async input=>{
+        expect(input.documents).toHaveLength(2);
+        expect(input.research?.gaps).toEqual(["时间不详"]);
+        return {passages:[{text:"两份原文",citations:input.documents.map(d=>({document:d.id,quote:d.text}))}],unanswered:[]};
+      }});
+    await run(draft,async e=>{updates.push(e);},new AbortController().signal);
+    expect(calls).toEqual(["补查时间"]);
+    const last=updates.at(-1);
+    expect(last?.kind).toBe("result");
+    if(last?.kind==="result")expect(Brief.parse(last.result).reading!.answer.passages[0]!.references).toEqual(["1.1","2.1"]);
+  }finally{server.stop(true);}
+});
