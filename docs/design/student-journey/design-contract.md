@@ -203,3 +203,17 @@ previews, and comparison headers were stretched by inline warning alerts.
   identity, nowrap metadata and a concise text link to any risk notice.
   Full warnings sit in a quiet `#F7F8FA` collapsible region above the
   sticky matrix, keeping the matrix above the fold.
+- **Home composer & starter grid (Perplexity / Claude / Morphic ref)**:
+  - *Keep*: Single-row composer footer from 320 px upward (compact horizontal
+    action strip beside the right-anchored send button, never wrapping the
+    send button onto a second row); balanced 3-column horizontal starter grid
+    matching the 680 px composer width on desktop (`12 px` gutter, `16 px`
+    card inset, `32 px` top / `12 px` bottom heading rhythm, equal-height
+    aligned bottom hint baselines) collapsing to 1 column on narrow mobile.
+  - *Change*: Ground all 3 starters in real student tasks (`校内问答` /
+    `资料整理` / `机会探索`) with Campus Lumen's quiet `#FFFFFF` / `#F7F8FA`
+    / `#E3E7ED` palette and outline icons; ensure external CSS overrides beat
+    MUI Emotion specificity (`(0,2,0)`) and verify computed geometry in
+    Chromium.
+  - *Do not copy*: Colorful category pills, sparkle/AI icons, drop shadows,
+    gradients or marketing slogans.

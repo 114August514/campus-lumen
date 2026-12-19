@@ -147,20 +147,20 @@ img.brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
 .composer-tools .submit-question:hover { background: var(--mui-palette-primary-dark); }
 .composer-tools .submit-question.Mui-disabled { background: #ECF0F5; color: #768398; }
 #research-disclosure { margin: 10px 4px 0; text-align: center; font-size: 13px; color: var(--secondary); text-wrap: pretty; }
-.examples-section { margin: 28px auto 0; max-width: 100%; }
-.examples-heading { display: block; color: var(--secondary); font-weight: 500; margin-bottom: 10px; }
+.examples-section { margin: 32px auto 0; max-width: 100%; }
+.examples-section .examples-heading { display: block; color: var(--secondary); font-weight: 500; margin-bottom: 12px; }
 .examples-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 .examples-grid .example-card {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  gap: 8px;
-  padding: 13px 14px;
+  gap: 10px;
+  padding: 16px 16px 15px;
   border: 1px solid var(--rule);
   border-radius: 12px;
   background: var(--paper);
@@ -192,12 +192,12 @@ img.brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
   color: var(--accent);
   transform: translate(1px, -1px);
 }
-.example-copy { display: flex; flex-direction: column; flex: 1; gap: 6px; min-width: 0; }
-.example-title { font-weight: 500; color: var(--ink); line-height: 1.45; text-wrap: pretty; }
-.example-hint { color: var(--secondary); line-height: 1.45; margin-top: auto; }
+.example-copy { display: flex; flex-direction: column; flex: 1; gap: 8px; min-width: 0; }
+.examples-grid .example-title { font-weight: 500; color: var(--ink); line-height: 1.5; text-wrap: pretty; }
+.examples-grid .example-hint { color: var(--secondary); line-height: 1.45; margin-top: auto; padding-top: 4px; }
 @media (max-width: 640px) {
-  .examples-grid { grid-template-columns: 1fr; gap: 8px; }
-  .examples-grid .example-card { padding: 11px 12px; gap: 5px; border-radius: 10px; }
+  .examples-grid { grid-template-columns: 1fr; gap: 10px; }
+  .examples-grid .example-card { padding: 13px 14px; gap: 6px; border-radius: 10px; }
 }
 .interest-feed { margin: 28px auto 0; max-width: 100%; overflow-wrap: anywhere; }
 .interest-feed .interest-match {
