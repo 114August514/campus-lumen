@@ -38,7 +38,8 @@ export function briefMarkdown(brief:Brief) {
   const sources=briefSources(brief);
   const lines=["# "+briefType(brief),"",plain(brief.goal)||"我的选择",""];
   if (brief.reading) {
-    const {answer,format}=brief.reading;
+    const {answer,format,campus}=brief.reading;
+    if(campus)lines.push("USTC-Know V2 本机摘录 · "+campus.snapshot,"仅依据所选版本的原文，未调用外部模型。","");
     lines.push(brief.createdAt.slice(0,10)+" 生成 · 根据 "+sources.length+" 份公开快照整理","");
     for (const [i,p] of answer.passages.entries()) {
       const prefix=format==="checklist"?"- ["+(brief.completed.includes(i)?"x":" ")+"] ":format==="digest"?"- ":"";
@@ -88,6 +89,8 @@ export function briefMarkdown(brief:Brief) {
   lines.push("","## 资料和原文","");
   for (const s of sources) {
     const source=s.member.source;
+    const meta=brief.reading?.campus?.documents[s.number-1];
+    if(meta)lines.push(plain(meta.publisher)+" · "+(meta.publishedAt??"发布日期未知")+" · "+meta.documentId,"");
     lines.push("### "+s.number+". "+plain(source.title),"","<"+new URL(source.url).href+">","",
       "获取时间 "+source.acquiredAt+" · 版本 "+source.versionId,"");
     if (s.member.incomplete) lines.push(brief.reading?"仅读取了这份资料的前 16,000 个字符。":"这份资料的处理尚未完成。","");

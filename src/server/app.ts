@@ -1,3 +1,4 @@
+import { campusRoutes, type CampusProvider } from "./campus";
 import { ReadingRequest, type Researcher } from "../research";
 import { researchSources } from "./research";
 import { BriefQuestion, SynthesisRequest } from "../brief";
@@ -36,6 +37,7 @@ import {
 } from "./source-analysis";
 
 export type AppDependencies = {
+  campus?: CampusProvider;
   searchProvider?: SearchProvider;
   searchPlanner?: SearchPlanner;
   contentProvider?: ContentProvider;
@@ -57,10 +59,12 @@ export type AppDependencies = {
 
 export function createApp(dependencies: AppDependencies = {}) {
   const app = new Hono();
+  app.route("/api/campus",campusRoutes(dependencies.campus));
   const receipts = dependencies.scopeReceipts ?? scopeReceipts();
 
   app.get("/api/health", (context) => context.json({
     status: "ok" as const,
+    ...(dependencies.campus?{campusAvailable:true}:{}),
     searchProvider: dependencies.searchProvider?.name ?? null,
     searchPlannerConfigured: Boolean(dependencies.searchPlanner),
     contentProvider: dependencies.contentProvider?.name ?? null,

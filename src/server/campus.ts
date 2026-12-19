@@ -1,0 +1,122 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { fileURLToPath } from "node:url";
+import { createSourceVersionFromText, verifiesCapture } from "../acquisition";
+import { Brief } from "../brief";
+import { CampusSearch, CampusRead, CampusResult, CampusUrl } from "../campus";
+import { verifiesEvidence, type Evidence } from "../domain";
+import type { SearchProvider, SearchRequest } from "../search/types";
+import type { ContentProvider, ContentRequest } from "../search/content-types";
+import { candidateSource } from "./comparison";
+import { FileSourceStore, type SourceStore } from "./source-store";
+
+const digest=z.string().regex(/^[a-f0-9]{64}$/);
+const item=z.object({
+  canonical_url:CampusUrl,document_id:z.string().regex(/^[a-f0-9]{16}$/),title:z.string().min(1),
+  source_name:z.string(),format:z.string(),published_date:z.iso.date().nullable(),
+  collected_at:z.iso.datetime({offset:true}),body_sha256:digest,
+});
+const full=item.extend({body:z.string().min(1),evidence:z.array(z.object({
+  document_id:z.string(),body_sha256:digest,start:z.int().nonnegative(),end:z.int().positive(),quote:z.string().min(1),
+})).max(3)});
+const reply=z.object({snapshot:digest,count:z.int().positive(),total:z.int().nonnegative(),items:z.array(item)});
+type Job=({action:"search"}&z.infer<typeof CampusSearch>)|({action:"read"}&z.infer<typeof CampusRead>);
+type Invoke=(job:Job,signal?:AbortSignal)=>Promise<unknown>;
+
+export class CampusProvider implements SearchProvider,ContentProvider {
+  readonly name="ustc-know";
+  constructor(private invoke:Invoke,readonly store:SourceStore) {}
+  async search(request:SearchRequest) {
+    const start=performance.now();
+    const {query,limit}=CampusSearch.parse({query:request.query,limit:request.limit});
+    const r=reply.parse(await this.invoke({action:"search",query,limit},request.signal));
+    return {provider:this.name,requestId:crypto.randomUUID(),searchTimeMs:Math.round(performance.now()-start),
+      resolvedSearchType:"sqlite",costUsd:0,warnings:[],notices:[],snapshot:r.snapshot,total:r.total,count:r.count,
+      results:r.items.map((d,i)=>({rank:i+1,providerResultId:d.document_id,title:d.title,url:d.canonical_url,
+        author:d.source_name,publishedAt:d.published_date,providerScore:null,highlights:[]}))};
+  }
+  async getContents(request:ContentRequest&{query?:string;snapshot?:string}) {
+    const input=CampusRead.parse({query:request.query,snapshot:request.snapshot,urls:request.urls});
+    const output=reply.extend({items:z.array(full)}).parse(await this.invoke({action:"read",...input},request.signal));
+    if(output.snapshot!==input.snapshot || output.items.length!==input.urls.length) throw new Error("Stale campus scope");
+    const documents=output.items.map((d,i)=>{
+      if(d.canonical_url!==input.urls[i]) throw new Error("Wrong document");
+      const capture=createSourceVersionFromText({url:d.canonical_url,title:d.title,kind:"campus-local"},d.body,
+        {acquiredAt:d.collected_at,publishedAt:null,captureMethod:"direct-http"});
+      if(capture.contentHash!==d.body_sha256 || !verifiesCapture(capture)) throw new Error("Changed body");
+      // USTC-Know addresses Unicode code points. V2 uses UTF-16 offsets.
+      const chars=Array.from(d.body);
+      const excerpts:Evidence[]=d.evidence.slice(0,output.items.length>2?2:3).map(e=>{
+        if(e.document_id!==d.document_id||e.body_sha256!==d.body_sha256||e.end>chars.length||
+          chars.slice(e.start,e.end).join("")!==e.quote) throw new Error("Wrong scope");
+        const start=chars.slice(0,e.start).join("").length;
+        const span={sourceVersionId:capture.version.id,quote:e.quote,start,end:start+e.quote.length};
+        if(!verifiesEvidence(span,capture.version)) throw new Error("Invalid span");
+        return span;
+      });
+      return {providerResultId:d.document_id,url:d.canonical_url,title:d.title,text:d.body,characterCount:d.body.length,
+        author:d.source_name,reportedPublishedAt:d.published_date,format:d.format,capture,excerpts};
+    });
+    return {provider:this.name,requestId:crypto.randomUUID(),costUsd:0,documents,unreturnedUrls:[]};
+  }
+}
+
+export function localCampus(project:string,root:string) {
+  const helper=fileURLToPath(new URL("../../scripts/know-local.py",import.meta.url));
+  return new CampusProvider(async (job,signal)=>{
+    const abort=AbortSignal.any([AbortSignal.timeout(12_000),...(signal?[signal]:[])]);
+    const proc=Bun.spawn(["uv","run","--offline","--no-sync","--project",project,"python","-B",helper,root],{
+      stdin:new Blob([JSON.stringify(job)]),stdout:"pipe",stderr:"ignore",signal:abort,
+      env:{PATH:process.env.PATH,HOME:process.env.HOME,PYTHONNOUSERSITE:"1",UV_NO_PROGRESS:"1"},
+    });
+    const [code,body]=await Promise.all([proc.exited,new Response(proc.stdout).text()]);
+    if(code!==0)throw new Error("Local retrieval unavailable");
+    return JSON.parse(body);
+  },new FileSourceStore(root+"/read-versions"));
+}
+
+// A deliberately separate snapshot store. No campus version is inserted into
+// the model-enabled library, source analyzer, search planner or external fallback.
+export function campusRoutes(provider?:CampusProvider) {
+  const api=new Hono();
+  api.post("/search",async c=>{
+    const input=CampusSearch.safeParse(await c.req.json().catch(()=>null));
+    if(!input.success)return c.json({error:"Invalid local query"},400);
+    if(!provider)return c.json({error:"Campus catalog unavailable"},503);
+    try{return c.json(CampusResult.parse(await provider.search({...input.data,signal:c.req.raw.signal})));}
+    catch{return c.json({error:"Cannot verify the local index"},503);}
+  });
+  api.post("/read",async c=>{
+    const input=CampusRead.safeParse(await c.req.json().catch(()=>null));
+    if(!input.success)return c.json({error:"Invalid source selection"},400);
+    if(!provider)return c.json({error:"Campus catalog unavailable"},503);
+    try {
+      const {documents}=await provider.getContents({...input.data,signal:c.req.raw.signal});
+      const passages=documents.flatMap((doc,i)=>doc.excerpts.map((e,j)=>({
+        text:e.quote,references:[(i+1)+"."+(j+1)],
+      })));
+      const result=Brief.parse({
+        id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:input.data.query,
+        reading:{format:"digest",campus:{snapshot:input.data.snapshot,documents:documents.map(d=>({
+          documentId:d.providerResultId,publisher:d.author,publishedAt:d.reportedPublishedAt,format:d.format,
+        }))},answer:{passages,unanswered:documents.filter(d=>!d.excerpts.length).map(d=>"《"+d.title+"》未找到直接相关的原句，请核对原文。")}},
+        requirements:[],note:"",turns:[],choices:documents.map(d=>({name:d.title,members:[{
+          source:candidateSource(d.capture),excerpts:d.excerpts,findings:[],incomplete:false,
+        }]})),
+      });
+      c.req.raw.signal.throwIfAborted();
+      for (const d of documents)await provider.store.save(d.capture);
+      return c.json(result);
+    } catch{return c.json({error:"Campus versions unavailable or changed"},409);}
+  });
+  api.get("/versions/:id",async c=>{
+    const id=c.req.param("id");
+    if(provider && digest.safeParse(id).success){
+      const capture=await provider.store.get(id).catch(()=>null);
+      if(capture && verifiesCapture(capture) && capture.source.kind==="campus-local" && capture.version.id===id)
+        return c.json({versionId:id,content:capture.version.content});
+    }
+    return c.json({error:"Unavailable campus version"},404);
+  });
+  return api;
+}

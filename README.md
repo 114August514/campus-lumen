@@ -211,6 +211,14 @@ contract, limits and opt-in Bun tests for known and independent synthetic
 cases. Normal test runs do not contact the live provider.
 
 
+## Local campus material
+
+[The campus adapter](docs/experiments/campus-local.md) uses an independently
+prepared selection of public pages and the installed USTC-Know V2 retrieval
+tools. When configured on loopback, use 校内资料 for on-device, cited
+excerpts. 搜索网页 is the separate Internet search with explicit review.
+The campus store is outside the model-enabled library.
+
 ## Questions about saved sources
 
 Choose 问已有资料, select up to four public versions, review the question and
