@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Requirement } from "./domain";
 import { IntentProposal } from "./requirements";
 import { CandidateSource, CandidateComparison } from "./comparison";
+import { OpportunityCheckpoint } from "./opportunities";
 
 const confirmedRequirement = Requirement.refine(r => r.origin === "user");
 export const RequirementCheckpoint = z.object({
@@ -27,6 +28,7 @@ export const ComparisonCheckpoint = z.object({
   selected: z.array(z.string()).max(4),
   results: z.array(ComparisonResult).max(4),
   evaluatedRequirements: z.array(confirmedRequirement).max(12),
+  opportunity: OpportunityCheckpoint.optional(),
 }).superRefine((v, ctx) => {
   const ids = v.results.map(r => r.source.versionId);
   if (new Set(ids).size !== ids.length || v.results.some(r => r.comparison &&

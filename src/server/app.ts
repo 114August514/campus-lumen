@@ -1,3 +1,6 @@
+import { OpportunityRequest } from "../opportunities";
+import { resolveOpportunities } from "./opportunities";
+import type { OpportunityAnalyzer } from "../ai/opportunities";
 import { Hono } from "hono";
 import { ComparisonRequest, detectComparisonWarnings } from "../comparison";
 import { COMPARISON_TEXT_LIMIT } from "../ai/comparison";
@@ -29,6 +32,7 @@ export type AppDependencies = {
   sourceStore?: SourceStore;
   comparisonSources?: Pick<FileSourceStore, "list" | "get">;
   candidateAnalyzer?: CandidateAnalyzer;
+  opportunityAnalyzer?: OpportunityAnalyzer;
   localSources?: Pick<FileSourceStore, "list" | "get">;
   sourceAnalyzer?: SourceAnalyzer;
   intentAnalyzer?: (text: string, signal?: AbortSignal) => Promise<IntentProposalValue>;
@@ -74,6 +78,19 @@ export function createApp(dependencies: AppDependencies = {}) {
       const analyzer = dependencies.candidateAnalyzer ?? (async () => { throw new Error("Model provider is not configured"); });
       return context.json(await compareSnapshot(capture, parsed.data, analyzer, context.req.raw.signal));
     } catch { return context.json({ error: "Candidate assessment failed" }, 502); }
+  });
+
+  app.post("/api/opportunities/resolve", async context => {
+    const request=OpportunityRequest.safeParse(await context.req.json().catch(()=>null));
+    if(!request.success)return context.json({error:"Invalid opportunity request"},400);
+    if(!dependencies.opportunityAnalyzer)return context.json({error:"Model provider is not configured"},503);
+    try {
+      const captures=await Promise.all(request.data.versionIds.map(async id=>
+        await dependencies.localSources?.get(id) ?? await dependencies.comparisonSources?.get(id) ?? await dependencies.sourceStore?.get(id)));
+      if(captures.some((c,i)=>!c||!verifiesCapture(c)||c.version.id!==request.data.versionIds[i]))
+        return context.json({error:"Public source snapshot not found"},404);
+      return context.json(await resolveOpportunities(captures.filter((c):c is NonNullable<typeof c>=>Boolean(c)),dependencies.opportunityAnalyzer,context.req.raw.signal));
+    } catch { return context.json({error:"Opportunity resolution failed"},502); }
   });
 
   app.post("/api/requirements/propose", async context => {
