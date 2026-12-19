@@ -1,51 +1,12 @@
-# Dependencies
 node_modules/
-
-# Frontend outputs
-apps/web/dist/
-packages/*/dist/
-apps/web/coverage/
+dist/
 coverage/
-site/
-
-# Rust outputs
-target/
-
-# Tauri outputs
-apps/desktop/src-tauri/target/
-apps/desktop/src-tauri/gen/
-
-# Environment and secrets
 .env
 .env.*
 !.env.example
-
-# Local caches and logs
-.bun/
-.venv/
-tools/docs/.venv/
+*.local
 *.log
-*.tmp
-tmp/
-temp/
-
-# Local Kimi tooling with third-party vendored skills; not part of the repository.
-tools/kimi/
-
-# Intermediate work stays local; only its placement guide is shared.
-/work/*
-!/work/README.md
-
-# Local database artifacts
-*.dump
-*.sql.gz
-
-# Editors and OS files
-.DS_Store
-.idea/
-.vscode/
-
-# Local worktrees
-.worktrees/
-worktrees/
-._*
+playwright-report/
+test-results/
+data/private/
+data/captures/
