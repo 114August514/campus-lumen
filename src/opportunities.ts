@@ -1,28 +1,38 @@
 import { z } from "zod";
-import { Evidence, Opportunity, type SourceVersion, verifiesEvidence } from "./domain";
+import { Evidence, Opportunity, type SourceVersion } from "./domain";
 import { CandidateSource } from "./comparison";
+import { anchor, Coverage, FieldQuotes, insideScope, lineBounds, OpportunityScope, proseScope } from "./opportunity-evidence";
 
 const versionId = z.string().regex(/^[a-f0-9]{64}$/u);
 export const OpportunityRequest = z.object({
   versionIds: z.array(versionId).min(1).max(4),
-}).strict().refine(r => new Set(r.versionIds).size === r.versionIds.length, "Duplicate source version");
+  cursor: z.int().positive().optional(),
+}).strict().refine(r => new Set(r.versionIds).size === r.versionIds.length &&
+  (!r.cursor || r.versionIds.length === 1), "Expected unique sources or one continuation");
 const identityText = z.string().trim().min(1).max(240);
-export const OPPORTUNITY_MENTION_LIMIT=12;
+const kind = z.enum(["program", "position", "standing-opportunity", "competition", "other"]);
+export const OPPORTUNITY_MENTION_LIMIT = 12;
+export const OPPORTUNITY_TEXT_LIMIT = 16000;
 export const OpportunityDrafts = z.object({
   opportunities: z.array(z.object({
-    kind: z.enum(["program", "position", "standing-opportunity", "competition", "other"]),
+    kind,
     titleQuote: identityText,
     organizerQuote: identityText.nullable(),
     periodQuote: identityText.nullable(),
+    fields: FieldQuotes.optional(),
   }).strict()).max(OPPORTUNITY_MENTION_LIMIT),
 }).strict();
 export const OpportunityMention = z.object({
-  source: CandidateSource,
-  kind: z.enum(["program", "position", "standing-opportunity", "competition", "other"]),
-  title: Evidence,
-  organizer: Evidence.nullable(),
-  period: Evidence.nullable(),
-});
+  source: CandidateSource, kind, title: Evidence,
+  organizer: Evidence.nullable(), period: Evidence.nullable(),
+  // Optional only for pre-scope checkpoints. Such mentions cannot be assessed.
+  scope: OpportunityScope.optional(),
+}).refine(m => {
+  const id = m.source.versionId;
+  const scope = m.scope;
+  return [m.title, m.organizer, m.period].every(e => !e || e.sourceVersionId === id) &&
+    (!scope || [m.title, ...Object.values(scope.fields)].every(e => insideScope(e, scope, id)));
+}, "Opportunity evidence outside source or scope");
 export type OpportunityMention = z.infer<typeof OpportunityMention>;
 export const OpportunityProposal = Opportunity.pick({id:true,title:true,kind:true}).extend({
   status: z.enum(["single-source", "possible-match"]),
@@ -30,66 +40,98 @@ export const OpportunityProposal = Opportunity.pick({id:true,title:true,kind:tru
 });
 export type OpportunityProposal = z.infer<typeof OpportunityProposal>;
 export const OpportunityResolution = z.object({
-  versionIds: z.array(versionId),
+  versionIds: z.array(versionId).min(1).max(4),
   sources: z.array(z.object({
     source: CandidateSource,
     state: z.enum(["complete","no-mentions","failed"]),
     textCoverage: z.enum(["full","partial"]),
-    unanchoredCount: z.number().int().nonnegative(),
-    mentionCount: z.number().int().nonnegative(),
+    unanchoredCount: z.int().nonnegative(),
+    mentionCount: z.int().nonnegative(),
     limitReached: z.boolean().default(false),
+    coverage: Coverage.optional(),
+    failure: z.enum(["model-unconfigured","analysis-failed"]).optional(),
   })),
   proposals: z.array(OpportunityProposal),
 }).superRefine((value,ctx)=>{
-  const ids=new Set(value.versionIds);
-  const sourceIds=value.sources.map(s=>s.source.versionId);
-  const proposalIds=value.proposals.map(p=>p.id);
-  if(ids.size!==value.versionIds.length||sourceIds.length!==ids.size||new Set(sourceIds).size!==ids.size||
-    sourceIds.some(id=>!ids.has(id))||new Set(proposalIds).size!==proposalIds.length||
-    value.proposals.some(p=>p.mentions.some(m=>!ids.has(m.source.versionId)||
-      [m.title,m.organizer,m.period].some(e=>e!==null&&e.sourceVersionId!==m.source.versionId)))) {
+  const ids = new Set(value.versionIds);
+  const sourceIds = value.sources.map(s=>s.source.versionId);
+  const proposalIds = value.proposals.map(p=>p.id);
+  const mentions = value.proposals.flatMap(p=>p.mentions);
+  if (ids.size !== value.versionIds.length || sourceIds.length !== ids.size || new Set(sourceIds).size !== ids.size ||
+    sourceIds.some(id=>!ids.has(id)) || new Set(proposalIds).size !== proposalIds.length ||
+    new Set(mentions.map(mentionKey)).size !== mentions.length ||
+    value.proposals.some(p => p.mentions.some(m=>!ids.has(m.source.versionId) || m.kind !== p.kind ||
+      !value.sources.some(s=>s.source.versionId===m.source.versionId && s.source.url===m.source.url)))) {
     ctx.addIssue({code:"custom",message:"Opportunity provenance mismatch"});
   }
 });
 export type OpportunityResolution = z.infer<typeof OpportunityResolution>;
 
-export const OpportunityCheckpoint = z.object({
-  resolution: OpportunityResolution,
-  reviews: z.record(z.string(),z.enum(["same-opportunity","keep-separate"])),
-}).refine(value=>Object.keys(value.reviews).every(id=>value.resolution.proposals.some(p=>p.id===id&&p.status==="possible-match")),"Review must refer to an existing grouping suggestion");
-export type OpportunityCheckpoint = z.infer<typeof OpportunityCheckpoint>;
-export type OpportunityReview = OpportunityCheckpoint["reviews"][string];
-
-export const OPPORTUNITY_TEXT_LIMIT = 16000;
-const normalized = (value: string) => value.normalize("NFC").trim().replace(/\s+/gu," ").toLocaleLowerCase("en-US");
-
-/** An exact text span anchors a proposed field; it does not verify its semantic role. */
-function anchor(source: SourceVersion, quote: string | null): Evidence | null {
-  if (!quote) return null;
-  const visible = source.content.slice(0, OPPORTUNITY_TEXT_LIMIT);
-  const start = visible.indexOf(quote);
-  if (start < 0) return null;
-  const evidence = {sourceVersionId:source.id,start,end:start+quote.length,quote};
-  return verifiesEvidence(evidence,source) ? evidence : null;
+export function mentionKey(m: OpportunityMention) {
+  return [m.source.versionId, m.kind, m.title.start, m.title.end, m.organizer?.start ?? "-", m.period?.start ?? "-"].join(":");
 }
-export function groundOpportunityMentions(source: SourceVersion, metadata: z.infer<typeof CandidateSource>, value: unknown) {
-  if (source.id !== metadata.versionId || source.scope.kind !== "public") throw new Error("Invalid source");
-  const mentions: OpportunityMention[] = [];
-  let unanchoredCount = 0;
-  const drafts=OpportunityDrafts.parse(value).opportunities;
-  for (const draft of drafts) {
-    const title=anchor(source,draft.titleQuote);
-    const organizer=anchor(source,draft.organizerQuote);
-    const period=anchor(source,draft.periodQuote);
-    if (!title || (draft.organizerQuote && !organizer) || (draft.periodQuote && !period)) {
-      unanchoredCount++; continue;
+
+/** A repeated prose title needs unique local corroboration. Draft order alone
+ * cannot tell which occurrence the model meant. */
+function locateTitle(source: SourceVersion, draft: z.infer<typeof OpportunityDrafts>["opportunities"][number],
+  from: number, through: number) {
+  const title = anchor(source, draft.titleQuote, from, through, true);
+  if (title) return title;
+  const hints = [draft.organizerQuote, draft.periodQuote, ...Object.values(draft.fields ?? {})].filter(Boolean);
+  if (!hints.length) return null;
+  let match: Evidence | null = null;
+  for (let cursor = from; cursor < through;) {
+    const found = anchor(source, draft.titleQuote, cursor, through);
+    if (!found) break;
+    const line = lineBounds(source.content, found, from, through);
+    if (hints.every(h=>h && source.content.slice(line.start, line.end).includes(h))) {
+      if (match) return null;
+      match = found;
     }
-    const mention=OpportunityMention.parse({source:metadata,kind:draft.kind,title,organizer,period});
-    const key=JSON.stringify([mention.kind,title.start,organizer?.start,period?.start]);
-    if (!mentions.some(m=>JSON.stringify([m.kind,m.title.start,m.organizer?.start,m.period?.start])===key)) mentions.push(mention);
+    cursor = found.start+1;
   }
-  return {mentions,unanchoredCount,limitReached:drafts.length===OPPORTUNITY_MENTION_LIMIT};
+  return match;
 }
+
+export function groundOpportunityMentions(
+  source: SourceVersion, metadata: CandidateSource, value: unknown, from = 0,
+  through = Math.min(from + OPPORTUNITY_TEXT_LIMIT, source.content.length),
+) {
+  if (source.id !== metadata.versionId || source.scope.kind !== "public") throw new Error("Invalid source");
+  const drafts = OpportunityDrafts.parse(value).opportunities;
+  let unanchoredCount = 0;
+  const seen = new Set<string>();
+  const mentions: OpportunityMention[] = [];
+  for (const draft of drafts) {
+    const title = locateTitle(source, draft, from, through);
+    const organizer = anchor(source, draft.organizerQuote, from, through);
+    const period = anchor(source, draft.periodQuote, from, through);
+    if (!title || (draft.organizerQuote && !organizer) || (draft.periodQuote && !period)) {
+      unanchoredCount++;
+      continue;
+    }
+    const line = lineBounds(source.content, title, from, through);
+    const localOnly = drafts.length > 1 || draft.kind === "position";
+    if (localOnly && title.quote.includes("\n")) {
+      unanchoredCount++;
+      continue;
+    }
+    const ambiguous = drafts.some(other => other.titleQuote !== draft.titleQuote &&
+      source.content.slice(line.start, line.end).includes(other.titleQuote));
+    const scope = proseScope(source, title, localOnly ? line : {start: from, end: through}, draft.fields ?? {}, ambiguous);
+    const identity = (span: Evidence | null) => localOnly ?
+      (!ambiguous && span ? anchor(source,span.quote,line.start,line.end,true) : null) : span;
+    const mention = OpportunityMention.parse({
+      source:metadata,kind:draft.kind,title,organizer:identity(organizer),period:identity(period),scope,
+    });
+    const key = mentionKey(mention);
+    if (!seen.has(key)) mentions.push(mention);
+    seen.add(key);
+  }
+  return {mentions, unanchoredCount, limitReached: drafts.length === OPPORTUNITY_MENTION_LIMIT};
+}
+
+const normalized = (value: string) => value.normalize("NFC").trim().replace(/\s+/gu," ").toLocaleLowerCase("en-US");
 
 /** Exact identity suggestions only. Never coalesce unknown cycles, standing
  * opportunities, different types or shared institution names by themselves. */
@@ -97,36 +139,103 @@ export function proposalIdentity(m: OpportunityMention): string | null {
   if (m.kind==="standing-opportunity" || !m.organizer || !m.period || !/\b20\d{2}\b/u.test(m.period.quote)) return null;
   return JSON.stringify([m.kind,normalized(m.title.quote),normalized(m.organizer.quote),normalized(m.period.quote)]);
 }
-export function groupOpportunityMentions(mentions: OpportunityMention[], stableId: (key:string)=>string): OpportunityProposal[] {
-  const byIdentity=new Map<string,OpportunityMention[]>();
+
+export function groupOpportunityMentions(mentions: OpportunityMention[], stableId = (key:string) => key): OpportunityProposal[] {
+  const byIdentity = new Map<string,Map<string,OpportunityMention>>();
   for (const m of mentions) {
-    const singleKey=JSON.stringify(["single",m.source.versionId,m.kind,m.title.start,m.organizer?.start,m.period?.start]);
-    const key=proposalIdentity(m) ?? singleKey;
-    const group=byIdentity.get(key)??[];
-    if (!group.some(old=>old.source.versionId===m.source.versionId && old.title.start===m.title.start && old.organizer?.start===m.organizer?.start && old.period?.start===m.period?.start)) group.push(m);
-    byIdentity.set(key,group);
+    const key = proposalIdentity(m) ?? mentionKey(m);
+    const group = byIdentity.get(key) ?? new Map<string,OpportunityMention>();
+    group.set(mentionKey(m), m);
+    byIdentity.set(key, group);
   }
-  return [...byIdentity.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([key,members])=>{
-    const sorted=[...members].sort((a,b)=>a.source.versionId.localeCompare(b.source.versionId)||a.title.start-b.title.start);
-    return OpportunityProposal.parse({
-      id:stableId(key),title:sorted[0]!.title.quote,kind:sorted[0]!.kind,
-      status:new Set(sorted.map(m=>m.source.url)).size>1?"possible-match":"single-source",mentions:sorted,
-    });
-  });
+  const order = (a: OpportunityMention, b: OpportunityMention) => a.source.versionId.localeCompare(b.source.versionId) ||
+    a.title.start - b.title.start || mentionKey(a).localeCompare(mentionKey(b));
+  return [...byIdentity.values()].flatMap(group => {
+    const sorted = [...group.values()].sort(order);
+    // A repeated title in one listing cannot safely acquire a cross-source review.
+    const unique = new Set(sorted.map(m=>m.source.url)).size === sorted.length;
+    return (unique ? [sorted] : sorted.map(m=>[m])).map(members => OpportunityProposal.parse({
+      id:stableId(members.map(mentionKey).join("|")), title:members[0]!.title.quote, kind:members[0]!.kind,
+      status:members.length > 1 ? "possible-match" : "single-source", mentions:members,
+    }));
+  }).sort((a,b)=>order(a.mentions[0]!, b.mentions[0]!));
 }
 
-/** Effective candidate partition for downstream assessment. Pending and rejected
- * merge suggestions never transfer facts across documents. A user-confirmed
- * grouping records identity intent, not verified factual or eligibility claims.
- */
-export function deriveOpportunityCandidates(value:OpportunityCheckpoint) {
-  return value.resolution.proposals.flatMap<{id:string;title:string;kind:string;identityStatus:"user-grouped"|"source-only";mentions:OpportunityMention[]}>(p=>{
-    if(p.status==="possible-match" && value.reviews[p.id]==="same-opportunity") {
-      return [{id:p.id,title:p.title,kind:p.kind,identityStatus:"user-grouped" as const,mentions:p.mentions}];
+export function canGroupAliases(members: OpportunityMention[]) {
+  const cycles = members.flatMap(m=>m.period ? [normalized(m.period.quote)] : []);
+  return members.length >= 2 && members.length <= 4 && new Set(members.map(m=>m.kind)).size === 1 &&
+    new Set(members.map(m=>m.source.url)).size === members.length && new Set(cycles).size <= 1;
+}
+
+export function resolutionMentions(resolution: OpportunityResolution) {
+  return resolution.proposals.flatMap(p=>p.mentions);
+}
+
+export const OpportunityCheckpoint = z.object({
+  resolution: OpportunityResolution,
+  reviews: z.record(z.string(),z.enum(["same-opportunity","keep-separate"])),
+  aliases: z.array(z.array(z.string()).min(2).max(4)).optional(),
+  accepted: z.array(z.string()).optional(),
+}).refine(value => {
+  const {proposals} = value.resolution;
+  const mentions = resolutionMentions(value.resolution);
+  const keys = value.aliases?.flat() ?? [];
+  return new Set(keys).size === keys.length &&
+    value.accepted?.every(id=>mentions.some(m=>mentionKey(m)===id && m.scope?.origin==="prose")) !== false &&
+    value.aliases?.every(group=>{
+      const members = mentions.filter(m=>group.includes(mentionKey(m)));
+      return members.length === group.length && canGroupAliases(members);
+    }) !== false &&
+    Object.keys(value.reviews).every(id=>proposals.some(p=>p.id===id && p.status==="possible-match" &&
+      !p.mentions.some(m=>keys.includes(mentionKey(m)))));
+}, "Invalid opportunity review");
+export type OpportunityCheckpoint = z.infer<typeof OpportunityCheckpoint>;
+export type OpportunityReview = OpportunityCheckpoint["reviews"][string];
+
+export type OpportunityCandidate = {
+  id: string; title: string; kind: string; identityStatus: "user-grouped"|"source-only"; mentions: OpportunityMention[];
+};
+
+/** Identity confirmation never changes a member's evidence. */
+export function deriveOpportunityCandidates(value: OpportunityCheckpoint): OpportunityCandidate[] {
+  const mentions = resolutionMentions(value.resolution);
+  const linked = new Set(value.aliases?.flat());
+  const candidates: OpportunityCandidate[] = [];
+  for (const keys of value.aliases ?? []) {
+    const members = mentions.filter(m=>keys.includes(mentionKey(m)));
+    candidates.push({id: keys.join("|"), title: members[0]!.title.quote, kind: members[0]!.kind,
+      identityStatus:"user-grouped", mentions:members});
+  }
+  for (const p of value.resolution.proposals) {
+    if (p.status==="possible-match" && value.reviews[p.id]==="same-opportunity") {
+      candidates.push({id:p.id,title:p.title,kind:p.kind,identityStatus:"user-grouped",mentions:p.mentions});
+    } else {
+      for (const m of p.mentions) if (!linked.has(mentionKey(m))) {
+        candidates.push({id:mentionKey(m),title:m.title.quote,kind:m.kind,identityStatus:"source-only",mentions:[m]});
+      }
     }
-    return p.mentions.map(m=>({
-      id:[p.id,m.source.versionId,m.title.start,m.organizer?.start??"none",m.period?.start??"none"].join(":"),
-      title:m.title.quote,kind:p.kind,identityStatus:"source-only" as const,mentions:[m],
-    }));
+  }
+  return candidates;
+}
+
+export function appendOpportunityPage(current: OpportunityCheckpoint, page: OpportunityResolution): OpportunityCheckpoint {
+  const prior = current.resolution;
+  const next = page.sources[0];
+  const old = prior.sources.find(s=>s.source.versionId === next?.source.versionId);
+  const a = old?.coverage, b = next?.coverage;
+  if (page.sources.length !== 1 || !a || !b || !old || !next || next.state === "failed" ||
+      a.unit !== b.unit || a.total !== b.total || a.through !== b.from || b.through <= a.through) {
+    throw new Error("Failed or mismatched continuation");
+  }
+  const proposals = groupOpportunityMentions([...prior.proposals,...page.proposals].flatMap(p=>p.mentions));
+  const sources = prior.sources.map(s=>s !== old ? s : {
+    ...next,
+    coverage:{...b,from:a.from,skipped:a.skipped+b.skipped},
+    state:old.mentionCount ? "complete" as const : next.state,
+    mentionCount:old.mentionCount+next.mentionCount,
+    unanchoredCount:old.unanchoredCount+next.unanchoredCount,
   });
+  // Group IDs include all anchors. Never extend a previous review to new members.
+  const reviews = Object.fromEntries(Object.entries(current.reviews).filter(([id])=>proposals.some(p=>p.id===id)));
+  return OpportunityCheckpoint.parse({...current, resolution:{versionIds:prior.versionIds,sources,proposals}, reviews});
 }

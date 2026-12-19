@@ -3,7 +3,7 @@ import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, Dia
 import { CandidateComparison, ComparisonRequest, ComparisonSources, type CandidateSource } from "./comparison";
 import type { ComparisonCheckpoint, ComparisonResult } from "./workspace-checkpoint";
 import type { Requirement } from "./domain";
-import { useOpportunityResolution } from "./OpportunityWorkspace";
+import { useOpportunityResolution } from "./useOpportunityResolution";
 
 type Result = ComparisonResult;
 const statusLabels = { met: "可能符合", violated: "可能不符合", unknown: "待核验", conflicting: "存在冲突" } as const;
@@ -115,7 +115,7 @@ export type ComparisonWorkspace = ReturnType<typeof useComparison>;
 export function ComparisonPanel({ workspace: w, requirements }: {workspace: ComparisonWorkspace; requirements: Requirement[]}) {
   return <Stack spacing={1.4}>
     <Typography variant="subtitle2">候选比较</Typography>
-    <Typography variant="body2">从已保存的公开资料中选取最多 4 份。可先识别资料中的实际机会；下方逐资料比较仍是来源级评估。</Typography>
+    <Typography variant="body2">从已保存的公开资料中选取最多 4 份。可先识别实际机会，非岗位表格的正文将发送给配置的模型。下方逐资料比较仍是来源级评估。</Typography>
     <Typography variant="caption" color="text.secondary">已确认条件：{requirements.length} 项。评估时将这些条件与资料正文发送给配置的模型。</Typography>
     {!w.loading && w.results.some(r => r.state !== "done") && <Button disabled={JSON.stringify(requirements) !== JSON.stringify(w.evaluatedRequirements)} onClick={() => w.resume(requirements)}>继续未完成评估</Button>}
     <Button variant="outlined" size="small" disabled={w.refreshing || w.loading} onClick={() => w.refresh()}>加载候选资料</Button>
@@ -125,7 +125,7 @@ export function ComparisonPanel({ workspace: w, requirements }: {workspace: Comp
         label={<Box><Typography variant="body2">{s.title}</Typography><Typography variant="caption" color="text.secondary">{s.acquiredAt.slice(0,10)} 获取</Typography></Box>}/>
     </Paper>)}
     <Button variant="outlined" disabled={w.loading||w.opportunities.loading||!w.selected.length} onClick={()=>w.opportunities.run(w.selected)}>识别实际机会</Button>
-    {w.opportunities.result&&<Button onClick={()=>w.opportunities.setOpen(true)}>查看机会识别结果</Button>}
+    {(w.opportunities.result||w.opportunities.loading)&&<Button onClick={()=>w.opportunities.setOpen(true)}>查看机会识别结果</Button>}
     <Button variant="contained" disabled={w.loading || !w.selected.length || !requirements.length || requirements.length > 12} onClick={() => w.run(requirements)}>开始候选比较</Button>
     {w.results.length > 0 && <Button onClick={() => w.setOpen(true)}>查看最近比较</Button>}
     {w.loading && <Button onClick={w.cancel}>取消比较</Button>}
