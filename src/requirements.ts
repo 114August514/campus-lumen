@@ -71,7 +71,7 @@ function unescapedInputTexts(text: string): string[] {
         }
       }
     }
-    return pool.length ? pool : [text];
+    return pool;
   } catch { /* Plain text input, not JSON context. */ }
   return [text];
 }

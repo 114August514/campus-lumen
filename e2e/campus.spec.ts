@@ -12,13 +12,13 @@ test("campus-only reading checks the original and reopens without contacting a m
     const path=new URL(request.url()).pathname;
     if(request.method()==="POST")calls.push(path);
     if(path==="/api/health")return route.fulfill({json:{status:"ok",campusAvailable:true}});
-    if(path==="/api/campus/search")return route.fulfill({json:{snapshot,total:1,count:1,
+    if(path==="/api/campus/search")return route.fulfill({json:{snapshot,total:1,count:1,allowExternalModel:false,
       results:[{url:source.url,title:source.title,publishedAt:null,author:publisher,providerResultId:documentId}]}});
     if(path==="/api/campus/read"){
       expect(request.postDataJSON()).toEqual({query:"预约",snapshot,urls:[source.url]});
       return route.fulfill({json:{
         id:"80ffb82d-8e5c-4cf3-bd42-825e6108cc4a",createdAt:source.acquiredAt,mode:"reading",goal:"预约",
-        reading:{format:"digest",campus:{snapshot,documents:[{documentId,publisher,publishedAt:null,format:"html"}]},
+        reading:{format:"digest",processing:"local-only",campus:{snapshot,documents:[{documentId,publisher,publishedAt:null,format:"html"}]},
           answer:{passages:[{text:quote,references:["1.1"]}],unanswered:[]}},
         choices:[{name:source.title,members:[{source,excerpts:[{sourceVersionId:source.versionId,start:0,end:quote.length,quote}],
           findings:[],incomplete:false}]}],requirements:[],note:"",turns:[],
@@ -47,6 +47,8 @@ test("campus-only reading checks the original and reopens without contacting a m
   await page.setViewportSize({width:1440,height:900});
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("预约");
   await page.getByRole("button",{name:"校内资料",exact:true}).click();
+  await expect(page.getByText(/仅获本机检索授权/)).toBeVisible();
+  await expect(page.getByText(/发给已配置模型整理回答/)).toHaveCount(0);
   await page.getByRole("button",{name:"分析 "+source.title}).click();
   const reader=page.getByRole("dialog",{name:"校内资料摘录"});
   await expect(reader.getByText(/仅在本机处理/)).toBeVisible();

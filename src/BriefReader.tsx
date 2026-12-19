@@ -10,7 +10,7 @@ import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { BriefLayout, type BriefPane } from "./BriefLayout";
 import { BriefQuestions } from "./BriefQuestions";
-import { briefSources, briefType, choiceStatus, importanceLabels, nextSteps, referenceId, statusColors, statusLabels,
+import { briefSources, briefType, choiceStatus, importanceLabels, nextSteps, readingProcessingLabel, referenceId, statusColors, statusLabels,
   type Brief, type BriefSource } from "./brief";
 import { downloadBrief } from "./brief-file";
 import type { BriefWorkspace } from "./useBrief";
@@ -32,19 +32,22 @@ function Sources({sources,selected,toggle,onOpen,local}:{
     <Stack divider={<Divider/>}>
       {sources.map(({number,member,name,context,quotes})=>{
         const active=!local && selected.includes(number);
+        const canToggle=!local && !!context;
         return <Box key={number} sx={{px:2.25,py:1.75,bgcolor:active?"primary.light":"transparent"}}>
           <Stack direction="row" spacing={1} sx={{alignItems:"flex-start"}}>
             {!local && <Checkbox size="small" sx={{p:0.25,mt:"2px"}} checked={active} disabled={!context}
               onChange={()=>toggle(number)} slotProps={{input:{"aria-label":"追问包含来源 "+number}}}/>}
             <Stack spacing={0.6} sx={{minWidth:0,flex:1}}>
-              <Typography variant="body2" sx={{fontWeight:600,lineHeight:1.45}}>{number}. {name}</Typography>
+              <Box onClick={canToggle?()=>toggle(number):undefined} sx={canToggle?{cursor:"pointer"}:undefined}>
+                <Typography variant="body2" sx={{fontWeight:600,lineHeight:1.45}}>{number}. {name}</Typography>
+                <Typography variant="caption" sx={{color:"text.secondary",display:"block",mt:0.35}}>
+                  {new URL(member.source.url).hostname||"本机项目文件"} · {member.source.acquiredAt.slice(0,10)} 获取 · {quotes.length} 条引文
+                </Typography>
+              </Box>
               {name!==member.source.title && <Box component="details">
                 <Typography variant="caption" component="summary" sx={{color:"text.secondary"}}>来源标题</Typography>
                 <Typography variant="body2">{member.source.title}</Typography>
               </Box>}
-              <Typography variant="caption" sx={{color:"text.secondary"}}>
-                {new URL(member.source.url).hostname||"本机项目文件"} · {member.source.acquiredAt.slice(0,10)} 获取 · {quotes.length} 条引文
-              </Typography>
               <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",gap:1.5}}>
                 <Button size="small" sx={{minWidth:0,px:0,minHeight:26,fontSize:"0.8125rem"}} onClick={()=>onOpen(member.source)}>查看原文快照</Button>
                 {new URL(member.source.url).protocol==="https:" && <Button component="a" size="small" sx={{minWidth:0,px:0,minHeight:26,fontSize:"0.8125rem"}} href={member.source.url} target="_blank" rel="noopener noreferrer">访问原站</Button>}
@@ -69,8 +72,8 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
   brief:Brief;sources:BriefSource[];update:BriefWorkspace["update"];onOpen:Open;
 }) {
   if (brief.reading) {
-    const {answer,format,campus,files}=brief.reading;
-    const localExcerpts=(campus||files) && format==="digest";
+    const {answer,format,campus,files,processing}=brief.reading;
+    const localExcerpts=(campus||files) && format==="digest" && processing!=="model-assisted";
     return <Stack component="article" spacing={2.5}>
       <Box>
         <Typography component="h1" variant="h3" sx={{lineHeight:1.5,whiteSpace:"pre-wrap"}}>{brief.goal.trim().split("\n")[0] || brief.goal}</Typography>
@@ -79,8 +82,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
           <Typography variant="body2" sx={{whiteSpace:"pre-wrap",my:1}}>{brief.goal}</Typography>
         </Box>}
         <Typography variant="body2" sx={{mt:0.75,color:"text.secondary"}}>
-          {localExcerpts ? (files?"按问题摘录项目文件，仅在本机处理。":"按问题摘录校内公开原文，仅在本机处理。") :
-            brief.createdAt.slice(0,10)+"　模型依据 "+sources.length+" 份"+(files?"项目文件":campus?"校内公开快照":"公开快照")+"整理"}
+          {readingProcessingLabel(brief,sources.length)}
         </Typography>
       </Box>
       <Divider/>
@@ -179,7 +181,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
                 {f?.reason??"这份来源的评估尚未完成。"}
               </Typography>
               {f?.evidence.map(e=><Button size="small" key={e.start+"-"+e.end} onClick={()=>onOpen(m.source,e)}>
-                原文 {referenceId(source,e)}
+                原文 {referenceId(source,e) ?? `${e.start}–${e.end}`}
               </Button>)}
             </Box>;
           })}

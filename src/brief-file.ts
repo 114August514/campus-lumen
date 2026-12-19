@@ -1,4 +1,4 @@
-import { Brief, briefType, briefSources, choiceStatus, importanceLabels, nextSteps, referenceId, statusLabels, synthesisInputs, validSynthesis, validAnswer } from "./brief";
+import { Brief, briefType, briefSources, choiceStatus, importanceLabels, nextSteps, readingProcessingLabel, referenceId, statusLabels, synthesisInputs, validSynthesis, validAnswer } from "./brief";
 
 const LIBRARY="campus-lumen.saved-briefs.v1";
 type StoragePort=Pick<Storage,"getItem"|"setItem">;
@@ -40,8 +40,8 @@ export function briefMarkdown(brief:Brief) {
   if (brief.reading) {
     const {answer,format,campus}=brief.reading;
     if(brief.investigation)lines.push("## 研究范围","",...brief.investigation.queries.map(q=>"- "+plain(q)),"","## 综合结论","");
-    if(campus)lines.push("USTC-Know V2 本机摘录 · "+campus.snapshot,"仅依据所选版本的原文，未调用外部模型。","");
-    lines.push(brief.createdAt.slice(0,10)+" 生成 · 根据 "+sources.length+(brief.reading.files?" 份本机文件摘录":" 份公开快照整理"),"");
+    if(campus)lines.push("USTC-Know V2 快照 · "+campus.snapshot,"");
+    lines.push(readingProcessingLabel(brief,sources.length),"");
     for (const [i,p] of answer.passages.entries()) {
       const prefix=format==="checklist"?"- ["+(brief.completed.includes(i)?"x":" ")+"] ":format==="digest"?"- ":"";
       lines.push(prefix+plain(p.text)+" "+p.references.map(id=>"["+id+"]").join(" "),"");
@@ -92,7 +92,16 @@ export function briefMarkdown(brief:Brief) {
     const source=s.member.source;
     const meta=brief.reading?.campus?.documents[s.number-1];
     if(meta)lines.push(plain(meta.publisher)+" · "+(meta.publishedAt??"发布日期未知")+" · "+meta.documentId,"");
-    lines.push("### "+s.number+". "+plain(source.title),"",brief.reading?.files?"本机导入，未发送给外部模型":"<"+new URL(source.url).href+">","",
+    const fileOriginLabel = brief.reading?.processing==="local-only"
+      ? "本机导入文件（仅在本机处理，未发送给外部模型）"
+      : brief.reading?.processing==="model-assisted"
+        ? "本机导入文件（本次已授权发送给外部模型整理）"
+        : brief.reading?.processing==="model-fallback-local"
+          ? "本机导入文件（已尝试发送给外部模型，失败后回退本机摘录）"
+          : brief.reading?.processing==="model-timeout-fallback-local"
+            ? "本机导入文件（外部模型超时，无法确认上游是否已接收，已回退本机摘录）"
+            : "本机导入文件（历史记录未标注处理链路，无法确认是否曾调用外部模型）";
+    lines.push("### "+s.number+". "+plain(source.title),"",brief.reading?.files?fileOriginLabel:"<"+new URL(source.url).href+">","",
       "获取时间 "+source.acquiredAt+" · 版本 "+source.versionId,"");
     if (s.member.incomplete) lines.push(brief.reading?.files?"该文件仅解析部分内容。":brief.reading?"仅读取了这份资料的前 16,000 个字符。":"这份资料的处理尚未完成。","");
     for (const q of s.quotes) lines.push("- ["+q.id+"] "+plain(q.evidence.quote)+"（原文 "+q.evidence.start+"–"+q.evidence.end+"）");

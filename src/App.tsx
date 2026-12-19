@@ -41,7 +41,7 @@ import { useTheme } from "@mui/material/styles";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import type { DiscoveryCheckpoint } from "./workspace-checkpoint";
-import { hasWork, savedTitle } from "./WorkspaceControls";
+import { hasWork, savedTitle, type SavedCheckpoint } from "./WorkspaceControls";
 import { ComparisonDialog, useComparison } from "./ComparisonWorkspace";
 import { RequirementDetails, useRequirementWorkspace } from "./RequirementWorkspace";
 import { SourceAnalysisDialog, type SelectedSource } from "./SourceAnalysis";
@@ -85,13 +85,14 @@ function isSearchDiscoveryResponse(value: unknown): value is SearchDiscoveryResp
 
 export default function App() {
   const projects=useProjects();
-  return <Workspace key={projects.active.id} projects={projects}/>;
+  return <Workspace key={projects.active.key} projects={projects}/>;
 }
 
 function Workspace({projects}: {projects:Projects}) {
   const project=projects.current;
   const initial=projects.active.initial;
   const [investigation,setInvestigation]=useState<Investigation|undefined>(initial?.investigation);
+  const [restoreEpoch,setRestoreEpoch]=useState(0);
   const [researching,setResearching]=useState(false);
   const taskActions=useRef<HTMLDivElement>(null);
   const [editingProject,setEditingProject]=useState(false);
@@ -194,22 +195,35 @@ function Workspace({projects}: {projects:Projects}) {
     projects.open(task);
   }
 
-  const restoreWorkspaceView = (goal:string,discovery?:DiscoveryCheckpoint,hasComparison=false) => {
-    activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
+  const restoreCheckpointRecord = (saved: SavedCheckpoint) => {
+    activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false); setResearching(false);
     setSelectedSource(null);
     setSourceDialog("");
-    setSearchState(discovery?.results.length ? "success" : "idle");
-    setSearchResults(discovery?.results??[]);
-
-    setSearchMeta(discovery?.meta??null);
-    setSelectedSearchIds(discovery?.selected??[]);
-    setBatchResults(discovery?.acquired??[]); setBatchError("");
-    const title=goal.split("\n")[0] || discovery?.meta?.queries[0]?.query;
+    setSearchConfirmOpen(false);
+    setPendingSearchQuery("");
+    setStudy(null);
+    setCampus(null);
+    setFileQuery(null);
+    brief.reset();
+    setInvestigation(undefined);
+    setRestoreEpoch(n=>n+1);
+    requirements.restore(saved.requirement);
+    comparison.restore(saved.comparison);
+    const restoredDiscovery=saved.discovery;
+    const hasComparison=!!saved.comparison.results.length||!!saved.comparison.opportunity;
+    setSearchState(restoredDiscovery?.results.length ? "success" : "idle");
+    setSearchResults(restoredDiscovery?.results??[]);
+    setSearchMeta(restoredDiscovery?.meta??null);
+    setSelectedSearchIds(restoredDiscovery?.selected??[]);
+    setBatchResults(restoredDiscovery?.acquired??[]); setBatchError("");
+    const title=savedTitle(saved);
+    // Detach task identity so restoring a checkpoint never keeps Task A's title or overwrites Task A's saved history.
+    projects.detach();
     setMessages(title ? [{id:Date.now(),role:"user",content:title},{id:Date.now()+1,role:"assistant",task:true,
-      content:discovery?"已恢复上次选择，检索结果尚未刷新。":"已恢复上次保存的进度。"}] : []);
+      content:restoredDiscovery?"已恢复上次选择，检索结果尚未刷新。":"已恢复上次保存的进度。"}] : []);
     setComposer("");
-    setContextTab(discovery && !hasComparison ? "sources" : "comparison");
-    setSourcesVisible(!isMobile||hasComparison||!discovery);
+    setContextTab(restoredDiscovery && !hasComparison ? "sources" : "comparison");
+    setSourcesVisible(!isMobile||hasComparison||!restoredDiscovery);
   };
 
   const discovery:DiscoveryCheckpoint={results:searchResults,selected:selectedSearchIds,meta:searchMeta,
@@ -253,7 +267,7 @@ function Workspace({projects}: {projects:Projects}) {
       projects.remember({id:projects.active.id,projectId:project.id,title:title.slice(0,128),updated:checkpoint.savedAt,
         messages,checkpoint,...(investigation?{investigation}:{}),...(brief.active?{artifactId:brief.active.id}:{}),...(brief.dirty&&brief.active?{draft:brief.active}:{})});
     } catch { projects.reportError("当前进度未能写入历史，请先保存成果。"); }
-  },[state,project.keepHistory,requirements.loading,searchState]);
+  },[state,project.keepHistory,requirements.loading,searchState,projects.active.id]);
 
   useEffect(()=>{
     if((messages.length>1||researching) && !searchResults.length && !brief.open)taskActions.current?.scrollIntoView({block:"nearest"});
@@ -272,8 +286,10 @@ function Workspace({projects}: {projects:Projects}) {
     const goal = (input ?? composer).trim();
     if (!goal || goal.length > 8000 || requirements.loading || comparison.loading) return;
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
-    // Explicit task start; clear any prior task brief so old actions never bleed into the new conversation.
+    // Explicit task start; clear any prior task brief and deep research so old actions never bleed into the new conversation.
     brief.reset();
+    setInvestigation(undefined);
+    setRestoreEpoch(n=>n+1);
     setSelectedSource(null);setSourcesVisible(false);
     void converse(goal,[]);
     void comparison.refresh();
@@ -457,7 +473,7 @@ function Workspace({projects}: {projects:Projects}) {
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
     discovery={discovery}
-    onRestoreWorkspace={restoreWorkspaceView}/>;
+    onRestoreWorkspace={restoreCheckpointRecord}/>;
   const questionBox=<Composer history={project.keepHistory} sharing={project.useForChat} home={home} value={composer} inputRef={composerRef} onChange={setComposer}
     onCampus={campusAvailable?()=>setCampus(composer.trim()):undefined} onSubmit={sendMessage} onRead={()=>readSources()} onSearch={()=>requestSearchConfirmation()} onClarify={openRequirements}
     busy={requirements.loading||comparison.loading||researching} searching={searchState==="loading"||researching}/>;
@@ -546,6 +562,7 @@ function Workspace({projects}: {projects:Projects}) {
                       <Button variant="outlined" size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
                   </>}
                   {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
+                    key={restoreEpoch}
                     requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
                     profile={project.useForChat?profileText(project):""}
                     onReady={b=>{
@@ -679,11 +696,7 @@ function Workspace({projects}: {projects:Projects}) {
               <Typography>{savedTitle(recent)}</Typography>
               {(hasWork(requirements,comparison)||searchResults.length>0) &&
                 <Alert severity="warning">继续后将替换当前任务和未保存的修改。</Alert>}
-              <Button variant="contained" onClick={()=>{
-                brief.reset();setInvestigation(undefined);
-                requirements.restore(recent.requirement);comparison.restore(recent.comparison);
-                restoreWorkspaceView(recent.requirement.text,recent.discovery,!!recent.comparison.results.length||!!recent.comparison.opportunity);
-              }}>继续上次保存的任务</Button>
+              <Button variant="contained" onClick={()=>restoreCheckpointRecord(recent)}>继续上次保存的任务</Button>
             </> : !projects.tasks.length && <Typography>这个项目还没有保存的对话。</Typography>}
             <Button onClick={()=>{setSourceDialog("");reveal("artifacts");}}>查看已保存的成果</Button>
           </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>

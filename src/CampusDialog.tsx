@@ -52,8 +52,9 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
   }
   function read(urls:string[],preview=false) {
     if(!results || loading)return;
+    const canUseModel=modelAvailable && results.allowExternalModel===true;
     const question=query.trim()||searched||results.results.find(s=>s.url===urls[0])?.title||"校内资料";
-    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview && modelAvailable && allowModel ? {useModel:true} : {})});
+    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview && canUseModel && allowModel ? {useModel:true} : {})});
     if(!input.success){setError("请输入 300 字以内的问题，并选择 1 至 4 份资料。");return;}
     void request("read",input.data,raw=>{
       const brief=Brief.parse(raw);
@@ -77,9 +78,13 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
           </Stack>
         </Box>
         <Typography component="p" variant="caption" sx={{color:"text.secondary"}}>
-          USTC-Know 本机快照{results?" · "+results.count+" 份公开资料":""}。检索与默认摘录均在本机完成；勾选下方授权后，可用已配置模型整理回答并定位原文。
+          {results && results.allowExternalModel!==true
+            ? `USTC-Know 本机快照 · ${results.count} 份公开资料。当前历史校内语料仅获本机检索授权，检索与原文摘录均在本机完成，不发给外部模型。`
+            : modelAvailable && results?.allowExternalModel===true
+              ? `USTC-Know 本机快照 · ${results.count} 份公开资料。检索与默认摘录均在本机完成；勾选下方授权后，可用已配置模型整理回答并定位原文。`
+              : `USTC-Know 本机快照${results?" · "+results.count+" 份公开资料":""}。检索与原文摘录均在本机完成，不发给外部模型。`}
         </Typography>
-        {modelAvailable && <FormControlLabel sx={{m:0,alignItems:"flex-start"}}
+        {modelAvailable && results?.allowExternalModel===true && <FormControlLabel sx={{m:0,alignItems:"flex-start"}}
           control={<Checkbox size="small" sx={{p:0.5,mt:"-2px"}} checked={allowModel} disabled={loading}
             onChange={e=>toggleModel(e.target.checked)}/>}
           label={<Typography variant="caption" color="text.secondary" sx={{display:"block"}}>

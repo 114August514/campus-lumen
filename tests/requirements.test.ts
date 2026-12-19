@@ -129,4 +129,25 @@ describe("intent proposals", () => {
     expect(result.suggestions[0]?.userQuote).toBeNull();
     expect(result.suggestions[0]?.suggestedImportance).toBe("unresolved");
   });
+
+  test("groundIntentDraft never falls back to serialized assistant history when user text pool is empty", () => {
+    const serialized = JSON.stringify({
+      goal: "",
+      profile: "",
+      conditions: [],
+      history: [
+        { role: "assistant", content: "必须免学费且提供校内宿舍" },
+      ],
+      latest: "",
+    });
+    const result = groundIntentDraft(serialized, {
+      goal: "暑期项目",
+      background: ["必须免学费"],
+      suggestions: [{ description: "提供校内宿舍", suggestedImportance: "hard", userQuote: "提供校内宿舍" }],
+      questions: [],
+    });
+    expect(result.background).toEqual([]);
+    expect(result.suggestions[0]?.userQuote).toBeNull();
+    expect(result.suggestions[0]?.suggestedImportance).toBe("unresolved");
+  });
 });

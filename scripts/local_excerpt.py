@@ -102,23 +102,20 @@ def extract_excerpts(record: dict, question: str, *, knowledge=None, max_items: 
     }
 
 
-def fts_fallback_ids(engine, query: str, limit: int) -> tuple[int, list[str]]:
-    """Query the existing USTC-Know SQLite FTS5 index with OR BM25 when strict search returns 0."""
+def fts_fallback_ids(engine, query: str, limit: int, allowed_ids: frozenset[str] | None = None) -> tuple[int, list[str]]:
+    """Query the existing USTC-Know SQLite FTS5 index with OR BM25 strictly over allowed_ids."""
     raw_terms = _query_terms(query)
     if not raw_terms:
         return 0, []
     expr = " OR ".join(_fts_phrase(t) for t in raw_terms[:48])
     with closing(sqlite3.connect(engine.path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
-        total = conn.execute(
-            "SELECT COUNT(*) FROM lex JOIN docs d ON lex.rowid=d.rowid WHERE d.excluded=0 AND lex MATCH ?",
-            (expr,),
-        ).fetchone()[0]
         rows = conn.execute(
             "SELECT d.id FROM lex JOIN docs d ON lex.rowid=d.rowid "
-            "WHERE d.excluded=0 AND lex MATCH ? ORDER BY bm25(lex, 5.0, 1.0) LIMIT ?",
-            (expr, limit),
+            "WHERE d.excluded=0 AND lex MATCH ? ORDER BY bm25(lex, 5.0, 1.0)",
+            (expr,),
         ).fetchall()
-    return int(total), [r[0] for r in rows]
+    authorized = [r[0] for r in rows] if allowed_ids is None else [r[0] for r in rows if r[0] in allowed_ids]
+    return len(authorized), authorized[:limit]
 
 
 def canonical_title_key(title: str) -> str:

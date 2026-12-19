@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createSourceVersionFromText } from "../src/acquisition";
-import { synthesisInputs, validSynthesis, type Synthesis, briefSources, choiceStatus, nextSteps, opportunityBrief, sourceBrief, type Brief } from "../src/brief";
+import { contextScope, scopedHistoryTurns, synthesisInputs, validSynthesis, type Synthesis, briefSources, choiceStatus, nextSteps, opportunityBrief, sourceBrief, type Brief } from "../src/brief";
 import { briefMarkdown, loadBriefs, removeBrief, saveBrief } from "../src/brief-file";
 import { mentionKey, resolutionMentions } from "../src/opportunities";
 import { targetFor } from "../src/opportunity-assessment";
@@ -188,4 +188,55 @@ test("brief follow-up forwards recent history while keeping strict evidence cita
           evidence:[{sourceVersionId:capture.version.id,start:0,end:6,quote:"本项目免学费"}]}]}}],
     new Map([[capture.version.id,[{sourceVersionId:capture.version.id,start:16005,end:16013,quote:"超界后的正文引文"}]]]));
   expect(briefSources(briefWithLate)[0]!.quotes.map(q=>q.evidence.quote)).toEqual(["本项目免学费"]);
+
+  // Legacy saved brief whose findings.evidence itself contains an out-of-16K span must also filter it out of model context
+  // while preserving the raw finding evidence locally.
+  const longText="本项目免学费。".repeat(2400)+"超界后的正文引文";
+  const longCapture=createSourceVersionFromText({url:"https://example.edu/long",title:"长通知",kind:"public-discovery"},longText);
+  const lateStart=longText.indexOf("超界后的正文引文");
+  const legacyFindingBrief:Brief={
+    id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"source",goal:"旧记录",
+    requirements:[{id:"c1",description:"免学费",origin:"user",importance:"hard"}],
+    choices:[{name:"长通知",members:[{
+      source:{versionId:longCapture.version.id,url:longCapture.source.url,title:longCapture.source.title,acquiredAt:longCapture.version.acquiredAt},
+      findings:[{status:"met",reason:"旧记录带超界引文",evidence:[
+        {sourceVersionId:longCapture.version.id,start:0,end:6,quote:"本项目免学费"},
+        {sourceVersionId:longCapture.version.id,start:lateStart,end:lateStart+8,quote:"超界后的正文引文"},
+      ]}],
+      incomplete:true,
+    }]}],
+    openQuestions:[],completed:[],note:"",turns:[],
+  };
+  const legacySource=briefSources(legacyFindingBrief)[0]!;
+  expect(legacyFindingBrief.choices[0]!.members[0]!.findings[0]!.evidence).toHaveLength(2);
+  expect(legacySource.context?.data.mode).toBe("source");
+  if (legacySource.context?.data.mode==="source") {
+    expect(legacySource.context.data.excerpts.map(e=>e.quote)).toEqual(["本项目免学费"]);
+  }
+  const askLongApp=createApp({
+    sourceStore:{get:async id=>id===longCapture.version.id?longCapture:null,save:async()=>({created:false})},
+    briefResponder:async()=>({passages:[{text:"免学费。",references:["1.1"]}],unanswered:[]}),
+  });
+  const askLongRes=await askLongApp.request("/api/brief/ask",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({question:"收学费吗？",contexts:[legacySource.context]})});
+  expect(askLongRes.status).toBe(200);
+});
+
+test("brief follow-up history is isolated by exact source scope and handles legacy turns conservatively",()=>{
+  const ctxA={number:1,data:{mode:"source" as const,versionId:"1".repeat(64),excerpts:[{sourceVersionId:"1".repeat(64),start:0,end:4,quote:"来源甲文"}]}};
+  const ctxB={number:2,data:{mode:"source" as const,versionId:"2".repeat(64),excerpts:[{sourceVersionId:"2".repeat(64),start:0,end:4,quote:"来源乙文"}]}};
+  const scopeAB=contextScope([ctxA,ctxB]);
+  const scopeA=contextScope([ctxA]);
+  const turns:Brief["turns"]=[
+    {question:"来源B的津贴是多少？",answer:{passages:[],unanswered:["来源B未写明津贴"]},sourceScope:scopeAB},
+    {question:"来源A免学费吗？",answer:{passages:[{text:"来源A免学费。",references:["1.1"]}],unanswered:[]},sourceScope:scopeA},
+    {question:"旧记录里的追问（无 sourceScope）",answer:{passages:[{text:"旧记录回答。",references:["1.1"]}],unanswered:[]}},
+  ];
+
+  // Shrinking selection from [A, B] to [A] must exclude the [A, B] unanswered turn and legacy unscoped turn,
+  // while keeping normal multi-turn follow-up turns asked within the exact same [A] scope.
+  expect(scopedHistoryTurns(turns,[ctxA]).map(t=>t.question)).toEqual(["来源A免学费吗？"]);
+  expect(scopedHistoryTurns(turns,[ctxA,ctxB]).map(t=>t.question)).toEqual(["来源B的津贴是多少？"]);
+  // Order of selected sources does not break scope matching.
+  expect(scopedHistoryTurns(turns,[ctxB,ctxA]).map(t=>t.question)).toEqual(["来源B的津贴是多少？"]);
 });

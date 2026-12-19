@@ -13,6 +13,7 @@ export const CampusRead=z.object({
 }).strict().refine(v=>new Set(v.urls).size===v.urls.length);
 export const CampusResult=z.object({
   snapshot:id,count:z.int().positive(),total:z.int().nonnegative(),
+  allowExternalModel:z.boolean().optional(),
   results:z.array(z.object({title:z.string(),url:CampusUrl,publishedAt:z.string().nullable(),
     author:z.string(),providerResultId:z.string()})).max(10),
 });

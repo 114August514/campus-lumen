@@ -4,6 +4,7 @@ Fast read-only SQLite FTS5 access without full-corpus JSONL deserialization on e
 """
 from collections import Counter
 from contextlib import closing
+from datetime import date
 import json
 import sqlite3
 import sys
@@ -12,15 +13,24 @@ from urllib.parse import urlsplit
 
 from ustc_know.knowledge.index import Knowledge
 from ustc_know.retrieval.analyzer import normalize
-from ustc_know.retrieval.contract import Query
-from ustc_know.retrieval.sqlite import SQLiteRetrieval, verify_index_identity
+from ustc_know.retrieval.contract import Query, Result
+from ustc_know.retrieval.sqlite import (
+    SQLiteRetrieval,
+    connect_read,
+    finish,
+    fts_expression,
+    plan_query,
+    rank_candidate,
+    verify_index_identity,
+)
 from local_excerpt import canonical_title_key, extract_excerpts, fts_fallback_ids, readable_title
 
 
 def _open_local(root: Path):
     scope = json.loads((root / "lumen.json").read_bytes())
     sid = scope["snapshot"]
-    if (scope["version"] != "campus-public-local-v1" or scope["allowExternalModel"] is not False
+    allow_external = scope.get("allowExternalModel")
+    if (scope["version"] != "campus-public-local-v1" or not isinstance(allow_external, bool)
             or len(sid) != 64 or not all(c in "0123456789abcdef" for c in sid)):
         raise ValueError("Invalid local scope")
     directory = root / "snapshots" / "full" / sid
@@ -31,7 +41,36 @@ def _open_local(root: Path):
     verify_index_identity(index, manifest)
     engine = SQLiteRetrieval(index, sid)
     allowed_ids = frozenset(scope["documents"])
-    return engine, manifest, allowed_ids, index
+    return engine, manifest, allowed_ids, allow_external, index
+
+
+def _search_authorized(engine: SQLiteRetrieval, query: Query, allowed_ids: frozenset[str]) -> Result:
+    """Run USTC-Know's native ranking strictly over allowed_ids and excluded=0 before counting or slicing."""
+    clauses = plan_query(query.text)
+    if query.text.strip() and not clauses:
+        return Result(engine.context, 0, (), None)
+    as_of = (query.as_of or date.today()).isoformat()
+    values: list[object] = []
+    if clauses:
+        sql = (
+            "SELECT d.id,d.source,d.title,d.format,d.published,d.collected,d.title_norm,d.body_norm,d.body_sha,"
+            "-bm25(lex,5.0,1.0) AS score FROM lex JOIN docs d ON lex.rowid=d.rowid WHERE lex MATCH ? AND d.excluded=0"
+        )
+        values.append(fts_expression(clauses))
+    else:
+        sql = (
+            "SELECT d.id,d.source,d.title,d.format,d.published,d.collected,d.title_norm,'' AS body_norm,d.body_sha,"
+            "0.0 AS score FROM docs d WHERE d.excluded=0"
+        )
+    candidates = []
+    with closing(connect_read(engine.path)) as conn:
+        for row in conn.execute(sql, values):
+            if row["id"] not in allowed_ids:
+                continue
+            candidate = rank_candidate(dict(row), clauses, query, as_of)
+            if candidate is not None:
+                candidates.append(candidate)
+    return finish(engine.context, query, candidates)
 
 
 def _check_public_row(row: dict) -> None:
@@ -86,16 +125,19 @@ def _dedupe_rows(rows: list[dict], limit: int, allowed_ids: frozenset[str]) -> l
 
 
 def invoke(root: Path, request: dict):
-    engine, manifest, allowed_ids, index_path = _open_local(root)
+    engine, manifest, allowed_ids, allow_external, index_path = _open_local(root)
     sid = manifest["snapshot_id"]
-    output = {"snapshot": sid, "count": len(allowed_ids), "total": 0, "items": []}
+    output = {"snapshot": sid, "count": len(allowed_ids), "total": 0, "allowExternalModel": allow_external, "items": []}
     if request["action"] == "search":
         raw_query = (request["query"] or "").strip()
         fetch_limit = min(max(request["limit"] * 4, 30), 80)
-        matches = engine.search(Query(text=raw_query, limit=fetch_limit,
-                                      sort="relevance" if raw_query else "newest"))
+        matches = _search_authorized(
+            engine,
+            Query(text=raw_query, limit=fetch_limit, sort="relevance" if raw_query else "newest"),
+            allowed_ids,
+        )
         if raw_query and matches.total == 0:
-            total, hit_ids = fts_fallback_ids(engine, raw_query, fetch_limit)
+            total, hit_ids = fts_fallback_ids(engine, raw_query, fetch_limit, allowed_ids)
             output["total"] = total
             raw_rows = engine.documents(hit_ids)
         else:

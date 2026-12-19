@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Box, Button, IconButton, Stack, Tab, Tabs, Tooltip } from "@mui/material";
 import CloseRounded from "@mui/icons-material/CloseRounded";
-import { WorkspaceControls } from "./WorkspaceControls";
+import { WorkspaceControls, type SavedCheckpoint } from "./WorkspaceControls";
 import { BriefLibrary } from "./BriefReader";
 import type { BriefWorkspace } from "./useBrief";
 import { LocalSources, type SelectedSource } from "./SourceAnalysis";
@@ -18,7 +18,7 @@ export function ContextPanel({onInfo,onClose,onRead,onSelect,tab,onTabChange,sea
   onInfo:()=>void;onClose:()=>void;onRead:(ids?:string[])=>void;onSelect:(source:SelectedSource)=>void;
   tab:ContextTab;onTabChange:(tab:ContextTab)=>void;searching:boolean;discovery:DiscoveryCheckpoint;
   requirements:RequirementWorkspace;comparison:ComparisonWorkspace;brief:BriefWorkspace;
-  onRestoreWorkspace:(goal:string,discovery?:DiscoveryCheckpoint,hasComparison?:boolean)=>void;
+  onRestoreWorkspace:(saved:SavedCheckpoint)=>void;
   onSearchTask:()=>void;
 }) {
   const header=useRef<HTMLDivElement>(null);
