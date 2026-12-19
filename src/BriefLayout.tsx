@@ -3,6 +3,7 @@ import { Box, Paper, Tab, Tabs, useMediaQuery } from "@mui/material";
 
 export type BriefPane="sources"|"brief"|"questions";
 type Props={
+  wide?:boolean;
   pane:BriefPane;
   setPane:(value:BriefPane)=>void;
   toolbar:ReactNode;
@@ -10,12 +11,13 @@ type Props={
 };
 const names:Record<BriefPane,string>={sources:"来源",brief:"简报",questions:"追问"};
 
-export function BriefLayout({pane,setPane,toolbar,panels}:Props) {
-  const narrow=useMediaQuery("(max-width:1023px)");
+export function BriefLayout({pane,setPane,toolbar,panels,wide=false}:Props) {
+  const compact=useMediaQuery("(max-width:1023px)");
+  const narrow=compact || wide;
   return <Box sx={{height:"100%",minHeight:0,display:"flex",flexDirection:"column",bgcolor:"background.default"}}>
     <Box sx={{px:narrow?1.5:3,pt:narrow?1:2}}>{toolbar}</Box>
     <Box sx={{p:narrow?1.5:3,pt:narrow?1:2,flex:1,minHeight:0,display:"flex",flexDirection:"column"}}>
-      {narrow && <Tabs variant="fullWidth" value={pane} onChange={(_,v:BriefPane)=>setPane(v)}
+      {compact && !wide && <Tabs variant="fullWidth" value={pane} onChange={(_,v:BriefPane)=>setPane(v)}
         aria-label="简报面板" sx={{mb:1}}>
         {Object.entries(names).map(([key,label])=><Tab key={key} value={key} label={label}/>)}
       </Tabs>}

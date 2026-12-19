@@ -1,4 +1,4 @@
-import { Brief, briefSources, choiceStatus, importanceLabels, nextSteps, referenceId, statusLabels, validAnswer } from "./brief";
+import { Brief, briefSources, choiceStatus, importanceLabels, nextSteps, referenceId, statusLabels, synthesisInputs, validSynthesis, validAnswer } from "./brief";
 
 const LIBRARY="campus-lumen.saved-briefs.v1";
 type StoragePort=Pick<Storage,"getItem"|"setItem">;
@@ -7,6 +7,10 @@ export function loadBriefs(storage:StoragePort) {
   const saved=Brief.array().parse(JSON.parse(storage.getItem(LIBRARY)??"[]"));
   for (const brief of saved) {
     const contexts=briefSources(brief).flatMap(s=>s.context?[s.context]:[]);
+    if (brief.synthesis) {
+      const request=synthesisInputs(brief,brief.goal);
+      if (!request.success || !validSynthesis(brief.synthesis,request.data)) throw new Error("Invalid saved analysis");
+    }
     if (!brief.turns.every(t=>validAnswer(t.answer,contexts))) throw new Error("Invalid saved citations");
   }
   return saved;
@@ -33,8 +37,22 @@ export function briefMarkdown(brief:Brief) {
   const sources=briefSources(brief);
   const lines=["# 研究简报","",plain(brief.goal)||"我的选择","",
     (brief.mode==="source"?"资料级比较":"机会级评估")+" · "+brief.createdAt.slice(0,10),
-    "以下判断来自评估时的资料，仅供核对。未知条件无法证明符合或不符合。","",
-    "## 逐项比较"];
+    "以下判断来自评估时的资料，仅供核对。未知条件无法证明符合或不符合。",""];
+  const report=brief.synthesis;
+  const refs=(values:string[])=>values.map(id=>"["+id.slice(1)+"]").join(" ");
+  if (report) {
+    lines.push("## 决策摘要","",plain(report.summary.text)+" "+refs(report.summary.refs),"","## 横向比较","",
+      "| 比较维度 | "+brief.choices.map(c=>plain(c.name)).join(" | ")+" |",
+      "| --- | "+"--- | ".repeat(brief.choices.length));
+    for (const row of report.table) lines.push("| "+plain(row.label)+" | "+row.cells.map(c=>
+      c?plain(c.text)+" "+refs(c.refs):"待核验").join(" | ")+" |");
+    lines.push("","## 优先行动","");
+    report.actions.forEach((a,i)=>lines.push("- ["+(brief.completed.includes(i)?"x":" ")+"] "+plain(a.text)+" "+refs(a.refs)));
+    if (report.searches.length) lines.push("","## 建议补查","");
+    for (const item of report.searches) lines.push("- "+plain(item.question)+"　可检索「"+plain(item.query)+"」");
+  }
+  if (brief.note.trim()) lines.push("","## 我的决定与下一步","",plain(brief.note));
+  lines.push("","## 逐项比较");
   for (const [i,r] of brief.requirements.entries()) {
     lines.push("","### "+plain(r.description)+"（"+importanceLabels[r.importance]+"）","");
     for (const c of brief.choices) {
@@ -47,9 +65,8 @@ export function briefMarkdown(brief:Brief) {
       }
     }
   }
-  lines.push("","## 核查与行动","",...nextSteps(brief).map((step,i)=>
+  if (!report) lines.push("","## 核查与行动","",...nextSteps(brief).map((step,i)=>
     "- ["+(brief.completed.includes(i)?"x":" ")+"] "+plain(step)));
-  if (brief.note.trim()) lines.push("","## 我的决定与下一步","",plain(brief.note));
   for (const turn of brief.turns) {
     lines.push("","## 追问 · "+plain(turn.question),"");
     for (const p of turn.answer.passages) lines.push("- "+plain(p.text)+" "+p.references.map(id=>"["+id+"]").join(" "));

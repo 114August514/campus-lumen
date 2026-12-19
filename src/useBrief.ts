@@ -42,7 +42,7 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
       }
     } catch { setError("资料或评估结果不完整，请重新评估后再生成简报。"); }
   }
-  function update(change:Partial<Pick<Brief,"note"|"completed"|"turns">>) {
+  function update(change:Partial<Pick<Brief,"note"|"completed"|"turns"|"synthesis"|"goal">>) {
     setActive(old=>old?{...old,...change}:old);
     setDirty(true);
     setError("");

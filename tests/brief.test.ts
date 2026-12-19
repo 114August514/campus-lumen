@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createSourceVersionFromText } from "../src/acquisition";
-import { briefSources, choiceStatus, nextSteps, opportunityBrief, sourceBrief, type Brief } from "../src/brief";
+import { synthesisInputs, validSynthesis, type Synthesis, briefSources, choiceStatus, nextSteps, opportunityBrief, sourceBrief, type Brief } from "../src/brief";
 import { briefMarkdown, loadBriefs, removeBrief, saveBrief } from "../src/brief-file";
 import { mentionKey, resolutionMentions } from "../src/opportunities";
 import { targetFor } from "../src/opportunity-assessment";
@@ -103,4 +103,46 @@ test("malformed local content cannot be overwritten on read failure or stored as
   const broken:Brief=structuredClone(brief);
   broken.choices[0]!.members[0]!.source.url="javascript:void(0)";
   expect(()=>loadBriefs({getItem:()=>JSON.stringify([broken]),setItem:()=>{}})).toThrow();
+});
+
+test("one authorized synthesis excludes private content, validates references and survives export",async()=>{
+  const {brief}=await example();
+  brief.openQuestions=["不要发送这个问题"];
+  brief.turns=[{question:"不发送历史",answer}];
+  const parsed=synthesisInputs(brief,"只授权这段背景");
+  if (!parsed.success) throw new Error("invalid input");
+  const data=parsed.data;
+  const statement={text:"查证后再选择",refs:["E1.3"]};
+  const report:Synthesis={summary:statement,table:[{label:"资格",cells:[statement]}],actions:[statement],
+    searches:[{question:"是否接受本科生？",query:"研究项目 申请资格 公告"}]};
+  let calls=0,sent="";
+  const app=createApp({comparisonSources:{get:async()=>c,list:async()=>[c]},briefAuthor:async input=>{
+    calls++;
+    sent=JSON.stringify(input);
+    return report;
+  }});
+  const post=(body:unknown)=>app.request("/api/brief/synthesize",{
+    method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body),
+  });
+  expect((await post({...data,turns:brief.turns})).status).toBe(400);
+  expect((await post({...data,requirements:[{...requirements[0],importance:"unresolved"}]})).status).toBe(400);
+  expect((await post({...data,groups:[[1],[1]]})).status).toBe(400);
+  expect(calls).toBe(0);
+  expect((await post(data)).status).toBe(200);
+  expect(calls).toBe(1);
+  for (const text of ["只授权这段背景","本科可申请","E1.3","本科在读"]) expect(sent).toContain(text);
+  for (const text of [brief.note,brief.goal,"不发送历史","不要发送这个问题","其他岗位的要求"]) expect(sent).not.toContain(text);
+  const md=briefMarkdown({...brief,synthesis:report});
+  expect(md).toContain("## 决策摘要");
+  expect(md).toContain("## 横向比较");
+  expect(md).toContain("## 优先行动");
+  expect(md).toContain("研究项目 申请资格 公告");
+  const target=data.contexts[0]!;
+  const extended={...data,groups:[[1],[2]],contexts:[target,{...target,number:2}]};
+  expect(validSynthesis(report,extended)).toBe(false);
+  const row={label:"资格",cells:[statement,{...statement,refs:["E2.3"]}]};
+  expect(validSynthesis({...report,table:[row]},extended)).toBe(true);
+  expect(validSynthesis({...report,table:[{...row,cells:[statement,statement]}]},extended)).toBe(false);
+  report.summary={...statement,refs:["E8.1"]};
+  expect((await post(data)).status).toBe(502);
 });

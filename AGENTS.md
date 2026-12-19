@@ -101,3 +101,14 @@ explicitly labelled offline replay. Distinguish new service calls, historical
 recordings and simulated inputs on screen and in the presentation. Rehearse
 the video fallback without network access. Record non-blocking refinements
 as issues so the demo is not held up by edge-case optimization.
+
+
+## AI-Native First
+
+For high-value comparison, personalized reasoning and research briefs,
+use the configured model and the complete user-authorized context.
+Prioritize student value and decision quality before optimizing call count.
+No cost trade-off overrides consent, privacy, evidence integrity or truthful
+status. A fallback comparison must be labelled and cannot stand in for a
+generated analysis. Make missing evidence actionable by proposing targeted
+searches. Wait for user confirmation before external retrieval.
