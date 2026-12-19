@@ -1,45 +1,43 @@
-# Student journey handoff
+# Sprint 4 implementation handoff
 
-Read DESIGN.md, design-contract.md, V2 AGENTS.md, ADRs 0003 and 0009,
-src/theme.ts, src/OpportunityWorkspace.tsx and src/ComparisonWorkspace.tsx.
+Read CONTEXT.md, this directory's DESIGN.md and design-contract.md,
+then src/theme.ts and src/App.tsx. The shared open compass lives at
+public/campus-lumen-mark.svg. Use it without edits. No other V1 asset,
+layout or code belongs here.
 
-First prove a data-free Open Notebook reference shell in an isolated
-preview. Desktop uses 24 px insets and gaps, two one-third columns plus
-flexible chat. Narrow uses three tabs and one mounted work surface.
-Then adapt the proportions for a readable center. Preserve the existing
-theme and installed React, MUI and Vite stack. No product imagery is needed.
+Begin with the measured Morphic shell and a data-free browser pass.
+Check the 256 px rail, 768 px input, 24 px reference corners and mobile
+insets before adapting them. Preserve the V2 MUI runtime. Build and
+review the question surface, source selector and reader before applying
+the same type, spacing, control hierarchy and disclosure to the other
+views. Keep the source viewer's serif text and exact version highlight.
 
-Connect the same reader to both comparison dialogs. Render an immutable,
-dated evidence set with scoped claims, uncertainty and actions. Use the
-current snapshot reader. Make local save and download explicit, protect
-unfinished work and never send private notes in a question.
+A student should be able to read an answer without learning a pipeline.
+The initial screen must permit a question, a public search and a choice
+of existing material. Confirm outbound text, never silently send notes
+and keep previous work accessible. Measure desktop (1440×900), tablet
+(1015 px) and phone (390×844) in Chromium. Check visible focus, drawer
+return, keyboard controls, no page overflow and no stuck scroll area.
+Use public, local, synthetic and live labels truthfully. Keep review
+captures outside the repository.
 
-Inspect 1440×900, 1015 px and 390×844. Test loading, errors, partial results,
-changed conditions and reopening a saved brief. Exercise the student journey
-in a browser and distinguish synthetic, public and student observations.
+## Browser evidence for #42
 
-## Structural preview checked
+An isolated, data-free Morphic geometry check measured 256/288 px rails
+and 768/358 px question surfaces on desktop and phone. The first adapted
+pass exposed wrapping toolbar labels at 320 px. Hiding nonessential icons
+at the smallest width kept the text. The integrated home, picker and
+reader then used the real local library and live model on the public
+library page. A reading request and follow-up, quote check, save and
+reopen succeeded. No student participant was involved.
 
-The isolated, data-free Chromium reference pass used the upstream
-`p-6`, `gap-6`, `basis-1/3` twice and flexible final column. At 1440×900
-the three panels measured 464, 464 and 416 px, with 24 px gaps. At 1015
-and 390 px each tab exposed one full-width surface with no page overflow.
-The initial preview collapsed to its content height. A viewport-bound
-parent corrected it. The adapted reader keeps the same hierarchy and
-moves extra width to the reading pane so quotations stay legible.
+Saved public opportunity results were separately restored in an isolated
+profile with outgoing POSTs intercepted. The original selection, review,
+comparison and exact citation were inspected in desktop and phone layouts.
+That is a replay of saved results, not another external discovery run.
 
-## Decision table
-
-Use TableContainer, Table, TableHead, TableBody, TableRow and TableCell.
-Validate the reference geometry with a data-free table first. Verify left-to-right
-comparison and keyboard horizontal scrolling at 390 px. Ensure a citation
-opens its own snapshot, including from expanded mode. Use the screenshot
-references in the contract, not a generic dashboard grid.
-
-## Open questions
-
-Reproduce the Morphic question surface in isolation and inspect it before
-adapting to the app. Use the V2 theme, one obvious question input, clear
-choices for searching versus using selected sources, and a compact scope
-confirmation. Reuse the current reference reader for different result types.
-Do not force the comparison matrix or an action plan into a direct answer.
+For the right pane, reproduce Open Notebook's vertical source and note
+layout first. Test the left/right split, single scroll region and mobile
+drawer, then use flat Campus Lumen property rows. Check the long task,
+several sources, generated outputs, a clean browser and inline editing
+with touch and keyboard. Do not silently move old confirmed preferences.

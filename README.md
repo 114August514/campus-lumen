@@ -2,7 +2,7 @@
 
 Campus Lumen 是面向大学生的通用智能信息工作台，帮助用户获取、整理、筛选、研究和比较资料，核对证据并自主决策。中科大学生是最初的服务对象。暑研、实习、竞赛、交流和政策查询均是验证场景。项目独立开发，与学校官方服务无隶属关系。
 
-Status: Phase 0 — experiments and a minimal vertical slice, not a production service.
+Campus Lumen is an independent local-development workspace. Its [interaction and brand contract](docs/design/student-journey/design-contract.md) covers the question surface, source selection and cited reader. It is not a multi-user deployment.
 
 ## Development
 
@@ -41,7 +41,7 @@ Work and acceptance are tracked in GitHub Issues and PRs. Apache-2.0. The origin
 
 Run `bun run pilot:public` to capture the operator-selected public catalog.
 Set `CAMPUS_LUMEN_PUBLIC_SNAPSHOTS` to its printed directory in the local environment.
-Start the API and frontend as above; in the Sources tab click 浏览本地公开资料.
+Start the API and frontend as above. Use 问已有资料 for a question or open 工作区 → 来源 → 浏览本地公开资料 to inspect the originals.
 The saved text can be inspected without any model or search key. Configure an
 authorized model endpoint to extract candidate statements from a selected snapshot.
 The UI displays the exact quote offsets and version ID, not verified semantic facts.
@@ -55,8 +55,7 @@ trusted public captures; do not point it at private or login-state documents.
 The requirement tab accepts a goal description, optionally sends it to the configured
 model for unconfirmed suggestions and clarification questions, and allows manual
 conditions without a model. User confirmation is required before a suggestion becomes
-a hard condition or soft preference. This state is currently in memory; it does not
-survive a reload. Confirmed requirements can now drive candidate comparison.
+a hard condition or soft preference. Use 保存工作区 to preserve this state across reloads. Confirmed requirements can now drive candidate comparison.
 
 The search and content adapters both accept optional `EXA_BASE_URL` for a trusted
 Exa-compatible endpoint; it must implement both search and contents. Model endpoints
@@ -86,11 +85,11 @@ before invoking it. No search API key is needed for existing public snapshots.
 
 ## Resumable local information task (Phase 1)
 
-Enter a goal and choose 启动信息任务 to start model-based requirement proposals
+Enter a goal and press Enter or choose 开始研究 to start model-based requirement proposals
 and local public snapshot listing concurrently. Confirm or manually add the
 conditions; choose candidates and compare. The task does not send the goal
-automatically to an external search provider. Ordinary chat remains a demo;
-live search and source acquisition still require explicit actions.
+automatically to an external search provider. Review the proposed wording before
+approving search. Select the pages to capture from the central list.
 
 Use 保存工作区 in the context panel to explicitly save a versioned checkpoint
 in this browser's localStorage. It contains the requirement draft, confirmations,

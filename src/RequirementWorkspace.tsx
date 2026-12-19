@@ -1,170 +1,145 @@
-import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, Chip, Divider, Paper, Stack, TextField, Typography } from "@mui/material";
-import { IntentProposal, IntentRequest } from "./requirements";
-import type { RequirementCheckpoint } from "./workspace-checkpoint";
-import type { Requirement } from "./domain";
+import { useState } from "react";
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
+  ListItemButton, MenuItem, Stack, TextField, Tooltip, Typography, useMediaQuery } from "@mui/material";
+import AddRounded from "@mui/icons-material/AddRounded";
+import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
+import EditOutlined from "@mui/icons-material/EditOutlined";
+import { fullContext, type PropertyEdit, type PropertyKind, type RequirementWorkspace } from "./useRequirementWorkspace";
+export {useRequirementWorkspace,type RequirementWorkspace} from "./useRequirementWorkspace";
 
-export function useRequirementWorkspace() {
-  const [text, setText] = useState("");
-  const [proposal, setProposal] = useState<IntentProposal | null>(null);
-  const [confirmed, setConfirmed] = useState<Requirement[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [manual, setManual] = useState("");
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  const active = useRef<AbortController | null>(null);
-  useEffect(() => () => active.current?.abort(), []);
+const labels={hard:"必要条件",soft:"个人偏好",information:"想了解",unresolved:"待核实"};
+const groups=Object.keys(labels) as PropertyKind[];
 
-  function cancel() { active.current?.abort(); setLoading(false); }
-  function reset() {
-    cancel(); setText(""); setProposal(null); setConfirmed([]); setManual(""); setAnswers({}); setError("");
-  }
-  function editText(value: string) {
-    cancel(); setText(value); setProposal(null); setAnswers({}); setError("");
-  }
-  async function generate(input = text) {
-    const parsed = IntentRequest.safeParse({ text: input });
-    if (!parsed.success) { setError("请输入 1–8000 字的需求描述。"); return; }
-    cancel();
-    setText(input);
-    if (input !== text) { setProposal(null); setAnswers({}); }
-    const controller = new AbortController();
-    active.current = controller;
-    setLoading(true); setError("");
-    try {
-      const response = await fetch("/api/requirements/propose", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify(parsed.data), signal: controller.signal,
-      });
-      if (!response.ok) throw new Error(response.status === 503 ? "模型服务尚未配置，可直接手动添加条件。" : "需求理解未完成，请重试或手动添加条件。");
-      const next = IntentProposal.parse(await response.json());
-      if (next.suggestions.some(s => s.requirement.origin !== "inferred" || s.requirement.importance !== "unresolved"))
-        throw new Error("模型返回了未确认的约束。");
-      if (!controller.signal.aborted) { setProposal(next); setAnswers({}); }
-    } catch (e) {
-      if (!controller.signal.aborted) setError(e instanceof Error && e.name !== "ZodError" ? e.message : "需求建议格式异常。");
-    } finally { if (!controller.signal.aborted) setLoading(false); }
-  }
-  function add(description: string, importance: Requirement["importance"], suggestionId?: string) {
-    const trimmed = description.trim();
-    if (!trimmed || trimmed.length > 500) return;
-    setConfirmed(current => [...current.filter(r => r.description !== trimmed), {
-      id: crypto.randomUUID(), description: trimmed, importance, origin: "user",
-    }]);
-    if (suggestionId) setProposal(current => current ? { ...current, suggestions: current.suggestions.filter(s => s.requirement.id !== suggestionId) } : null);
-  }
-  function addManual(importance: Requirement["importance"]) {
-    add(manual, importance); setManual("");
-  }
-  function revise(id:string,description:string,importance:Requirement["importance"]) {
-    const clean=description.trim();
-    if (!clean || clean.length>500 || confirmed.some(r=>r.id!==id && r.description===clean)) return false;
-    setConfirmed(items=>items.map(r=>r.id===id?{...r,description:clean,importance}:r));
-    return true;
-  }
-  function remove(id: string) { setConfirmed(current => current.filter(r => r.id !== id)); }
-  function applyAnswers() {
-    if (!proposal) return;
-    const additions = proposal.questions.flatMap((question, i) => answers[i]?.trim() ? ["问题：" + question + "\n回答：" + answers[i]!.trim()] : []);
-    if (!additions.length) return;
-    const next = [text, ...additions].join("\n\n");
-    if (next.length > 8000) { setError("需求描述超过 8000 字，请精简。"); return; }
-    editText(next);
-  }
-  function checkpoint(): RequirementCheckpoint { return {text, proposal, confirmed, manual, answers}; }
-  function restore(value: RequirementCheckpoint) {
-    cancel(); setText(value.text); setProposal(value.proposal); setConfirmed(value.confirmed);
-    setManual(value.manual); setAnswers(value.answers); setError("");
-  }
-  return { checkpoint, restore, text, proposal, confirmed, loading, error, manual, answers, setManual, setAnswers, editText, generate, cancel, reset, add, addManual, revise, remove, applyAnswers };
+export function RequirementDetails({workspace:w}:{workspace:RequirementWorkspace}) {
+  const mobile=useMediaQuery("(max-width:599px)");
+  const draft=w.details;
+  if (!draft) return null;
+  const context=fullContext(draft,w.requested);
+  const tooLong=context.length>8000;
+  const save=(analyze:boolean)=>{
+    w.applyDetails(draft);
+    if (analyze) void w.generate(undefined,context);
+  };
+  return <Dialog open fullWidth maxWidth="sm" fullScreen={mobile} onClose={()=>w.setDetails(null)}
+    aria-labelledby="goal-dialog-title">
+    <DialogTitle id="goal-dialog-title">完整需求</DialogTitle>
+    <DialogContent dividers>
+      <Stack spacing={2.5} sx={{pt:0.75}}>
+        <TextField autoFocus label="原始问题" multiline minRows={2} maxRows={6} size="small" fullWidth
+          value={draft.text} onChange={e=>w.setDetails({...draft,text:e.target.value})} slotProps={{htmlInput:{maxLength:8000}}}/>
+        <TextField label="个人背景（可选）" multiline maxRows={4} size="small" fullWidth
+          value={draft.background} onChange={e=>w.setDetails({...draft,background:e.target.value})} slotProps={{htmlInput:{maxLength:2000}}}/>
+        {draft.clarifications.map((c,i)=><Stack key={i} spacing={0.75}>
+          <Typography variant="body2" component="label" htmlFor={"detail-"+i}>{c.question}</Typography>
+          <TextField size="small" id={"detail-"+i} multiline placeholder="可选回答" value={c.answer}
+            onChange={e=>w.setDetails({...draft,clarifications:draft.clarifications.map((a,j)=>i===j?{...a,answer:e.target.value}:a)})}
+            slotProps={{htmlInput:{maxLength:8000}}}/>
+        </Stack>)}
+        {w.requested.length>0 && <Box><Typography variant="subtitle2">想了解</Typography>
+          {w.requested.map(v=><Typography key={v} variant="body2">{v}</Typography>)}</Box>}
+        {w.confirmed.length>0 && <Box>
+          <Typography variant="subtitle2">已记录的条件</Typography>
+          {w.confirmed.map(v=><Typography key={v.id} variant="body2">{labels[v.importance]}　{v.description}</Typography>)}
+        </Box>}
+        {tooLong && <Alert severity="warning">问题和补充内容合计不能超过 8,000 字，请精简后再保存。</Alert>}
+        <Typography variant="caption" sx={{color:"text.secondary"}}>
+          保存修改只更新当前任务。生成建议会把问题、背景、回答和想了解的内容发给模型。已确认条件不会被改写。
+        </Typography>
+      </Stack>
+    </DialogContent>
+    <DialogActions>
+      <Button color="inherit" onClick={()=>w.setDetails(null)}>取消</Button>
+      <Button disabled={tooLong} onClick={()=>save(false)}>保存修改</Button>
+      <Button disabled={tooLong||!context.trim()||w.loading} variant="contained" onClick={()=>save(true)}>生成需求建议</Button>
+    </DialogActions>
+  </Dialog>;
 }
-export type RequirementWorkspace = ReturnType<typeof useRequirementWorkspace>;
 
-const labels = { hard: "硬性条件", soft: "软性偏好", unresolved: "未知与冲突" } as const;
-
-export function RequirementPanel({ workspace: w }: { workspace: RequirementWorkspace }) {
-  const [allSuggestions,setAllSuggestions]=useState(false);
-  const [editing,setEditing]=useState<Requirement>();
+function InlineEditor({w,item}:{w:RequirementWorkspace;item:PropertyEdit}){
   const [duplicate,setDuplicate]=useState(false);
-  return <Stack spacing={1.6}>
-    <Typography className="panel-section-title">需求结构</Typography>
-    <TextField label="你的目标与条件" multiline minRows={3} maxRows={8} fullWidth size="small"
-      value={w.text} onChange={event => w.editText(event.target.value)}
-      slotProps={{ htmlInput: { maxLength: 8000 } }}
-      placeholder="描述你想做什么、有什么限制或偏好" />
-    <Typography variant="caption" color="text.secondary">生成建议会将这段文字发送给已配置的模型；请仅填写愿意发送的内容。</Typography>
-    {w.loading ? <Button variant="outlined" onClick={w.cancel}>取消需求理解</Button> :
-      <Button variant="contained" disabled={!w.text.trim()} onClick={() => w.generate()}>生成需求建议</Button>}
-    {w.error && <Alert severity="warning">{w.error}</Alert>}
-    {w.proposal && <>
-      <Paper variant="outlined" sx={{ p: 1.5 }}>
-        <Typography variant="caption" color="text.secondary">模型建议的目标（待确认）</Typography>
-        <Typography variant="body2">{w.proposal.goal}</Typography>
-      </Paper>
-      {w.proposal.suggestions.length>0 && <Typography variant="body2">
-        只确认你在意的条件，其余可跳过。确认后仍能编辑。
-      </Typography>}
-      {w.proposal.suggestions.slice(0,allSuggestions?undefined:3).map(s => <Paper key={s.requirement.id} variant="outlined" sx={{ p: 1.5 }}>
-        <Typography variant="body2">{s.requirement.description}</Typography>
-        <Chip size="small" label={"待确认 · 建议" + labels[s.suggestedImportance]} sx={{ my: 0.75 }} />
-        {s.userQuote && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>原话：{s.userQuote}</Typography>}
-        <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap" }}>
-          <Button size="small" onClick={() => w.add(s.requirement.description, "hard", s.requirement.id)}>确认为硬性</Button>
-          <Button size="small" onClick={() => w.add(s.requirement.description, "soft", s.requirement.id)}>确认为偏好</Button>
-          <Button size="small" onClick={() => w.add(s.requirement.description, "unresolved", s.requirement.id)}>保留未知</Button>
-        </Stack>
-      </Paper>)}
-      {w.proposal.suggestions.length>3 && <Button variant="text" aria-expanded={allSuggestions}
-        onClick={()=>setAllSuggestions(open=>!open)}>{allSuggestions?"收起其他建议":"查看其余 "+(w.proposal.suggestions.length-3)+" 条建议"}</Button>}
-      {w.proposal.questions.length > 0 && <Box>
-        <Typography variant="subtitle2" sx={{ mb: 1 }}>可选澄清问题</Typography>
-        <Stack spacing={1}>
-          {w.proposal.questions.map((q, i) => <Box key={i}>
-            <Typography component="label" htmlFor={"clarification-" + i} variant="body2" sx={{ display: "block", mb: 0.5, overflowWrap: "anywhere" }}>{q}</Typography>
-            <TextField id={"clarification-" + i} value={w.answers[i] ?? ""}
-              onChange={event => w.setAnswers(prev => ({ ...prev, [i]: event.target.value }))}
-              multiline size="small" fullWidth placeholder="可选回答" />
-          </Box>)}
-          <Button size="small" variant="outlined" disabled={!Object.values(w.answers).some(a => a.trim())} onClick={w.applyAnswers}>将回答补充到需求</Button>
-          <Typography variant="caption" color="text.secondary">可跳过问题；补充后可再次生成建议，已确认的条件不会被自动覆盖。</Typography>
-        </Stack>
-      </Box>}
-      <Divider />
-    </>}
-    {(["hard", "soft", "unresolved"] as const).map(importance => <Paper variant="outlined" key={importance} sx={{ p: 1.5 }}>
-      <Typography className="requirement-title">{labels[importance]}</Typography>
-      {w.confirmed.filter(r => r.importance === importance).length === 0 && <Typography variant="caption" color="text.secondary">尚未添加</Typography>}
-      {w.confirmed.filter(r => r.importance === importance).map(r => editing?.id===r.id ?
-        <Stack key={r.id} spacing={1} sx={{mt:1}}>
-          <TextField autoFocus multiline size="small" label="修改条件" value={editing.description}
-            slotProps={{htmlInput:{maxLength:500}}} onChange={e=>{setEditing({...editing,description:e.target.value});setDuplicate(false);}}/>
-          <Stack direction="row" useFlexGap sx={{flexWrap:"wrap"}}>
-            {(["hard","soft","unresolved"] as const).map(value=><Button key={value} size="small" aria-pressed={value===editing.importance}
-              variant={value===editing.importance?"contained":"text"} onClick={()=>setEditing({...editing,importance:value})}>{labels[value]}</Button>)}
-          </Stack>
-          {duplicate && <Alert severity="warning">该条件已存在，请改用不同的描述。</Alert>}
-          <Stack direction="row">
-            <Button disabled={!editing.description.trim()} onClick={()=>{
-              if (w.revise(r.id,editing.description,editing.importance)) setEditing(undefined);
-              else setDuplicate(true);
-            }}>保存修改</Button>
-            <Button onClick={()=>setEditing(undefined)}>取消修改</Button>
-          </Stack>
-        </Stack> :
-        <Stack key={r.id} sx={{mt:0.5}}>
-        <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>{r.description}</Typography>
-        <Stack direction="row">
-          <Button size="small" aria-label={"编辑 "+r.description} onClick={()=>{setEditing(r);setDuplicate(false);}}>编辑</Button>
-          <Button size="small" aria-label={"移除 " + r.description} onClick={() => w.remove(r.id)}>移除</Button>
-        </Stack>
-      </Stack>)}
-    </Paper>)}
-    <TextField size="small" label="手动添加条件" value={w.manual} onChange={e => w.setManual(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} />
-    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap" }}>
-      <Button size="small" disabled={!w.manual.trim()} onClick={() => w.addManual("hard")}>添加硬性条件</Button>
-      <Button size="small" disabled={!w.manual.trim()} onClick={() => w.addManual("soft")}>添加偏好</Button>
-      <Button size="small" disabled={!w.manual.trim()} onClick={() => w.addManual("unresolved")}>添加未知</Button>
+  const hint=w.proposal?.suggestions.find(s=>s.requirement.id===item.suggestion);
+  const handleChange=(changes:Partial<PropertyEdit>)=>{setDuplicate(false);w.setEditing({...item,...changes});};
+  const cancel=()=>w.setEditing(null);
+  return <Stack className="inline-editor" spacing={1.25} component="form"
+    onSubmit={e=>{e.preventDefault();if(!w.storeProperty(item))setDuplicate(true);}}
+    onKeyDown={e=>{if(e.key==="Escape"&&!e.nativeEvent.isComposing){e.preventDefault();e.stopPropagation();cancel();}}}>
+    <TextField label="内容" autoFocus size="small" multiline maxRows={6} value={item.value}
+      onChange={e=>handleChange({value:e.target.value})} slotProps={{htmlInput:{maxLength:500}}}/>
+    <TextField select size="small" label="归类" value={item.kind}
+      onChange={e=>handleChange({kind:e.target.value as PropertyKind})}>
+      {groups.map(g=><MenuItem key={g} value={g}>{labels[g]}</MenuItem>)}
+    </TextField>
+    {hint?.userQuote && <Typography variant="caption" sx={{color:"text.secondary"}}>你的原话　{hint.userQuote}</Typography>}
+    {item.kind==="information" && <Typography variant="caption" sx={{color:"text.secondary"}}>仅作为想查清的内容，不用于筛选。</Typography>}
+    {duplicate && <Alert severity="warning">这项内容已记录。</Alert>}
+    <Stack direction="row" useFlexGap sx={{gap:0.5,alignItems:"center",flexWrap:"wrap"}}>
+      {(item.id || item.suggestion || item.infoIndex!==undefined) &&
+        <Button size="small" color={item.suggestion?"inherit":"error"} onClick={()=>w.discardProperty(item)}>
+          {item.suggestion?"忽略":"移除"}</Button>}
+      <Box sx={{flex:1}}/>
+      <Button size="small" color="inherit" onClick={cancel}>取消</Button>
+      <Button type="submit" size="small" variant="contained" disabled={!item.value.trim()}>{item.suggestion?"确认":"保存"}</Button>
     </Stack>
-    <Typography variant="caption" color="text.secondary">已确认条件可用于候选比较。使用工作区保存功能可在本浏览器恢复。</Typography>
+  </Stack>;
+}
+
+export function RequirementPanel({workspace:w}:{workspace:RequirementWorkspace}) {
+  const draft=w.editing;
+  const pending=w.proposal?.suggestions??[];
+  const goal=w.proposal?.goal || w.text.split("\n")[0];
+  return <Stack className="properties" spacing={1.75}>
+    <Box>
+      <Stack className="property-header" direction="row">
+        <Typography component="h2" variant="subtitle2">研究目标</Typography>
+        <Button color="inherit" size="small" onClick={()=>w.showDetails()}>{goal?"查看与编辑":"编辑需求"}</Button>
+      </Stack>
+      {goal?<Typography className="goal-copy" title={goal}>{goal}</Typography>:
+        <Typography variant="body2" sx={{color:"text.secondary"}}>还没有问题，可以先记下条件。</Typography>}
+      {w.loading && <Button onClick={w.cancel} size="small">取消需求理解</Button>}
+      {w.error && <Alert sx={{mt:1}} severity="warning">{w.error}</Alert>}
+    </Box>
+    {w.profile && <Box>
+      <Typography component="h3" className="property-label">个人背景</Typography>
+      <ListItemButton className="property-value" onClick={()=>w.showDetails()}>
+        <span className="clamp-two">{w.profile}</span><EditOutlined className="on-edit"/>
+      </ListItemButton>
+    </Box>}
+    {groups.map(kind=>{
+      const values:PropertyEdit[]=kind==="information"?w.requested.map((value,i)=>({value,kind,infoIndex:i})):
+        w.confirmed.filter(c=>c.importance===kind).map(c=>({id:c.id,kind,value:c.description}));
+      if (!values.length) return null;
+      return <Box component="section" aria-label={labels[kind]} key={kind}>
+        <Stack className="property-header" direction="row">
+          <Typography component="h3" className="property-label">{labels[kind]}</Typography>
+          <Tooltip title={"添加"+labels[kind]}><IconButton size="small" aria-label={"添加"+labels[kind]}
+            disabled={!!draft} onClick={()=>w.setEditing({kind,value:""})}><AddRounded fontSize="small"/></IconButton></Tooltip>
+        </Stack>
+        {values.map(v=>{
+          const key=v.id??"info-"+v.infoIndex;
+          if(draft && (v.id?draft.id===v.id:draft.infoIndex===v.infoIndex))
+            return <InlineEditor key={key} w={w} item={draft}/>;
+          return <ListItemButton key={key} className="property-value" disabled={!!draft}
+            title={v.value} aria-label={"编辑 "+v.value} onClick={()=>w.setEditing(v)}>
+            <span className="clamp-two">{v.value}</span><EditOutlined className="on-edit"/>
+          </ListItemButton>;
+        })}
+      </Box>;
+    })}
+    {!!(pending.length||w.pending.length) && <Box>
+      <Typography component="h3" className="property-label">待确认</Typography>
+      {w.pending.map(q=><ListItemButton className="property-value" key={q} onClick={()=>w.showDetails()}>
+        <span className="clamp-two">{q}</span><ChevronRightRounded/>
+      </ListItemButton>)}
+      {pending.map(s=>draft?.suggestion===s.requirement.id?
+        <InlineEditor w={w} item={draft} key={s.requirement.id}/>:
+        <ListItemButton className="property-value" key={s.requirement.id} disabled={!!draft}
+          onClick={()=>w.setEditing({suggestion:s.requirement.id,value:s.requirement.description,kind:s.suggestedImportance})}>
+          <span className="clamp-two">{s.requirement.description}</span><ChevronRightRounded/>
+        </ListItemButton>)}
+    </Box>}
+    {draft&&!draft.id&&draft.infoIndex===undefined&&!draft.suggestion?<InlineEditor w={w} item={draft}/>:
+      !draft && <Button color="inherit" className="context-add" size="small" startIcon={<AddRounded/>}
+        onClick={()=>w.setEditing({kind:"hard",value:""})}>添加条件</Button>}
+
   </Stack>;
 }

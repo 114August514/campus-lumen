@@ -35,6 +35,15 @@ describe("intent proposals", () => {
     expect(result.suggestions).toEqual([]);
     expect(groundIntentDraft(text,draft).plan).toBeUndefined();
   });
+  test("profile excerpts and requested facts stay separate from confirmed preferences",()=>{
+    const result=groundIntentDraft("我是大二学生，想知道开放日期，最好周日去。",{
+      goal:"参观",questions:[],background:["大二学生","学生证号"],information:["开放日期","开放日期","费用"],
+      suggestions:[{description:"周日去",suggestedImportance:"soft",userQuote:"最好周日去"}],
+    });
+    expect(result.background).toEqual(["大二学生"]);
+    expect(result.information).toEqual(["开放日期"]);
+    expect(result.suggestions.map(x=>x.requirement.importance)).toEqual(["unresolved"]);
+  });
   test("deduplicates suggestions and questions", () => {
     const result = groundIntentDraft(text, { ...draft, suggestions: [draft.suggestions[0], draft.suggestions[0]], questions: ["a", "a"] });
     expect(result.suggestions).toHaveLength(1);

@@ -1,3 +1,4 @@
+import { addCondition, progress } from "./workspace-actions";
 import { expect, test, type Page } from "@playwright/test";
 import { versions } from "../experiments/opportunity-workflow/versions";
 
@@ -11,14 +12,14 @@ async function begin(page:Page, conditions:string[], selected:{name:RegExp;id:st
     expect(sources.filter(s=>item.name.test(s.title)).map(s=>s.versionId)).toEqual([item.id]);
   }
   await page.goto("/");
+  await page.getByRole("button",{name:"打开工作区"}).click();
   const panel=page.locator(".source-panel");
   await panel.getByRole("tab",{name:"需求"}).click();
   for (const condition of conditions) {
-    await panel.getByRole("textbox",{name:"手动添加条件"}).fill(condition);
-    await panel.getByRole("button",{name:"添加硬性条件"}).click();
+    await addCondition(page,condition);
   }
   await panel.getByRole("tab",{name:"比较"}).click();
-  await panel.getByRole("button",{name:"加载候选资料"}).click();
+  await expect(panel.getByRole("checkbox").first()).toBeVisible();
   for (const item of selected) await panel.getByRole("checkbox",{name:item.name}).check();
   await panel.getByRole("button",{name:"识别实际机会"}).click();
   const dialog=page.getByRole("dialog",{name:"识别实际机会"});
@@ -65,10 +66,11 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
       await expect(reader.locator("mark")).toBeInViewport();
       await reader.getByRole("button",{name:"关闭",exact:true}).click();
       await dialog.getByRole("button",{name:"关闭",exact:true}).click();
-      await page.getByRole("button",{name:"保存工作区",exact:true}).click();
+      await progress(page,"保存工作区");
       await expect(page.getByText(/已保存此工作区/)).toBeVisible();
       await page.reload();
-      await page.getByRole("button",{name:"恢复工作区",exact:true}).click();
+      await page.getByRole("button",{name:"打开工作区"}).click();
+      await progress(page,"恢复工作区");
       await panel.getByRole("button",{name:"查看机会识别结果"}).click();
       await expect(last).toBeVisible();
       expect(assessments).toBe(3);
@@ -122,7 +124,7 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
           expect(data.versionId).toBe(notice.id);
           expect(quote).toBe(data.content.slice(start,end));
           quotes.push(quote!);
-          const reader=page.getByRole("dialog",{name:"来源分析"});
+          const reader=page.getByRole("dialog",{name:"核对原文"});
           await expect(reader.locator("mark")).toHaveText(quote!);
           await expect(reader.locator("mark")).toBeInViewport();
           await reader.getByRole("button",{name:"关闭",exact:true}).click();

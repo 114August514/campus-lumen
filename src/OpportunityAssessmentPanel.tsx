@@ -31,19 +31,19 @@ function SourceReason({mention, result, index, onOpenSnapshot}:{
 }) {
   const answer=result.assessment;
   const row=answer?.rows[index];
-  return <Stack spacing={0.5} sx={{pl:1,borderLeft:"2px solid",borderColor:"divider"}}>
+  return <Stack spacing={0.5} sx={{py:0.5}}>
     <Typography variant="caption" component="a" href={mention.source.url} target="_blank" rel="noopener noreferrer">
       {mention.source.title} · {mention.source.acquiredAt.slice(0,10)} 获取
     </Typography>
     {row && answer ? <>
-      <Typography variant="body2">
+      <Typography variant="caption" sx={{color:"text.secondary"}}>
         {statuses[row.status]} · {row.basis==="guardrail"?(row.interpretation?"模型提示，待核对":"旧版风险提示"):row.basis==="model"?"模型提议":"未能判断"}
       </Typography>
       <Typography variant="body2">{row.reason}</Typography>
       {row.citations.map(key=>{
         const e=evidenceOf(answer.request.target,key)!;
         return <Box key={key}>
-          <Typography variant="body2" sx={{whiteSpace:"pre-wrap"}}>{e.quote}</Typography>
+          <Typography component="blockquote" className="excerpt">{e.quote}</Typography>
           <Typography variant="caption">原文 {e.start}–{e.end}</Typography>
           <Button size="small" onClick={()=>onOpenSnapshot(mention.source,e)}>定位原文</Button>
         </Box>;
@@ -60,8 +60,8 @@ function CandidateResults({candidate,run,onOpenSnapshot}:{
   const members = candidate.mentions.map(mention=>({
     mention,result:run.results.find(r=>r.key===mentionKey(mention))!,
   }));
-  return <Stack spacing={1}>
-    <Typography variant="subtitle2">{candidate.title} · {members.length} 份来源</Typography>
+  return <Stack spacing={1.5} sx={{borderTop:1,borderColor:"divider",pt:2}}>
+    <Typography variant="h4" component="h3">{candidate.title} · {members.length} 份来源</Typography>
     {members.map(({mention,result})=>result.assessment?.modelStatus==="unavailable" &&
       <Alert key={result.key} severity="warning">{mention.source.title} 的模型暂不可用，保留已有结果，其余条件待核验。</Alert>)}
     {members.map(({mention,result})=>result.assessment?.modelStatus==="partial" &&
@@ -88,7 +88,7 @@ export function OpportunityAssessmentPanel({workspace:w,requirements,onOpenSnaps
   const stale=run && !sameInputs(run,selected,confirmed);
   return <Stack spacing={1} aria-label="机会级评估">
     <Typography variant="subtitle2">机会评估 · 已选 {selected.length} / 4 · 已确认 {confirmed.length} 项条件</Typography>
-    <Typography variant="body2">仅将所选机会的名称、字段引文和已确认的条件发送给配置的模型。各来源分别判断，保留冲突和未知，不自动排除机会。</Typography>
+    <Typography variant="body2">仅向模型发送所选名称、引文和确认条件。按来源分别判断，保留未知和冲突。</Typography>
     {!confirmed.length && <Typography variant="caption">在「需求」确认硬性条件或偏好后可评估。未确定的问题保持未知，不发送。</Typography>}
     {confirmed.length>12 && <Alert severity="info">每次最多评估 12 项已确认条件。</Alert>}
     {assessment.error && <Alert severity="warning">{assessment.error}</Alert>}

@@ -1,0 +1,126 @@
+import { type ReactNode, type RefObject } from "react";
+import { Box, Button, IconButton, List, ListItemButton, ListItemIcon, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import AddRounded from "@mui/icons-material/AddRounded";
+import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
+import ArrowOutwardRounded from "@mui/icons-material/ArrowOutwardRounded";
+import BookmarkBorderRounded from "@mui/icons-material/BookmarkBorderRounded";
+import HelpOutlineRounded from "@mui/icons-material/HelpOutlineRounded";
+import HistoryRounded from "@mui/icons-material/HistoryRounded";
+import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
+import LanguageRounded from "@mui/icons-material/LanguageRounded";
+import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
+import TuneRounded from "@mui/icons-material/TuneRounded";
+import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
+import { briefType } from "./brief";
+import type { BriefWorkspace } from "./useBrief";
+
+export function BrandMark({size=32}:{size?:number}) {
+  return <img className="brand-mark" src="/campus-lumen-mark.svg" alt="" width={size} height={size}/>;
+}
+
+export type Navigation="workspace"|"library"|"saved"|"recent"|"help"|"settings";
+const shortcuts=[
+  {id:"library",text:"资料库",icon:<LibraryBooksOutlined/>},
+  {id:"saved",text:"已保存",icon:<BookmarkBorderRounded/>},
+  {id:"recent",text:"最近对话",icon:<HistoryRounded/>},
+] as const;
+
+export function Sidebar({brief,onNew,onNavigate,onCollapse}:{
+  brief:BriefWorkspace;onNew:()=>void;onNavigate:(id:Navigation)=>void;onCollapse:()=>void;
+}) {
+  const recent=(brief.library??[]).filter(item=>!(brief.dirty && brief.active?.id===item.id)).slice(0,5);
+  return <Box component="nav" aria-label="主导航" className="rail">
+    <Stack direction="row" className="rail-heading" sx={{alignItems:"center"}}>
+      <BrandMark/>
+      <Typography component="span" sx={{fontSize:16,fontWeight:650,ml:0.75,flex:1}}>Campus Lumen</Typography>
+      <Tooltip title="收起导航"><IconButton size="small" aria-label="收起导航" onClick={onCollapse}><ViewSidebarOutlined fontSize="small"/></IconButton></Tooltip>
+    </Stack>
+    <List disablePadding>
+      <ListItemButton className="rail-new" onClick={onNew}><ListItemIcon><AddRounded/></ListItemIcon>新建对话</ListItemButton>
+      {shortcuts.map(s=><ListItemButton key={s.id} onClick={()=>onNavigate(s.id)}>
+        <ListItemIcon>{s.icon}</ListItemIcon>{s.text}
+      </ListItemButton>)}
+    </List>
+    {(recent.length>0 || brief.dirty) && <Box sx={{mt:3}}>
+      <Typography variant="caption" component="h2" color="text.secondary" sx={{pl:1.5,mb:0.5}}>最近成果</Typography>
+      <List disablePadding>
+        {brief.active && brief.dirty && <ListItemButton onClick={()=>{onNavigate("workspace");brief.show(brief.active!);}}>
+          <Typography variant="body2" noWrap>{briefType(brief.active)}（未保存）</Typography>
+        </ListItemButton>}
+        {recent.map(item=><ListItemButton key={item.id} title={item.goal} onClick={()=>{onNavigate("workspace");brief.show(item);}}>
+          <Typography variant="body2" noWrap>{item.goal||item.choices[0]?.name}</Typography>
+        </ListItemButton>)}
+      </List>
+    </Box>}
+    <Box sx={{flex:1,minHeight:24}}/>
+    <List disablePadding>
+      <ListItemButton onClick={()=>onNavigate("help")}><ListItemIcon><HelpOutlineRounded/></ListItemIcon>使用帮助</ListItemButton>
+      <ListItemButton onClick={()=>onNavigate("settings")}><ListItemIcon><SettingsOutlined/></ListItemIcon>设置</ListItemButton>
+    </List>
+  </Box>;
+}
+
+export function Composer({home,value,inputRef,onChange,onSubmit,onRead,onSearch,onClarify,busy,searching,hasSelection}:{
+  home:boolean;value:string;inputRef:RefObject<HTMLInputElement|null>;onChange:(v:string)=>void;onSubmit:()=>void;
+  onRead:()=>void;onSearch:()=>void;onClarify:()=>void;busy:boolean;searching:boolean;hasSelection:boolean;
+}) {
+  const submit=home?"开始研究":hasSelection?"问所选资料":"预览检索";
+  const disabled=home?!value.trim()||busy:!value.trim()||(!hasSelection && (value.trim().length<2||searching));
+  return <Box className="composer-wrap">
+    <Box component="form" aria-label="提问" className="composer"
+      onSubmit={e=>{e.preventDefault();if (!disabled)onSubmit();}}>
+      <TextField inputRef={inputRef} fullWidth multiline minRows={home?2:1} maxRows={6} variant="standard"
+        placeholder={home?"输入问题，或选一份资料开始":"补充问题，或换个角度查找"}
+        value={value} onChange={e=>onChange(e.target.value)}
+        onKeyDown={e=>{
+          if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();if(!disabled)onSubmit();}
+        }}
+        slotProps={{input:{disableUnderline:true},htmlInput:{"aria-label":"你的问题",maxLength:8000,"aria-describedby":home?"research-disclosure":undefined}}}/>
+      <Stack direction="row" className="composer-tools" sx={{alignItems:"center"}}>
+        <Button color="inherit" size="small" startIcon={<LibraryBooksOutlined/>} onClick={onRead}
+          aria-label="问已有资料">问已有资料</Button>
+        <Button color="inherit" size="small" startIcon={<LanguageRounded/>} onClick={onSearch}
+          disabled={searching} aria-label="搜索公开来源">搜索网页</Button>
+        <Tooltip title="帮我明确需求">
+          <IconButton size="small" aria-label="帮我明确需求" onClick={onClarify}><TuneRounded fontSize="small"/></IconButton>
+        </Tooltip>
+        <Box sx={{flex:1}}/>
+        <Tooltip title={submit}>
+          <span><IconButton className="submit-question" aria-label={submit} type="submit" disabled={disabled}>
+            <ArrowUpwardRounded fontSize="small"/>
+          </IconButton></span>
+        </Tooltip>
+      </Stack>
+    </Box>
+    {home && <Typography variant="caption" color="text.secondary" id="research-disclosure" component="p">
+      回车将问题发给模型，联网搜索前会请你确认。
+    </Typography>}
+  </Box>;
+}
+
+const examples=[
+  {title:"中科大图书馆的书能借多久？",prompt:"中科大图书馆学生一次能借几本书、借多久？什么时候能续借？"},
+  {title:"怎么用 Zotero 和同学一起读论文？",prompt:"我们小组想用 Zotero 一起读论文。请整理小组类型、谁能编辑附件，以及存储额度记在谁名下。"},
+  {title:"寻找适合本科生的暑期科研机会",prompt:"帮我寻找适合本科生的暑期科研机会，先从官方实验室和学院来源开始。"},
+];
+
+export function ResearchHome({brief,onExample,children}:{
+  brief:BriefWorkspace;onExample:(text:string)=>void;children:ReactNode;
+}) {
+  return <Box className="home">
+    <Stack className="home-heading" sx={{alignItems:"center"}}>
+      <BrandMark size={52}/>
+      <Typography variant="h1">你想了解什么？</Typography>
+    </Stack>
+    {children}
+    {brief.active && <Button sx={{mt:2,textAlign:"left"}} onClick={()=>brief.show(brief.active!)}>
+      {brief.dirty?"继续编辑":"继续阅读"} · {brief.active.goal.slice(0,36)}
+    </Button>}
+    <List aria-label="示例问题" disablePadding className="examples">
+      {examples.map(example=><ListItemButton key={example.title} onClick={()=>onExample(example.prompt)}>
+        <Typography variant="body2">{example.title}</Typography>
+        <ArrowOutwardRounded sx={{fontSize:16}}/>
+      </ListItemButton>)}
+    </List>
+  </Box>;
+}

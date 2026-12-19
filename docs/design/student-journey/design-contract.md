@@ -2,11 +2,10 @@
 
 ## Job
 
-Help a first-time student go from an expressed need and verified source
-excerpts to a readable, locally saved decision brief and a grounded
-follow-up. Scope is the existing V2 workspace and the new brief reader.
-The first case is undergraduate research. The brief must also work for
-internships and competitions.
+Design the V2 question surface, research workspace, source selector and
+cited output for a first-time university student. A task can end with a
+single answer, organized information, a checklist or a comparison. Keep
+the original summer research path intact as one validation case.
 
 ## Evidence and boundaries
 
@@ -27,10 +26,13 @@ screenshots are kept outside the repository. Do not redistribute them.
 
 ## Direction
 
-Keep one coherent source, brief and question workspace. Begin with the
-verified open-source shell. Apply Campus Lumen hierarchy and controls after
-the geometry check. Keep the existing task context when opening a source
-or returning to change a requirement.
+Use one white research surface with a muted collapsible navigation rail,
+an open question as the entry and a readable article as the destination.
+Turn on context when it helps the current action. Give blue to the
+compass, actions, selected state and exact evidence references. Keep the
+source text distinct from interface copy. Home, task and reader are
+parts of the same product. The following material records the references
+and the decisions that led here.
 
 ## Risks and checks
 
@@ -45,23 +47,6 @@ comprehension remains unknown. Acceptance requires all of the following.
 - Images and keyboard checks at desktop and narrow widths show visible
   controls, focus return, working scroll and no horizontal overflow.
 
-
-## Defense extension
-
-The first Chromium pass made users scan a long goal and repeated checks
-before they could see a decision. Use the same verified sources and
-Open Notebook shell. Put the authorized recommendation, alternatives,
-priority actions and suggested searches first in the reading pane.
-Keep the complete per-condition record directly below. Opening the brief
-shows the authorization screen, with editable background and explicit scope.
-
-The home composer inherits Gemini's centered question and clear action.
-Use compact Drive-style rows for examples and existing documents. Remove
-unavailable navigation and separate a live task from dated playback. The
-replay uses a Material list-detail structure with the same paired reader
-and source check as the live UI. A permanent recording label and a visible
-date must distinguish replay from a new request. Keep the original data
-and the later AI synthesis separately dated. Do not simulate waiting.
 
 ## Data Tables rehearsal
 
@@ -112,3 +97,55 @@ Use plain paper, ink, fine rules, restrained metadata, sans-serif controls
 and readable serif source excerpts with generous leading. No official
 emblem, university wordmark, masthead or university color system. V2
 retains its own Material UI theme, application structure and components.
+
+## Sprint 4 · system review
+
+Additional public product references were observed on 2026-12-18.
+Measurements refer to source code or published examples. A help article
+is evidence of an interaction pattern only. No authenticated account UI
+was inspected or embedded.
+
+| Reference | Confidence | Keep | Change | Do not copy |
+| --- | --- | --- | --- | --- |
+| [Linear refresh](https://linear.app/changelog/2026-03-12-ui-refresh) and [sidebar](https://linear.app/changelog/2024-12-18-personalized-sidebar) | observed in Chromium | Quieter navigation, restrained secondary controls, reveal uncommon actions | Keep common research actions discoverable | Team hierarchy, status symbols or dark marketing backgrounds |
+| [Notion sidebar](https://www.notion.com/help/navigate-with-the-sidebar) | observed in Chromium | Compact document rows, contextual expansion, collapsed navigation | Only show real local work | Emoji, template categories or account switcher |
+| [ChatGPT Search](https://help.openai.com/en/articles/9237897-searching-the-web-with-chatgpt) | observed in official guide | Inline references and separate source access | Resolve a citation to the exact local version | Search claims, account data or assumed geometry. Browser access to the guide returned 403 |
+| [Morphic sidebar](https://github.com/miurla/morphic/blob/main/components/ui/sidebar.tsx) and [panel](https://github.com/miurla/morphic/blob/main/components/chat-panel.tsx) | observed in React source | 16 rem desktop rail, 18 rem phone drawer, 768 px composer, secondary toolbar | Reproduce the geometry first. Use MUI, reduce rounding and adapt information density | Upstream source files, identity and dependencies |
+| Campus Lumen compass, user direction and local ustc-vis boundaries | provided | Original geometry, neutral student product, well-set documents | Share one SVG across views | University marks, V1 code or AI sparkle glyphs |
+| Delayed context and simpler reading hierarchy | inferred | Let the task reveal tools | Test with real saved versions | Claims about independent student usability |
+
+Before broad rollout, inspect an isolated shell and high-fidelity home,
+source selection and reading screens in Chromium. Then verify navigation,
+selection, question editing, consent, source highlighting, comparison,
+download, restoration, cancellation, keyboard focus and narrow screens.
+Old views are regression evidence. Preserve their functions, not their
+prototype wording. Ordinary student usability remains unmeasured.
+
+## Supporting pane · #42
+
+A university student should be able to glance at what the current question
+uses, change one property and get back to reading. The supporting pane has
+four views. Editing the full question, reading documents, reviewing a
+comparison and working on an output each need their own space.
+
+| Evidence | Confidence | Keep | Change | Do not copy |
+| --- | --- | --- | --- | --- |
+| [Linear issue properties](https://linear.app/docs/assigning-issues) | observed in the official walkthrough | Short sections and directly editable values beside an uncluttered main view | Use the value as the action, with one editor at a time | Issue states, icons, workspace links and dark marketing background |
+| [Notion layouts](https://www.notion.com/help/layouts) and [property panel examples](https://www.notion.com/help/guides/build-the-perfect-workflow-with-customizable-layouts) | observed in published screens | Keep compact property groups in a supporting pane and the long body on the page | Click or focus a property to adjust it. Keep full text reachable | Page templates, emoji and decorative badges |
+| [NotebookLM sources and Studio](https://blog.google/innovation-and-ai/models-and-research/google-labs/notebooklm-new-features-december-2024/) and [notebook walkthrough](https://goodroid.mediadoma.com/how-to-create-a-table-from-sources-in-gemini-notebook) | observed in official illustrations and public walkthrough | Selection per source, generated items before secondary actions | Share actual selected versions with the comparison and reading dialogs | An array of colorful generator buttons, unsupported file types or claims of cloud storage |
+| [Gemini Canvas](https://blog.google/products-and-platforms/products/gemini/gemini-collaboration-features/) and [ChatGPT Canvas](https://openai.com/index/introducing-canvas/) | observed in published examples and OpenAI text | Context-specific actions and full editing area | Keep brief and selection intact across openings | Implied unlimited context. Chromium returned 403 for the OpenAI page |
+| [Material supporting pane](https://developer.android.com/develop/ui/compose/layouts/adaptive/build-a-supporting-pane-layout), [lists](https://m3.material.io/components/lists/overview), [menus](https://m3.material.io/components/menus/overview) | observed | Main work remains prominent, one row per item, transient secondary actions | Full-height mobile drawer, focus return, keyboard and touch access | Android runtime or tertiary pane |
+| [Open Notebook sources](https://github.com/lfnovo/open-notebook/blob/main/frontend/src/app/%28dashboard%29/notebooks/components/SourcesColumn.tsx) and [notes](https://github.com/lfnovo/open-notebook/blob/main/frontend/src/app/%28dashboard%29/notebooks/components/NotesColumn.tsx) | observed in React source | Fixed header, one scrolling list, 8 px gaps, title wrap, 32 px overflow action | Reproduce layout in isolation. Adapt to flat MUI rows and always reachable actions | Upstream cards, color bars, account model and providers |
+| Real public task restore and long five-condition history | provided and observed | Keep original wording, provenance, explicit confirmation and unknowns | Split question, clarification and requirements; leave legacy classifications intact | Inferring a profile or converting missing data to a preference |
+
+Use a quiet four-tab inspector with one scroll area, 16–20 px insets,
+36–44 px interactive rows and a single menu for progress and secondary
+operations. Group by purpose. Show selected documents before the library,
+student-approved conditions separately from questions and generated work
+before creation tools. Avoid repeated edit/delete pairs and always-open
+text fields. This is an inferred layout, subject to real user review.
+
+Check long and short questions, multiple long conditions, missing evidence,
+empty and failed lists, resulting documents, keyboard editing, exact quote
+return, phone widths and draft preservation. Previous records have no
+structured background or information requests. Do not invent either.
