@@ -6,7 +6,7 @@ export function SelectableDocumentList({
   maxHeight,
 }: {
   children: ReactNode;
-  maxHeight?: string | number;
+  maxHeight?: string | number | undefined;
 }) {
   return (
     <Box

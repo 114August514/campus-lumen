@@ -60,7 +60,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
   return <Dialog open fullScreen={mobile} fullWidth maxWidth="sm" onClose={onClose} aria-labelledby="local-title">
     <DialogTitle id="local-title">校内资料</DialogTitle>
     <DialogContent dividers>
-      <Stack spacing={1.5} sx={{pt:1}}>
+      <Stack spacing={1.5} sx={{pt:1.5}}>
         <Box component="form" onSubmit={e=>{e.preventDefault();search(query);}}>
           <Stack direction="row" spacing={1} sx={{alignItems:"flex-start"}}>
             <TextField size="small" fullWidth label="检索校内资料" autoFocus value={query} onChange={e=>setQuery(e.target.value)}
@@ -94,9 +94,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
                 title={r.title}
                 meta={r.author}
                 date={r.publishedAt??"发布日期未知"}
-                onPreview={()=>read([r.url],true)}
-                previewDisabled={loading}
-                actions={<Button size="small" color="primary" sx={{flexShrink:0,minWidth:44}} disabled={loading}
+                actions={<Button size="small" color="inherit" className="row-secondary-action" disabled={loading}
                   aria-label={"分析 "+r.title} onClick={()=>read([r.url])}>分析</Button>}
               />;
             })}

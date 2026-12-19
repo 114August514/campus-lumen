@@ -2,7 +2,7 @@ import { SourceRows } from "./SourceAnalysis";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery } from "@mui/material";
 import WarningAmberRounded from "@mui/icons-material/WarningAmberRounded";
-import { statusColors, statusLabels } from "./brief";
+import { importanceLabels, statusColors, statusLabels } from "./brief";
 import { recoverComparison, CandidateComparison, ComparisonRequest, ComparisonSources, type CandidateSource } from "./comparison";
 import type { ComparisonCheckpoint, ComparisonResult } from "./workspace-checkpoint";
 import type { Requirement } from "./domain";
@@ -141,7 +141,7 @@ export function ComparisonPanel({workspace:w,requirements,onConditions}:{
       {w.error && <Alert severity="warning">{w.error}</Alert>}
       {w.refreshing && <Typography role="status" variant="body2">正在读取资料库…</Typography>}
       {!w.refreshing && !w.sources.length && !w.error && <Typography variant="body2" sx={{color:"text.secondary"}}>先从「来源」获取资料。</Typography>}
-      {picking || !chosen.length?<SourceRows workspace={w} sources={w.sources}/>:
+      {picking || !chosen.length?<SourceRows workspace={w} sources={w.sources} maxHeight={w.sources.length>5?"min(36dvh, 280px)":undefined}/>:
         chosen.map(s=><Box className="context-value" key={s.versionId}>
           <span className="clamp-two" title={s.title}>{s.title}</span>
           <span className="row-hint">{new URL(s.url).hostname}</span>
@@ -224,8 +224,9 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
         <TableContainer tabIndex={0} aria-label="横向滚动核对比较结果" sx={{maxHeight:compact?"62dvh":"58dvh",border:1,borderColor:"divider",borderRadius:1,overscrollBehavior:"contain"}}>
           <Table stickyHeader size="small" aria-label="候选资料对比表" sx={{
             minWidth: 150 + w.results.length * 240,
-            "& .MuiTableCell-root": { verticalAlign: "top", overflowWrap: "anywhere", py: 1.5, px: 1.75 },
-            "& .compare-dim": { position: "sticky", left: 0, bgcolor: "background.paper", zIndex: 1, minWidth: 148, maxWidth: 200, borderRight: 1, borderColor: "divider" },
+            "& .MuiTableCell-root": { verticalAlign: "top", overflowWrap: "anywhere", py: 1.5, px: 2 },
+            "& .MuiTableCell-root:not(:last-of-type)": { borderRight: 1, borderColor: "divider" },
+            "& .compare-dim": { position: "sticky", left: 0, bgcolor: "background.paper", zIndex: 1, minWidth: 148, maxWidth: 200 },
             "& thead .compare-dim": { bgcolor: "background.default", zIndex: 3 },
           }}>
             <TableHead><TableRow>
@@ -260,7 +261,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
               <TableCell className="compare-dim" component="th" scope="row">
                 <Typography variant="body2" sx={{fontWeight:600}}>{req.description}</Typography>
                 <Typography variant="caption" color="text.secondary" sx={{display:"block",mt:0.25}}>
-                  {req.importance === "hard" ? "硬性条件" : req.importance === "soft" ? "软性偏好" : "未确定"}
+                  {importanceLabels[req.importance]}
                 </Typography>
               </TableCell>
               {w.results.map(r => {
@@ -271,7 +272,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                     <Stack direction="row" useFlexGap sx={{alignItems:"baseline",flexWrap:"wrap",gap:1}}>
                       <Typography variant="subtitle2" sx={{color:statusColors[row.status]}}>{statusLabels[row.status]}</Typography>
                       {cellWarnings.length > 0 && <Button size="small" color="inherit" onClick={()=>setWarningsOpen(true)}
-                        sx={{color:"text.secondary",minHeight:24,minWidth:0,px:0,py:0,fontSize:"0.8125rem",fontWeight:400}}>· 含提示</Button>}
+                        sx={{color:"text.secondary",minHeight:24,minWidth:0,px:0,py:0,fontSize:"0.8125rem",fontWeight:400,"&:hover":{color:"warning.main",textDecoration:"underline",bgcolor:"transparent"}}}>· 含提示</Button>}
                     </Stack>
                     <Typography variant="body2" sx={{lineHeight:1.6}}>{row.reason}</Typography>
                     {row.evidence.length > 0 && <Box sx={{mt:0.25}}>
@@ -279,7 +280,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                         <Typography component="blockquote" className="excerpt" sx={{fontSize:"0.85rem !important",lineHeight:"1.6 !important",my:"4px !important"}}>{row.evidence[0]!.quote}</Typography>
                         <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
                           <Typography variant="caption" color="text.secondary">原文 {row.evidence[0]!.start}–{row.evidence[0]!.end}</Typography>
-                          <Button size="small" onClick={()=>onOpenSnapshot(r.source,row.evidence[0]!)}>定位原文</Button>
+                          <Button size="small" sx={{minHeight:26,py:0.25,px:0.75,fontSize:"0.8125rem"}} onClick={()=>onOpenSnapshot(r.source,row.evidence[0]!)}>定位原文</Button>
                         </Stack>
                       </Box>
                       {row.evidence.length > 1 && <Box component="details" sx={{mt:0.5}}>
@@ -291,7 +292,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                             <Typography component="blockquote" className="excerpt" sx={{fontSize:"0.85rem !important",lineHeight:"1.6 !important",my:"4px !important"}}>{e.quote}</Typography>
                             <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
                               <Typography variant="caption" color="text.secondary">原文 {e.start}–{e.end}</Typography>
-                              <Button size="small" onClick={()=>onOpenSnapshot(r.source,e)}>定位原文</Button>
+                              <Button size="small" sx={{minHeight:26,py:0.25,px:0.75,fontSize:"0.8125rem"}} onClick={()=>onOpenSnapshot(r.source,e)}>定位原文</Button>
                             </Stack>
                           </Box>)}
                         </Stack>
@@ -312,7 +313,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
       {w.loading && <Button onClick={w.cancel}>取消比较</Button>}
       {!w.loading && !stale && w.results.some(shouldRetry) && <Button onClick={()=>w.resume(requirements)}>
         仅重试未完成的 {w.results.filter(shouldRetry).length} 份</Button>}
-      <Button disabled={w.loading || !w.results.some(r => r.state === "done")} onClick={w.exportResult}>导出对比 JSON</Button>
+      <Button variant="outlined" color="inherit" disabled={w.loading || !w.results.some(r => r.state === "done")} onClick={w.exportResult}>导出对比 JSON</Button>
       {onBrief && <Button variant="contained" onClick={onBrief}>生成研究简报</Button>}
     </DialogActions>
   </Dialog>;

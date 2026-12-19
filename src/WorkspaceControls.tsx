@@ -67,7 +67,7 @@ export function WorkspaceControls({projectId,requirements,comparison,discovery,o
     else apply(change);
   }
   return <>
-    <Tooltip title="工作区操作"><IconButton size="small" aria-label="工作区操作" aria-haspopup="menu"
+    <Tooltip title="工作区操作" enterDelay={450} disableFocusListener><IconButton size="small" aria-label="工作区操作" aria-haspopup="menu"
       aria-expanded={!!anchor} onClick={e=>open(e.currentTarget)}><MoreHorizRounded/></IconButton></Tooltip>
     <Menu anchorEl={anchor??null} open={!!anchor} onClose={close}
       slotProps={{paper:{sx:{minWidth:214,maxWidth:284,p:0.5}}}}>

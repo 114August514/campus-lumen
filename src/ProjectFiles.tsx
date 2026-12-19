@@ -63,7 +63,7 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
     <DialogContent dividers>
       <Stack spacing={2}>
         <Box>
-          <Typography variant="body2">文件在本机解析并按项目保存在浏览器中；提问时可结合已配置模型解读并定位原文，模型不可用时自动在本机按全文检索摘录原句。</Typography>
+          <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>文件在本机解析并按项目保存在浏览器中；提问时可结合已配置模型解读并定位原文，模型不可用时自动在本机按全文检索摘录原句。</Typography>
           <input ref={input} type="file" hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx" aria-label="选择项目文件"
             onChange={event=>{const file=event.target.files?.[0];if(file)upload(file);event.target.value="";}}/>
           <Stack direction="row" sx={{gap:1,alignItems:"center",flexWrap:"wrap",mt:1.25}}>
@@ -91,7 +91,8 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
                 onPreview={()=>onPreview({kind:"local",preview:true,fileText:file.text,
                   source:{...file,url:fileOrigin(file.versionId),kind:"project-file",characters:file.text.length}})}
                 previewDisabled={!!busy}
-                actions={<Tooltip title="移除文件"><span><IconButton size="small" aria-label={"移除文件 "+file.title} disabled={!!busy} onClick={()=>{
+                actions={<Tooltip title="移除文件"><span><IconButton size="small" aria-label={"移除文件 "+file.title} disabled={!!busy}
+                  sx={{"&:hover":{color:"error.main"}}} onClick={()=>{
                   if(!window.confirm("移除项目文件后，已保存的摘录仍保留，但不能再定位原文。确认移除吗？"))return;
                   try{replace(files.filter(f=>f!==file));setIds(old=>old.filter(id=>id!==file.versionId));}catch{setError("未移除文件，请检查存储。");}
                 }}><DeleteOutlineRounded fontSize="small"/></IconButton></span></Tooltip>}

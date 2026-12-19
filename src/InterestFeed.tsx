@@ -24,7 +24,7 @@ export function InterestFeed({topics,open,edit}:{topics:string[];open:(q:string)
   return <Box component="section" aria-label="关注主题的校内资料" className="interest-feed">
     <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",mb:1}}>
       <Typography variant="subtitle1" component="h2">关注的校内资料</Typography>
-      <Button size="small" color="secondary" onClick={edit}>调整关注</Button>
+      <Button size="small" color="secondary" sx={{mr:-1.25}} onClick={edit}>调整关注</Button>
     </Stack>
     {matches.map(({topic,data})=>{
       const first=data?.results[0];

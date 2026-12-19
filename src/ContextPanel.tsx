@@ -34,7 +34,7 @@ export function ContextPanel({onInfo,onClose,onRead,onSelect,tab,onTabChange,sea
       </Tabs>
       <WorkspaceControls projectId={brief.projectId} requirements={requirements} comparison={comparison} onRestore={onRestoreWorkspace}
         discovery={discovery} onInfo={onInfo}/>
-      <Tooltip title="关闭工作区"><IconButton size="small" onClick={onClose} aria-label="关闭工作区">
+      <Tooltip title="关闭工作区" enterDelay={450} disableFocusListener><IconButton size="small" onClick={onClose} aria-label="关闭工作区">
         <CloseRounded/>
       </IconButton></Tooltip>
     </Stack>

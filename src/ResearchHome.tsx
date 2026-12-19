@@ -106,9 +106,8 @@ export function Composer({history,sharing,home,value,inputRef,onChange,onSubmit,
           <Button className="source-action clarify-action" color="inherit" size="small" aria-label="帮我明确需求"
             startIcon={<TuneRounded/>} onClick={onClarify}><span className="clarify-label">明确需求</span></Button>
         </Tooltip>
-        <Box sx={{flex:1}}/>
         <Tooltip title={submit}>
-          <span><IconButton className="submit-question" aria-label={submit} type="submit" disabled={disabled} aria-describedby="research-disclosure">
+          <span className="submit-slot"><IconButton className="submit-question" aria-label={submit} type="submit" disabled={disabled} aria-describedby="research-disclosure">
             <ArrowUpwardRounded fontSize="small"/>
           </IconButton></span>
         </Tooltip>

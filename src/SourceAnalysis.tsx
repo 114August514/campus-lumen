@@ -14,8 +14,8 @@ export type SelectedSource =
   | { kind: "local"; source: LocalSource; preview?:boolean; fileText?:string; analysis?: SourceAnalysisResponse; focusEvidence?: {start:number;end:number;quote:string} }
   | { kind: "search"; source: SearchProviderResult };
 
-export function SourceRows({workspace:w,sources,onSelect,onRead}:{
-  workspace:ComparisonWorkspace;sources:CandidateSource[];onSelect?:(source:SelectedSource)=>void;onRead?:(id:string)=>void;
+export function SourceRows({workspace:w,sources,onSelect,onRead,maxHeight}:{
+  workspace:ComparisonWorkspace;sources:CandidateSource[];onSelect?:(source:SelectedSource)=>void;onRead?:(id:string)=>void;maxHeight?:string|number|undefined;
 }) {
   const [menu,setMenu]=useState<{anchor:HTMLElement;source:CandidateSource}>();
   const close=()=>setMenu(undefined);
@@ -24,7 +24,7 @@ export function SourceRows({workspace:w,sources,onSelect,onRead}:{
     onSelect?.({kind:"local",preview,source:{...source,kind:"public-discovery",characters:0}});
   };
   return <Box>
-    {sources.length>0 && <SelectableDocumentList>
+    {sources.length>0 && <SelectableDocumentList maxHeight={maxHeight}>
       {sources.map(source=>{
         const id=source.versionId;
         const checked=w.selected.includes(id);
@@ -38,13 +38,13 @@ export function SourceRows({workspace:w,sources,onSelect,onRead}:{
           title={title}
           meta={new URL(source.url).hostname}
           date={source.acquiredAt.slice(0,10)}
-          onPreview={onSelect?()=>open(source,true):undefined}
           actions={onSelect && <IconButton size="small" aria-haspopup="menu" aria-expanded={menu?.source===source}
             aria-label={"更多操作 "+title} onClick={e=>setMenu({anchor:e.currentTarget,source})}><MoreHorizRounded/></IconButton>}
         />;
       })}
     </SelectableDocumentList>}
     {menu && <Menu open anchorEl={menu.anchor} onClose={close}>
+      <MenuItem onClick={()=>open(menu.source,true)}>预览原文快照</MenuItem>
       <MenuItem onClick={()=>{close();onRead?.(menu.source.versionId);}}>只问这份资料</MenuItem>
       <MenuItem onClick={()=>open(menu.source,false)}>查看快照与分析</MenuItem>
       <MenuItem component="a" href={menu.source.url} target="_blank" rel="noopener noreferrer" onClick={close}>访问原站</MenuItem>
@@ -71,7 +71,8 @@ export function LocalSources({workspace:w,onSelect,onRead,onSearch}:{
       <Typography className="property-label">
         {showAll?"资料库 "+w.sources.length+" 份，最多选 4 份":"已选来源"}
       </Typography>
-      <SourceRows workspace={w} sources={showAll?w.sources:current} onSelect={onSelect} onRead={id=>onRead([id])}/>
+      <SourceRows workspace={w} sources={showAll?w.sources:current} onSelect={onSelect} onRead={id=>onRead([id])}
+        maxHeight={showAll && w.sources.length>6 ? "min(52dvh, 420px)" : undefined}/>
       {current.length>0 && <Button size="small" color="inherit" onClick={()=>{
         if(!showAll)void w.refresh();
         setAll(!showAll);
@@ -152,7 +153,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
   return <Dialog open={selected !== null} onClose={onClose} maxWidth="md" fullWidth fullScreen={compact}>
     <DialogTitle>{inspect?"核对原文":"来源分析"}</DialogTitle>
     <DialogContent dividers>
-      <Stack spacing={2}>
+      <Stack spacing={2} className="snapshot-frame">
         <Box>
           <Typography variant="h6">{selected?.source.title || selected?.source.url}</Typography>
           {selected && <Stack direction="row" useFlexGap sx={{alignItems:"center",gap:1.5,flexWrap:"wrap",mt:0.75}}>
@@ -216,7 +217,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
       </Stack>
     </DialogContent>
     <DialogActions>
-      <Button onClick={onClose}>关闭</Button>
+      <Button color="inherit" onClick={onClose}>关闭</Button>
       {!inspect && (loading ? <Button onClick={cancel}>取消分析</Button> : <Button variant="contained" onClick={analyze}>{result ? "重新分析" : "开始分析"}</Button>)}
     </DialogActions>
   </Dialog>;

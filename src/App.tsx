@@ -481,6 +481,7 @@ function Workspace({projects}: {projects:Projects}) {
             <IconButton aria-label="打开导航" onClick={()=>isMobile?setMobileNavOpen(true):setNavVisible(true)}>
               <MenuRounded fontSize="small"/>
             </IconButton>
+            <BrandMark size={20}/>
             <Typography component="span" sx={{fontWeight:600,fontSize:15}}>Campus Lumen</Typography>
           </>}
           <Box sx={{flex:1}}/>
@@ -521,27 +522,28 @@ function Workspace({projects}: {projects:Projects}) {
                     <Button size="small" onClick={requirements.cancel}>停止分析</Button>
                   </Stack>}
                   {requirements.proposal && <Box>
-                    {(!showPanel || contextTab!=="requirements" || !plan) && <Typography variant="h4" component="h1">{requirements.proposal.goal}</Typography>}
+                    <Typography variant="h4" component="h1">{requirements.proposal.goal}</Typography>
                     {plan && <Typography variant="body2" sx={{mt:0.75,color:"text.secondary"}}>{plan.approach}</Typography>}
                   </Box>}
                   {requirements.error && <Alert severity="info">{requirements.error}</Alert>}
                   {!!requirements.pending.length && (!showPanel || contextTab!=="requirements") &&
-                    <Button sx={{textAlign:"left",alignSelf:"flex-start",p:0}} onClick={()=>requirements.showDetails()}>
-                      {requirements.pending[0]}　补充回答
-                    </Button>}
+                    <Stack direction="row" useFlexGap sx={{alignItems:"baseline",flexWrap:"wrap",gap:1}}>
+                      <Typography variant="body2" color="text.secondary">{requirements.pending[0]}</Typography>
+                      <Button size="small" sx={{minHeight:26,minWidth:0,px:0.75,py:0}} onClick={()=>requirements.showDetails()}>补充回答</Button>
+                    </Stack>}
                 </Stack>}
                 <Stack className="task-options" direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
                   {showPlan && <>
-                    <Button variant="outlined" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
+                    <Button variant="outlined" color="inherit" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
                       onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>核对检索词</Button>
-                    <Button size="small" color="inherit" onClick={()=>readSources()} disabled={comparison.refreshing}>
+                    <Button variant="outlined" size="small" color="inherit" onClick={()=>readSources()} disabled={comparison.refreshing}>
                       {comparison.refreshing?"读取资料库…":"公开资料："+comparison.sources.length+" 份"}
                     </Button>
-                    {(!showPanel || contextTab!=="requirements") && <Button size="small" color="inherit" onClick={()=>reveal("requirements")}>
+                    {(!showPanel || contextTab!=="requirements") && <Button variant="outlined" size="small" color="inherit" onClick={()=>reveal("requirements")}>
                       {activeCriteria.length?"查看筛选条件":"确认需求"}
                     </Button>}
                     {(requirements.confirmed.some(r=>r.importance!=="unresolved")||plan?.format==="comparison") &&
-                      <Button size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
+                      <Button variant="outlined" size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
                   </>}
                   {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
                     requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
