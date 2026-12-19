@@ -1,16 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createSourceVersionFromText } from "../src/acquisition";
 import { candidateSource } from "../src/server/comparison";
+import { assessOpportunity } from "../src/server/opportunity-assessment";
+import { OpportunityAssessmentRequest } from "../src/opportunity-assessment";
 import { resolveOpportunities } from "../src/server/opportunities";
 
 const makeTable = (name:string, count:number) => createSourceVersionFromText(
   {url:"https://example.org/"+name,title:name,kind:"notice"},
   ["| 岗位 | 导师 | 申请条件 |","| --- | --- | --- |",
-    ...Array.from({length:count},(_,i)=>"| "+name+"-"+(i+1)+" | Mentor "+(i+1)+" | "+(i===1?"":"Physics")+" |")].join("\n"),
+    ...Array.from({length:count},(_,i)=>"| "+name+"-"+(i+1)+" | Mentor "+(i+1)+" | "+(i===1?"":name==="Beta"?"No physics":"Physics")+" |")].join("\n"),
 );
 const tables = [makeTable("Alpha",13), makeTable("Beta",1)];
 
-async function openTables(page:Page) {
+async function openTables(page:Page, withConditions=false, extraPreference=false) {
   const calls: number[] = [];
   await page.route("**/api/comparison/sources",route=>route.fulfill({json:{sources:tables.map(candidateSource)}}));
   await page.route("**/api/opportunities/resolve",async route=>{
@@ -25,11 +27,22 @@ async function openTables(page:Page) {
   });
   await page.goto("/");
   const panel=page.locator(".source-panel");
+  if (withConditions) {
+    await panel.getByRole("tab",{name:"需求"}).click();
+    await panel.getByRole("textbox",{name:"手动添加条件"}).fill("物理背景");
+    await panel.getByRole("button",{name:"添加硬性条件"}).click();
+    await panel.getByRole("textbox",{name:"手动添加条件"}).fill("尚未确定的问题");
+    await panel.getByRole("button",{name:"添加未知"}).click();
+    if (extraPreference) {
+      await panel.getByRole("textbox",{name:"手动添加条件"}).fill("希望有导师");
+      await panel.getByRole("button",{name:"添加偏好"}).click();
+    }
+  }
   await panel.getByRole("tab",{name:"比较"}).click();
   await panel.getByRole("button",{name:"加载候选资料"}).click();
   for (const name of ["Alpha","Beta"]) await panel.getByRole("checkbox",{name:new RegExp(name)}).check();
   await panel.getByRole("button",{name:"识别实际机会"}).click();
-  const dialog=page.getByRole("dialog");
+  const dialog=page.getByRole("dialog",{name:"识别实际机会"});
   await expect(dialog.getByText(/12 \/ 13 行/)).toBeVisible();
   return {dialog,panel,calls};
 }
@@ -59,4 +72,80 @@ test("table evidence, manual aliases and continuation survive checkpoint restore
   await card("Beta-1").getByRole("button",{name:"撤销别名归组"}).click();
   await expect(dialog.getByText(/14 个当前独立候选/)).toBeVisible();
   expect(calls).toEqual([0,12]);
+});
+
+test("opportunity assessment keeps partial work across cancellation, restore, conflict and changed requirements",async({page})=>{
+  const counts=[0,0];
+  let release!:()=>void;
+  const pause = new Promise<void>(resolve=>{release=resolve;});
+  await page.route("**/api/opportunities/assess",async route=>{
+    const request=OpportunityAssessmentRequest.parse(route.request().postDataJSON());
+    expect(request.requirements.map(r=>r.description)).toEqual(["物理背景"]);
+    const i=tables.findIndex(c=>c.version.id===request.target.title.sourceVersionId);
+    counts[i]=counts[i]!+1;
+    const answer=await assessOpportunity(tables[i]!,request,async ({requirements})=>({assessments:[{
+      requirementId:requirements[0]!.id,status:i===0?"met":"violated",reason:i===0?"要求物理":"另一版本相反",citations:["eligibility"],
+    }]}));
+    if (i===1 && counts[i]===1) await pause;
+    await route.fulfill({json:answer}).catch(()=>{});
+  });
+  const {dialog,panel}=await openTables(page,true);
+  const card=(name:string)=>dialog.locator(".MuiPaper-outlined").filter({hasText:new RegExp("^"+name+" ·")});
+  for (const name of ["Alpha-1","Beta-1"]) await card(name).getByRole("checkbox",{name:"选择别名"}).check();
+  await dialog.getByRole("button",{name:/确认别名归组/}).click();
+  await card("Alpha-1").getByRole("checkbox",{name:"选择已归组机会"}).check();
+  await dialog.getByRole("button",{name:"评估所选机会"}).click();
+  await expect(dialog.getByText("要求物理")).toBeVisible();
+  await dialog.getByRole("button",{name:"取消机会评估"}).click();
+  release();
+  await expect(dialog.getByText("已中断，待继续")).toBeVisible();
+  await dialog.getByRole("button",{name:"关闭",exact:true}).click();
+  await page.getByRole("button",{name:"保存工作区",exact:true}).click();
+  await page.reload();
+  await page.getByRole("button",{name:"恢复工作区",exact:true}).click();
+  await panel.getByRole("button",{name:"查看机会识别结果"}).click();
+  await dialog.getByRole("button",{name:"继续未完成的机会评估"}).click();
+  await expect(dialog.getByText(/物理背景 · 硬性条件 · 存在冲突/)).toBeVisible();
+  expect(counts).toEqual([1,2]);
+  await dialog.getByText("No physics",{exact:true}).locator("..").getByRole("button",{name:"定位原文"}).click();
+  const reader=page.getByRole("dialog").last();
+  await expect(reader.locator("mark")).toHaveText("No physics");
+  await reader.getByRole("button",{name:"关闭",exact:true}).click();
+  await dialog.getByRole("button",{name:"关闭",exact:true}).click();
+  await panel.getByRole("tab",{name:"需求"}).click();
+  await panel.getByRole("textbox",{name:"手动添加条件"}).fill("希望有导师");
+  await panel.getByRole("button",{name:"添加偏好"}).click();
+  await panel.getByRole("tab",{name:"比较"}).click();
+  await panel.getByRole("button",{name:"查看机会识别结果"}).click();
+  await expect(dialog.getByText(/条件或所选机会已变化/)).toBeVisible();
+  await card("Alpha-1").getByRole("button",{name:"撤销别名归组"}).click();
+  await expect(dialog.getByText(/请重新选择并评估/)).toBeVisible();
+  await expect(dialog.getByText(/物理背景 · 硬性条件 · 存在冲突/)).toHaveCount(0);
+});
+
+test("incomplete model output can be retried by condition without discarding a supported answer",async({page})=>{
+  const sent:string[][]=[];
+  await page.route("**/api/opportunities/assess",async route=>{
+    const request=OpportunityAssessmentRequest.parse(route.request().postDataJSON());
+    sent.push(request.requirements.map(r=>r.description));
+    const key=sent.length===1?"eligibility":"supervisor";
+    const answer=await assessOpportunity(tables[0]!,request,async ({requirements})=>({assessments:[{
+      requirementId:requirements[0]!.id,status:"met",reason:key==="eligibility"?"明确要求物理":"导师已列出",citations:[key],
+    }]}));
+    await route.fulfill({json:answer});
+  });
+  const {dialog}=await openTables(page,true,true);
+  const first=dialog.locator(".MuiPaper-outlined").filter({hasText:/^Alpha-1 ·/});
+  await first.getByRole("checkbox",{name:"选择此机会"}).check();
+  await dialog.getByRole("button",{name:"评估所选机会"}).click();
+  await expect(dialog.getByText(/部分回答缺失/)).toBeVisible();
+  await expect(dialog.getByText("明确要求物理")).toBeVisible();
+  await dialog.getByRole("button",{name:"继续未完成的机会评估"}).click();
+  await expect(dialog.getByText("导师已列出")).toBeVisible();
+  await expect(dialog.getByText("明确要求物理")).toBeVisible();
+  expect(sent).toEqual([["物理背景","希望有导师"],["希望有导师"]]);
+  await page.screenshot({path:"data/captures/ui-screenshots/assessment-desktop.png"});
+  await page.setViewportSize({width:390,height:844});
+  await expect(dialog.getByRole("button",{name:"评估所选机会"})).toBeInViewport();
+  await page.screenshot({path:"data/captures/ui-screenshots/assessment-mobile.png"});
 });

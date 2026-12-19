@@ -1,3 +1,4 @@
+import { AssessmentWorkspace, interruptRun, validWorkspace } from "./opportunity-assessment";
 import { z } from "zod";
 import { Requirement } from "./domain";
 import { IntentProposal } from "./requirements";
@@ -29,7 +30,11 @@ export const ComparisonCheckpoint = z.object({
   results: z.array(ComparisonResult).max(4),
   evaluatedRequirements: z.array(confirmedRequirement).max(12),
   opportunity: OpportunityCheckpoint.optional(),
+  opportunityAssessment: AssessmentWorkspace.optional(),
 }).superRefine((v, ctx) => {
+  if (v.opportunityAssessment && (!v.opportunity || !validWorkspace(v.opportunity,v.opportunityAssessment))) {
+    ctx.addIssue({code:"custom",message:"Saved assessment does not match opportunity groups or reviews"});
+  }
   const ids = v.results.map(r => r.source.versionId);
   if (new Set(ids).size !== ids.length || v.results.some(r => r.comparison &&
     JSON.stringify(r.comparison.assessments.map(a => a.requirement)) !== JSON.stringify(v.evaluatedRequirements))) {
@@ -50,6 +55,8 @@ export const CHECKPOINT_KEY = "campus-lumen.workspace.v1";
 /** Restoring a checkpoint cannot resurrect an in-flight HTTP request. */
 export function restoreCheckpoint(raw: unknown): WorkspaceCheckpoint {
   const value = WorkspaceCheckpoint.parse(raw);
+  const state = value.comparison.opportunityAssessment;
+  if (state?.run) state.run = interruptRun(state.run);
   return {...value, comparison: {...value.comparison, results: value.comparison.results.map(r =>
     r.state === "pending" ? {...r,state:"cancelled" as const} : r)}};
 }

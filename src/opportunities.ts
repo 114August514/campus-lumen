@@ -10,12 +10,12 @@ export const OpportunityRequest = z.object({
 }).strict().refine(r => new Set(r.versionIds).size === r.versionIds.length &&
   (!r.cursor || r.versionIds.length === 1), "Expected unique sources or one continuation");
 const identityText = z.string().trim().min(1).max(240);
-const kind = z.enum(["program", "position", "standing-opportunity", "competition", "other"]);
+export const OpportunityKind = z.enum(["program", "position", "standing-opportunity", "competition", "other"]);
 export const OPPORTUNITY_MENTION_LIMIT = 12;
 export const OPPORTUNITY_TEXT_LIMIT = 16000;
 export const OpportunityDrafts = z.object({
   opportunities: z.array(z.object({
-    kind,
+    kind: OpportunityKind,
     titleQuote: identityText,
     organizerQuote: identityText.nullable(),
     periodQuote: identityText.nullable(),
@@ -23,7 +23,7 @@ export const OpportunityDrafts = z.object({
   }).strict()).max(OPPORTUNITY_MENTION_LIMIT),
 }).strict();
 export const OpportunityMention = z.object({
-  source: CandidateSource, kind, title: Evidence,
+  source: CandidateSource, kind: OpportunityKind, title: Evidence,
   organizer: Evidence.nullable(), period: Evidence.nullable(),
   // Optional only for pre-scope checkpoints. Such mentions cannot be assessed.
   scope: OpportunityScope.optional(),

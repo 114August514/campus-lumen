@@ -63,9 +63,13 @@ function firstMatches(source: SourceVersion, patterns: RegExp[], limit = 3): Evi
   return found;
 }
 
-function targetYear(description: string): string | null {
+export function targetYear(description: string): string | null {
   const match = description.match(/\b(20\d{2})\s*年?\s*(?:暑期|暑假|夏季)|(?:暑期|暑假|夏季)\s*(20\d{2})\s*年?|\bsummer(?:\s+(?:research|program|programme|internship))?\s+(20\d{2})\b|\b(20\d{2})\s+summer(?:\s+(?:research|program|programme|internship))?\b/iu);
   return match?.[1] ?? match?.[2] ?? match?.[3] ?? match?.[4] ?? null;
+}
+
+export function isLocalUndergraduate(description: string) {
+  return /(?:中国大陆|大陆|中国籍|中科大|中国科学技术大学|本校|国内).{0,32}(?:本科生|本科|大二|在读)|(?:本科生|本科|大二|在读).{0,32}(?:中国大陆|大陆|中国籍|中科大|中国科学技术大学|本校|国内)/iu.test(description);
 }
 
 /** Deterministic high-signal guardrails. These flag explicit temporal/scope conflicts;
@@ -110,8 +114,7 @@ export function detectComparisonWarnings(
       }
     }
 
-    const isLocalUndergraduate = /(?:中国大陆|大陆|中国籍|中科大|中国科学技术大学|本校|国内).{0,32}(?:本科生|本科|大二|在读)|(?:本科生|本科|大二|在读).{0,32}(?:中国大陆|大陆|中国籍|中科大|中国科学技术大学|本校|国内)/iu.test(requirement.description);
-    if (isLocalUndergraduate) {
+    if (isLocalUndergraduate(requirement.description)) {
       const patterns = [
         /international\s+(?:participants?|students?|visitors?|applicants?)/giu,
         /passport(?:\s+(?:data\s+page|page|copy))?/giu,

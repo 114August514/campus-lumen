@@ -1,3 +1,7 @@
+import { scopeReceipts, type ScopeReceipts } from "./scope-receipts";
+import type { OpportunityAssessor } from "../ai/opportunity-assessment";
+import { OpportunityAssessmentRequest } from "../opportunity-assessment";
+import { assessOpportunity, InvalidAssessmentScope, MissingAssessor } from "./opportunity-assessment";
 import { OpportunityRequest } from "../opportunities";
 import { InvalidOpportunityCursor, resolveOpportunities } from "./opportunities";
 import type { OpportunityAnalyzer } from "../ai/opportunities";
@@ -32,6 +36,8 @@ export type AppDependencies = {
   sourceStore?: SourceStore;
   comparisonSources?: Pick<FileSourceStore, "list" | "get">;
   candidateAnalyzer?: CandidateAnalyzer;
+  scopeReceipts?: ScopeReceipts;
+  opportunityAssessor?: OpportunityAssessor;
   opportunityAnalyzer?: OpportunityAnalyzer;
   localSources?: Pick<FileSourceStore, "list" | "get">;
   sourceAnalyzer?: SourceAnalyzer;
@@ -40,6 +46,7 @@ export type AppDependencies = {
 
 export function createApp(dependencies: AppDependencies = {}) {
   const app = new Hono();
+  const receipts = dependencies.scopeReceipts ?? scopeReceipts();
 
   app.get("/api/health", (context) => context.json({
     status: "ok" as const,
@@ -80,16 +87,39 @@ export function createApp(dependencies: AppDependencies = {}) {
     } catch { return context.json({ error: "Candidate assessment failed" }, 502); }
   });
 
+  const getSnapshot = async (id:string) => await dependencies.localSources?.get(id) ??
+    await dependencies.comparisonSources?.get(id) ?? await dependencies.sourceStore?.get(id);
+
+  app.post("/api/opportunities/assess", async context => {
+    const parsed = OpportunityAssessmentRequest.safeParse(await context.req.json().catch(()=>null));
+    if (!parsed.success) return context.json({error:"Invalid scoped assessment"},400);
+    try {
+      const id = parsed.data.target.title.sourceVersionId;
+      const capture = await getSnapshot(id);
+      if (!capture || !verifiesCapture(capture) || capture.version.id!==id)
+        return context.json({error:"Public source snapshot not found"},404);
+      return context.json(await assessOpportunity(capture,parsed.data,dependencies.opportunityAssessor,context.req.raw.signal,receipts));
+    } catch (error) {
+      if (error instanceof InvalidAssessmentScope) return context.json({error:"Scope does not match snapshot"},422);
+      if (error instanceof MissingAssessor) return context.json({error:"Model provider is not configured"},503);
+      return context.json({error:"Opportunity assessment failed"},502);
+    }
+  });
+
   app.post("/api/opportunities/resolve", async context => {
     const request=OpportunityRequest.safeParse(await context.req.json().catch(()=>null));
     if(!request.success)return context.json({error:"Invalid opportunity request"},400);
     try {
-      const captures=await Promise.all(request.data.versionIds.map(async id=>
-        await dependencies.localSources?.get(id) ?? await dependencies.comparisonSources?.get(id) ?? await dependencies.sourceStore?.get(id)));
+      const captures=await Promise.all(request.data.versionIds.map(getSnapshot));
       if(captures.some((c,i)=>!c||!verifiesCapture(c)||c.version.id!==request.data.versionIds[i]))
         return context.json({error:"Public source snapshot not found"},404);
       const result = await resolveOpportunities(captures.filter((c):c is NonNullable<typeof c>=>Boolean(c)),
         dependencies.opportunityAnalyzer,context.req.raw.signal,request.data.cursor);
+      for (const proposal of result.proposals) {
+        for (const {kind,title,scope} of proposal.mentions) {
+          if (scope?.origin==="prose") await receipts.issue({kind,title,scope});
+        }
+      }
       if (result.sources.every(s=>s.failure==="model-unconfigured"))
         return context.json({error:"Model provider is not configured"},503);
       return context.json(result);

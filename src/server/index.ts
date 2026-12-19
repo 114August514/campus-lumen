@@ -1,3 +1,5 @@
+import { scopeReceipts } from "./scope-receipts";
+import { proposeScopedMatches, type OpportunityAssessor } from "../ai/opportunity-assessment";
 import { proposeOpportunities, type OpportunityAnalyzer } from "../ai/opportunities";
 import { createApp } from "./app";
 import { exaSearchProviderFromEnv } from "../search/exa-provider";
@@ -21,6 +23,7 @@ const contentProvider = process.env.EXA_API_KEY?.trim()
 const sourceStore = new FileSourceStore(process.env.CAMPUS_LUMEN_SOURCE_STORE);
 
 let candidateAnalyzer: CandidateAnalyzer | undefined;
+let opportunityAssessor: OpportunityAssessor | undefined;
 let opportunityAnalyzer: OpportunityAnalyzer | undefined;
 let sourceAnalyzer: SourceAnalyzer | undefined;
 let intentAnalyzer: ((text: string, signal?: AbortSignal) => Promise<IntentProposal>) | undefined;
@@ -28,6 +31,7 @@ let searchPlanner: SearchPlanner | undefined;
 try {
   const { model } = configuredModel();
   candidateAnalyzer = (source, requirements, signal) => assessCandidate(model, source, requirements, signal);
+  opportunityAssessor = (input,signal) => proposeScopedMatches(model,input,signal);
   opportunityAnalyzer = (source,signal) => proposeOpportunities(model,source,signal);
   intentAnalyzer = (text, signal) => proposeIntent(model, text, signal);
   if (process.env.CAMPUS_LUMEN_SEARCH_PLANNER === "1")
@@ -39,12 +43,14 @@ try {
 }
 
 const app = createApp({
+  scopeReceipts: scopeReceipts("data/captures/opportunity-scopes"),
   ...(searchProvider ? { searchProvider } : {}),
   ...(searchPlanner ? { searchPlanner } : {}),
   ...(contentProvider ? { contentProvider } : {}),
   sourceStore,
   comparisonSources: sourceStore,
   ...(candidateAnalyzer ? { candidateAnalyzer } : {}),
+  ...(opportunityAssessor ? { opportunityAssessor } : {}),
   ...(opportunityAnalyzer ? { opportunityAnalyzer } : {}),
   ...(process.env.CAMPUS_LUMEN_PUBLIC_SNAPSHOTS ? { localSources: new FileSourceStore(process.env.CAMPUS_LUMEN_PUBLIC_SNAPSHOTS) } : {}),
   ...(sourceAnalyzer ? { sourceAnalyzer } : {}),
