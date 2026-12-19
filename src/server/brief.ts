@@ -40,7 +40,7 @@ async function verifiedSources(request:Pick<BriefQuestion,"contexts">,read:ReadS
 export async function askBrief(request:BriefQuestion,read:ReadSnapshot,
   receipts:ScopeReceipts,respond:BriefResponder,signal?:AbortSignal) {
   const sources=await verifiedSources(request,read,receipts,signal);
-  const answer=Answer.parse(await respond({question:request.question,sources},signal));
+  const answer=Answer.parse(await respond({question:request.question,...(request.history?.length?{history:request.history}:{}),sources},signal));
   signal?.throwIfAborted();
   if (!validAnswer(answer,request.contexts)) throw new InvalidBriefReference();
   return answer;

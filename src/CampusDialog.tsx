@@ -1,17 +1,21 @@
 import {useEffect, useRef, useState} from "react";
 import {Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
-  LinearProgress, ListItemButton, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
+  FormControlLabel, LinearProgress, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
 import {CampusRead, CampusResult} from "./campus";
 import {Brief} from "./brief";
 import type { SelectedSource } from "./SourceAnalysis";
+import { SelectableDocumentList, SelectableDocumentRow } from "./SelectableDocumentRow";
 
-export function CampusDialog({initial,onClose,onOpen,onPreview}:{
-  initial:string;onClose:()=>void;onOpen:(brief:Brief)=>void;onPreview:(source:SelectedSource)=>void;
+const CAMPUS_MODEL_KEY="campus-lumen.campus-model.v1";
+
+export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPreview}:{
+  initial:string;modelAvailable?:boolean;onClose:()=>void;onOpen:(brief:Brief)=>void;onPreview:(source:SelectedSource)=>void;
 }) {
   const [query,setQuery]=useState(initial);
   const [results,setResults]=useState<CampusResult>();
   const [searched,setSearched]=useState("");
   const [selected,setSelected]=useState<string[]>([]);
+  const [allowModel,setAllowModel]=useState(()=>{try{return localStorage.getItem(CAMPUS_MODEL_KEY)==="1";}catch{return false;}});
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(false);
   const active=useRef<AbortController|null>(null);
@@ -42,10 +46,15 @@ export function CampusDialog({initial,onClose,onOpen,onPreview}:{
     const start=window.setTimeout(()=>search(initial),0);
     return ()=>{window.clearTimeout(start);active.current?.abort();};
   },[initial]);
+  function toggleModel(checked:boolean) {
+    setAllowModel(checked);
+    try{if(checked)localStorage.setItem(CAMPUS_MODEL_KEY,"1");else localStorage.removeItem(CAMPUS_MODEL_KEY);}catch{}
+  }
   function read(urls:string[],preview=false) {
     if(!results || loading)return;
+    const canUseModel=modelAvailable && results.allowExternalModel===true;
     const question=query.trim()||searched||results.results.find(s=>s.url===urls[0])?.title||"校内资料";
-    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls});
+    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview && canUseModel && allowModel ? {useModel:true} : {})});
     if(!input.success){setError("请输入 300 字以内的问题，并选择 1 至 4 份资料。");return;}
     void request("read",input.data,raw=>{
       const brief=Brief.parse(raw);
@@ -59,7 +68,7 @@ export function CampusDialog({initial,onClose,onOpen,onPreview}:{
   return <Dialog open fullScreen={mobile} fullWidth maxWidth="sm" onClose={onClose} aria-labelledby="local-title">
     <DialogTitle id="local-title">校内资料</DialogTitle>
     <DialogContent dividers>
-      <Stack spacing={1.5} sx={{pt:1}}>
+      <Stack spacing={1.5} sx={{pt:1.5}}>
         <Box component="form" onSubmit={e=>{e.preventDefault();search(query);}}>
           <Stack direction="row" spacing={1} sx={{alignItems:"flex-start"}}>
             <TextField size="small" fullWidth label="检索校内资料" autoFocus value={query} onChange={e=>setQuery(e.target.value)}
@@ -69,33 +78,45 @@ export function CampusDialog({initial,onClose,onOpen,onPreview}:{
           </Stack>
         </Box>
         <Typography component="p" variant="caption" sx={{color:"text.secondary"}}>
-          USTC-Know 本机快照{results?" · "+results.count+" 份公开资料":""}。仅在本机检索，不调用外部模型。
+          {results && results.allowExternalModel!==true
+            ? `USTC-Know 本机快照 · ${results.count} 份公开资料。当前历史校内语料仅获本机检索授权，检索与原文摘录均在本机完成，不发给外部模型。`
+            : modelAvailable && results?.allowExternalModel===true
+              ? `USTC-Know 本机快照 · ${results.count} 份公开资料。检索与默认摘录均在本机完成；勾选下方授权后，可用已配置模型整理回答并定位原文。`
+              : `USTC-Know 本机快照${results?" · "+results.count+" 份公开资料":""}。检索与原文摘录均在本机完成，不发给外部模型。`}
         </Typography>
+        {modelAvailable && results?.allowExternalModel===true && <FormControlLabel sx={{m:0,alignItems:"flex-start"}}
+          control={<Checkbox size="small" sx={{p:0.5,mt:"-2px"}} checked={allowModel} disabled={loading}
+            onChange={e=>toggleModel(e.target.checked)}/>}
+          label={<Typography variant="caption" color="text.secondary" sx={{display:"block"}}>
+            允许将所选校内公开快照（每份前 16,000 字）发给已配置模型整理回答，并记住偏好
+          </Typography>}/>}
         {error && <Alert severity="warning">{error}</Alert>}
         {loading && <LinearProgress aria-label="正在读取本机索引"/>}
         {results && <>
-          <Typography variant="subtitle2" role="status">
-            {searched?"找到 "+results.total+" 份资料":"最近发布"}
-            {results.total>results.results.length?"，显示前 "+results.results.length+" 份":""}
-          </Typography>
+          <Stack direction="row" sx={{alignItems:"baseline",justifyContent:"space-between",gap:1}}>
+            <Typography variant="subtitle2" role="status">
+              {searched?"找到 "+results.total+" 份资料":"最近发布"}
+              {results.total>results.results.length?"，显示前 "+results.results.length+" 份":""}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">已选 {selected.length} / 4</Typography>
+          </Stack>
           {!results.total && <Typography variant="body2">本机快照中没有匹配项。可缩短关键词，或到学校官网核对。</Typography>}
-          <Box>
+          {results.results.length>0 && <SelectableDocumentList maxHeight={mobile?"none":"min(48vh,420px)"}>
             {results.results.map(r=>{
               const checked=selected.includes(r.url);
-              return <Stack key={r.providerResultId} direction="row" className="document-row">
-                <Checkbox checked={checked} disabled={loading||(!checked&&selected.length>=4)}
-                  slotProps={{input:{"aria-label":"选择 "+r.title}}}
-                  onChange={()=>setSelected(checked?selected.filter(v=>v!==r.url):[...selected,r.url])}/>
-                <ListItemButton className="document-title" disabled={loading} aria-label={"查看原文 "+r.title}
-                  onClick={()=>read([r.url],true)}>
-                  <span>{r.title}</span>
-                  <span className="row-hint">{r.author}　{r.publishedAt??"发布日期未知"}</span>
-                </ListItemButton>
-                <Button size="small" color="secondary" sx={{flexShrink:0,minWidth:44}} disabled={loading} aria-label={"分析 "+r.title}
-                  onClick={()=>read([r.url])}>分析</Button>
-              </Stack>;
+              return <SelectableDocumentRow
+                key={r.providerResultId}
+                checked={checked}
+                disabled={loading||(!checked&&selected.length>=4)}
+                onToggle={()=>setSelected(checked?selected.filter(v=>v!==r.url):[...selected,r.url])}
+                title={r.title}
+                meta={r.author}
+                date={r.publishedAt??"发布日期未知"}
+                actions={<Button size="small" color="inherit" className="row-secondary-action" disabled={loading}
+                  aria-label={"分析 "+r.title} onClick={()=>read([r.url])}>分析</Button>}
+              />;
             })}
-          </Box>
+          </SelectableDocumentList>}
         </>}
       </Stack>
     </DialogContent>

@@ -17,7 +17,7 @@ import { CHECKPOINT_KEY, restoreCheckpoint, createCheckpoint } from "./workspace
 import { BriefReader } from "./BriefReader";
 import { useBrief } from "./useBrief";
 import { OpportunityDialog } from "./OpportunityWorkspace";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -41,7 +41,7 @@ import { useTheme } from "@mui/material/styles";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import type { DiscoveryCheckpoint } from "./workspace-checkpoint";
-import { hasWork, savedTitle } from "./WorkspaceControls";
+import { hasWork, savedTitle, type SavedCheckpoint } from "./WorkspaceControls";
 import { ComparisonDialog, useComparison } from "./ComparisonWorkspace";
 import { RequirementDetails, useRequirementWorkspace } from "./RequirementWorkspace";
 import { SourceAnalysisDialog, type SelectedSource } from "./SourceAnalysis";
@@ -85,22 +85,25 @@ function isSearchDiscoveryResponse(value: unknown): value is SearchDiscoveryResp
 
 export default function App() {
   const projects=useProjects();
-  return <Workspace key={projects.active.id} projects={projects}/>;
+  return <Workspace key={projects.active.key} projects={projects}/>;
 }
 
 function Workspace({projects}: {projects:Projects}) {
   const project=projects.current;
   const initial=projects.active.initial;
   const [investigation,setInvestigation]=useState<Investigation|undefined>(initial?.investigation);
+  const [restoreEpoch,setRestoreEpoch]=useState(0);
   const [researching,setResearching]=useState(false);
   const taskActions=useRef<HTMLDivElement>(null);
   const [editingProject,setEditingProject]=useState(false);
   const historyReady=useRef(false);
+  const restoring=useRef(Boolean(initial));
   const lastWrite=useRef("");
   const savedProgress=localKey(CHECKPOINT_KEY,project.id);
   const muiTheme = useTheme();
   const isMobile = useMediaQuery(muiTheme.breakpoints.down("lg"));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  useEffect(() => { if (isMobile) setMobileNavOpen(false); }, [isMobile]);
   const trigger=useRef<HTMLButtonElement>(null);
   const [sourcesVisible, setSourcesVisible] = useState(false);
   const [navVisible,setNavVisible] = useState(true);
@@ -115,19 +118,30 @@ function Workspace({projects}: {projects:Projects}) {
   const activeBatch = useRef<AbortController | null>(null);
   const [composer, setComposer] = useState("");
   const [campusAvailable,setCampusAvailable]=useState(false);
+  const [modelAvailable,setModelAvailable]=useState(false);
   const [campus,setCampus]=useState<string|null>(null);
   const [canImport,setCanImport]=useState(false);
   const [fileQuery,setFileQuery]=useState<string|null>(null);
   useEffect(()=>{
     const ctl=new AbortController();
     void fetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
-      if(!ctl.signal.aborted){setCampusAvailable(data.campusAvailable===true);setCanImport(data.fileImport===true);}
+      if(!ctl.signal.aborted){setCampusAvailable(data.campusAvailable===true);setCanImport(data.fileImport===true);setModelAvailable(data.modelConfigured===true);}
     }).catch(()=>{});
     return ()=>ctl.abort();
   },[]);
   const requirements = useRequirementWorkspace();
   const comparison = useComparison();
-  const brief=useBrief(comparison,requirements,project.id);
+  const extraEvidence=useMemo(()=>{
+    const map=new Map<string,import("./domain").Evidence[]>();
+    for (const item of batchResults) {
+      const id=item.source?.sourceVersionId;
+      if (!id || !item.extraction?.proposals.length) continue;
+      const ev=item.extraction.proposals.flatMap(p=>p.evidence);
+      if (ev.length) map.set(id,[...(map.get(id)??[]),...ev]);
+    }
+    return map;
+  },[batchResults]);
+  const brief=useBrief(comparison,requirements,project.id,extraEvidence);
   const reveal=(tab:ContextTab)=>{
     setContextTab(tab);
     if((tab==="comparison" || tab==="sources") && !comparison.sources.length && !comparison.refreshing) void comparison.refresh();
@@ -181,22 +195,35 @@ function Workspace({projects}: {projects:Projects}) {
     projects.open(task);
   }
 
-  const restoreWorkspaceView = (goal:string,discovery?:DiscoveryCheckpoint,hasComparison=false) => {
-    activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
+  const restoreCheckpointRecord = (saved: SavedCheckpoint) => {
+    activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false); setResearching(false);
     setSelectedSource(null);
     setSourceDialog("");
-    setSearchState(discovery?.results.length ? "success" : "idle");
-    setSearchResults(discovery?.results??[]);
-
-    setSearchMeta(discovery?.meta??null);
-    setSelectedSearchIds(discovery?.selected??[]);
-    setBatchResults(discovery?.acquired??[]); setBatchError("");
-    const title=goal.split("\n")[0] || discovery?.meta?.queries[0]?.query;
+    setSearchConfirmOpen(false);
+    setPendingSearchQuery("");
+    setStudy(null);
+    setCampus(null);
+    setFileQuery(null);
+    brief.reset();
+    setInvestigation(undefined);
+    setRestoreEpoch(n=>n+1);
+    requirements.restore(saved.requirement);
+    comparison.restore(saved.comparison);
+    const restoredDiscovery=saved.discovery;
+    const hasComparison=!!saved.comparison.results.length||!!saved.comparison.opportunity;
+    setSearchState(restoredDiscovery?.results.length ? "success" : "idle");
+    setSearchResults(restoredDiscovery?.results??[]);
+    setSearchMeta(restoredDiscovery?.meta??null);
+    setSelectedSearchIds(restoredDiscovery?.selected??[]);
+    setBatchResults(restoredDiscovery?.acquired??[]); setBatchError("");
+    const title=savedTitle(saved);
+    // Detach task identity so restoring a checkpoint never keeps Task A's title or overwrites Task A's saved history.
+    projects.detach();
     setMessages(title ? [{id:Date.now(),role:"user",content:title},{id:Date.now()+1,role:"assistant",task:true,
-      content:discovery?"已恢复上次选择，检索结果尚未刷新。":"已恢复上次保存的进度。"}] : []);
+      content:restoredDiscovery?"已恢复上次选择，检索结果尚未刷新。":"已恢复上次保存的进度。"}] : []);
     setComposer("");
-    setContextTab(discovery && !hasComparison ? "sources" : "comparison");
-    setSourcesVisible(!isMobile||hasComparison||!discovery);
+    setContextTab(restoredDiscovery && !hasComparison ? "sources" : "comparison");
+    setSourcesVisible(!isMobile||hasComparison||!restoredDiscovery);
   };
 
   const discovery:DiscoveryCheckpoint={results:searchResults,selected:selectedSearchIds,meta:searchMeta,
@@ -222,7 +249,14 @@ function Workspace({projects}: {projects:Projects}) {
     historyReady.current=true;
   },[]);
   useEffect(()=>{
-    if(!historyReady.current||!project.keepHistory||state===lastWrite.current||searchState==="loading")return;
+    if(!historyReady.current)return;
+    if(restoring.current){
+      // First render after async restore populates state; sync baseline without overwriting task timestamp.
+      lastWrite.current=state;
+      restoring.current=false;
+      return;
+    }
+    if(!project.keepHistory||state===lastWrite.current||searchState==="loading")return;
     if(!messages.length && !requirements.text && !brief.dirty && !brief.active && !searchResults.length)return;
     lastWrite.current=state;
     try {
@@ -233,7 +267,7 @@ function Workspace({projects}: {projects:Projects}) {
       projects.remember({id:projects.active.id,projectId:project.id,title:title.slice(0,128),updated:checkpoint.savedAt,
         messages,checkpoint,...(investigation?{investigation}:{}),...(brief.active?{artifactId:brief.active.id}:{}),...(brief.dirty&&brief.active?{draft:brief.active}:{})});
     } catch { projects.reportError("当前进度未能写入历史，请先保存成果。"); }
-  },[state,project.keepHistory,requirements.loading,searchState]);
+  },[state,project.keepHistory,requirements.loading,searchState,projects.active.id]);
 
   useEffect(()=>{
     if((messages.length>1||researching) && !searchResults.length && !brief.open)taskActions.current?.scrollIntoView({block:"nearest"});
@@ -252,7 +286,10 @@ function Workspace({projects}: {projects:Projects}) {
     const goal = (input ?? composer).trim();
     if (!goal || goal.length > 8000 || requirements.loading || comparison.loading) return;
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
-    // Explicit task start; do not submit a live web search containing personal constraints.
+    // Explicit task start; clear any prior task brief and deep research so old actions never bleed into the new conversation.
+    brief.reset();
+    setInvestigation(undefined);
+    setRestoreEpoch(n=>n+1);
     setSelectedSource(null);setSourcesVisible(false);
     void converse(goal,[]);
     void comparison.refresh();
@@ -260,8 +297,6 @@ function Workspace({projects}: {projects:Projects}) {
 
   const openRequirements = () => {
     requirements.showDetails(composer.trim() || undefined);
-    setContextTab("requirements");
-    setSourcesVisible(true);
   };
 
   const requestSearchConfirmation = (input?: string,withCriteria=true) => {
@@ -438,7 +473,7 @@ function Workspace({projects}: {projects:Projects}) {
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
     discovery={discovery}
-    onRestoreWorkspace={restoreWorkspaceView}/>;
+    onRestoreWorkspace={restoreCheckpointRecord}/>;
   const questionBox=<Composer history={project.keepHistory} sharing={project.useForChat} home={home} value={composer} inputRef={composerRef} onChange={setComposer}
     onCampus={campusAvailable?()=>setCampus(composer.trim()):undefined} onSubmit={sendMessage} onRead={()=>readSources()} onSearch={()=>requestSearchConfirmation()} onClarify={openRequirements}
     busy={requirements.loading||comparison.loading||researching} searching={searchState==="loading"||researching}/>;
@@ -462,6 +497,7 @@ function Workspace({projects}: {projects:Projects}) {
             <IconButton aria-label="打开导航" onClick={()=>isMobile?setMobileNavOpen(true):setNavVisible(true)}>
               <MenuRounded fontSize="small"/>
             </IconButton>
+            <BrandMark size={20}/>
             <Typography component="span" sx={{fontWeight:600,fontSize:15}}>Campus Lumen</Typography>
           </>}
           <Box sx={{flex:1}}/>
@@ -502,29 +538,31 @@ function Workspace({projects}: {projects:Projects}) {
                     <Button size="small" onClick={requirements.cancel}>停止分析</Button>
                   </Stack>}
                   {requirements.proposal && <Box>
-                    {(!showPanel || contextTab!=="requirements" || !plan) && <Typography variant="h4" component="h1">{requirements.proposal.goal}</Typography>}
+                    <Typography variant="h4" component="h1">{requirements.proposal.goal}</Typography>
                     {plan && <Typography variant="body2" sx={{mt:0.75,color:"text.secondary"}}>{plan.approach}</Typography>}
                   </Box>}
                   {requirements.error && <Alert severity="info">{requirements.error}</Alert>}
                   {!!requirements.pending.length && (!showPanel || contextTab!=="requirements") &&
-                    <Button sx={{textAlign:"left",alignSelf:"flex-start",p:0}} onClick={()=>requirements.showDetails()}>
-                      {requirements.pending[0]}　补充回答
-                    </Button>}
+                    <Stack direction="row" useFlexGap sx={{alignItems:"baseline",flexWrap:"wrap",gap:1}}>
+                      <Typography variant="body2" color="text.secondary">{requirements.pending[0]}</Typography>
+                      <Button size="small" sx={{minHeight:26,minWidth:0,px:0.75,py:0}} onClick={()=>requirements.showDetails()}>补充回答</Button>
+                    </Stack>}
                 </Stack>}
                 <Stack className="task-options" direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
                   {showPlan && <>
-                    <Button variant="outlined" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
+                    <Button variant="outlined" color="inherit" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
                       onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>核对检索词</Button>
-                    <Button size="small" color="inherit" onClick={()=>readSources()} disabled={comparison.refreshing}>
+                    <Button variant="outlined" size="small" color="inherit" onClick={()=>readSources()} disabled={comparison.refreshing}>
                       {comparison.refreshing?"读取资料库…":"公开资料："+comparison.sources.length+" 份"}
                     </Button>
-                    {(!showPanel || contextTab!=="requirements") && <Button size="small" color="inherit" onClick={()=>reveal("requirements")}>
+                    {(!showPanel || contextTab!=="requirements") && <Button variant="outlined" size="small" color="inherit" onClick={()=>reveal("requirements")}>
                       {activeCriteria.length?"查看筛选条件":"确认需求"}
                     </Button>}
                     {(requirements.confirmed.some(r=>r.importance!=="unresolved")||plan?.format==="comparison") &&
-                      <Button size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
+                      <Button variant="outlined" size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
                   </>}
                   {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
+                    key={restoreEpoch}
                     requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
                     profile={project.useForChat?profileText(project):""}
                     onReady={b=>{
@@ -559,16 +597,16 @@ function Workspace({projects}: {projects:Projects}) {
       </Box>
 
       {isMobile && <Drawer anchor="right" open={showDrawer} onClose={closePanel}
-        slotProps={{paper:{"aria-label":"工作区",sx:{width:"min(392px,100vw)"}}}}>
+        slotProps={{paper:{"aria-label":"工作区",sx:{width:{xs:"100%",sm:"min(392px,100%)"},maxWidth:"100%",overflowX:"hidden"}}}}>
         {workspace}
       </Drawer>}
-      <RequirementDetails workspace={requirements}/>
+      <RequirementDetails workspace={requirements} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
       {editingProject && <ProjectDialog projects={projects} requirements={requirements} onClose={()=>setEditingProject(false)}/>}
 
-      {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery}
+      {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery} modelAvailable={modelAvailable}
         onClose={()=>setFileQuery(null)} onPreview={setSelectedSource}
         onReady={result=>{if(brief.show(result,true)){setFileQuery(null);setComposer("");}}}/>}
-      {campus!==null && <CampusDialog initial={campus} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
+      {campus!==null && <CampusDialog initial={campus} modelAvailable={modelAvailable} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
         onOpen={result=>{if(brief.show(result,true)){setCampus(null);setComposer("");}}}/>}
       {study && <StudyDialog initial={study} sources={comparison.sources} refreshing={comparison.refreshing}
         failed={!!comparison.error && !comparison.sources.length} onRefresh={()=>void comparison.refresh()}
@@ -658,10 +696,7 @@ function Workspace({projects}: {projects:Projects}) {
               <Typography>{savedTitle(recent)}</Typography>
               {(hasWork(requirements,comparison)||searchResults.length>0) &&
                 <Alert severity="warning">继续后将替换当前任务和未保存的修改。</Alert>}
-              <Button variant="contained" onClick={()=>{
-                requirements.restore(recent.requirement);comparison.restore(recent.comparison);
-                restoreWorkspaceView(recent.requirement.text,recent.discovery,!!recent.comparison.results.length||!!recent.comparison.opportunity);
-              }}>继续上次保存的任务</Button>
+              <Button variant="contained" onClick={()=>restoreCheckpointRecord(recent)}>继续上次保存的任务</Button>
             </> : !projects.tasks.length && <Typography>这个项目还没有保存的对话。</Typography>}
             <Button onClick={()=>{setSourceDialog("");reveal("artifacts");}}>查看已保存的成果</Button>
           </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>

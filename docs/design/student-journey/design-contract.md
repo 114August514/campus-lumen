@@ -178,3 +178,42 @@ button. A proposed query has a separate 核对检索词 action. Preserve a
 visible focus ring and keep warnings, outbound scope and limits beside
 the relevant decision. Use plain replies without a greeting or a second
 copy of the plan. Project files and campus matches use flat document rows.
+
+## Unified document-selection and palette discipline
+
+Observed across CampusDialog, ProjectFiles, StudyDialog, SourceAnalysis,
+ProjectDialog, ComparisonDialog and BriefReader during defense review:
+mixed row click semantics (checking vs opening preview) caused accidental
+previews, and comparison headers were stretched by inline warning alerts.
+
+- **One selectable-row contract**: Every document list with a leading
+  checkbox (`StudyDialog`, `CampusDialog`, `ProjectFiles`, `SourceRows`)
+  uses one shared flat `SelectableDocumentRow` pattern separated by
+  `1px` hairline dividers (`#E3E7ED`). Clicking anywhere on the checkbox,
+  title or metadata toggles selection with pale blue (`#EDF4FF`).
+  Secondary actions (`预览`, `分析`, overflow menu, remove) sit in a
+  trailing slot so selection never opens an unintended preview modal.
+- **Strict palette & restraint (`DESIGN.md` §2 & §9)**: Use only
+  `#FFFFFF`, `#F7F8FA`, `#1C2331`, `#596575`, `#E3E7ED`, `#075DC5` and
+  `#EDF4FF`, reserving `success.main` / `warning.main` / `error.main`
+  strictly for concise status text and small indicators. No custom
+  colored fill banners, repeated chip rows or outer box frames around
+  ordinary sections.
+- **Comparison clarity**: Comparison headers carry only candidate
+  identity, nowrap metadata and a concise text link to any risk notice.
+  Full warnings sit in a quiet `#F7F8FA` collapsible region above the
+  sticky matrix, keeping the matrix above the fold.
+- **Home composer & starter grid (Perplexity / Claude / Morphic ref)**:
+  - *Keep*: Single-row composer footer from 320 px upward (compact horizontal
+    action strip beside the right-anchored send button, never wrapping the
+    send button onto a second row); balanced 3-column horizontal starter grid
+    matching the 680 px composer width on desktop (`12 px` gutter, `16 px`
+    card inset, `32 px` top / `12 px` bottom heading rhythm, equal-height
+    aligned bottom hint baselines) collapsing to 1 column on narrow mobile.
+  - *Change*: Ground all 3 starters in real student tasks (`校内问答` /
+    `资料整理` / `机会探索`) with Campus Lumen's quiet `#FFFFFF` / `#F7F8FA`
+    / `#E3E7ED` palette and outline icons; ensure external CSS overrides beat
+    MUI Emotion specificity (`(0,2,0)`) and verify computed geometry in
+    Chromium.
+  - *Do not copy*: Colorful category pills, sparkle/AI icons, drop shadows,
+    gradients or marketing slogans.

@@ -83,4 +83,81 @@ test("a missing campus provider does not trigger a web fallback, and a silent do
   expect(b.reading!.answer.passages).toHaveLength(0);
   expect(b.reading!.answer.unanswered[0]).toContain("未找到");
   expect(calls()).toBe(0);
+  const partial=fixture({coverage:"partial"});
+  const pb=Brief.parse(await (await partial.post("campus/read",selection)).json());
+  expect(pb.reading!.answer.passages).toHaveLength(1);
+  expect(pb.reading!.answer.unanswered[0]).toContain("部分相关原句");
+});
+
+test("campus corpus with allowExternalModel=false never invokes external model even if useModel=true is sent",async()=>{
+  const versions=new Map<string,Capture>();
+  const campus=new CampusProvider(async job=>({
+    snapshot,count:1,total:1,allowExternalModel:false,items:[job.action==="search"?item:{...item,evidence:[evidence]}],
+  }),{
+    get:async id=>versions.get(id)??null,
+    save:async c=>{versions.set(c.version.id,c);return {created:true};},
+  });
+  let modelCalls=0;
+  const app=createApp({campus,researcher:async()=>{
+    modelCalls++;
+    return {passages:[{text:"不应被调用。",citations:[{document:"D1",quote}]}],unanswered:[]};
+  }});
+  const searchRes=await (await app.request("/api/campus/search",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({query})})).json() as {allowExternalModel?:boolean};
+  expect(searchRes.allowExternalModel).toBe(false);
+
+  const readRes=await app.request("/api/campus/read",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({...selection,useModel:true})});
+  expect(readRes.status).toBe(200);
+  const brief=Brief.parse(await readRes.json());
+  expect(modelCalls).toBe(0);
+  expect(brief.reading!.format).toBe("digest");
+  expect(brief.reading!.processing).toBe("local-only");
+  expect(briefMarkdown(brief)).toContain("仅在本机处理，未调用外部模型");
+});
+
+test("campus read uses configured model only when both corpus and user authorize it, and records fallback/timeout truthfully",async()=>{
+  const versions=new Map<string,Capture>();
+  const campus=new CampusProvider(async job=>({
+    snapshot,count:1,total:1,allowExternalModel:true,items:[job.action==="search"?item:{...item,evidence:[evidence]}],
+  }),{
+    get:async id=>versions.get(id)??null,
+    save:async c=>{versions.set(c.version.id,c);return {created:true};},
+  });
+  let modelCalls=0;
+  const app=createApp({campus,researcher:async()=>{
+    modelCalls++;
+    return {passages:[{text:"可以直接前往办事窗口办理。",citations:[{document:"D1",quote}]}],unanswered:[]};
+  }});
+  const r=await app.request("/api/campus/read",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({...selection,useModel:true})});
+  expect(r.status).toBe(200);
+  const brief=Brief.parse(await r.json());
+  expect(modelCalls).toBe(1);
+  expect(brief.reading!.format).toBe("answer");
+  expect(brief.reading!.processing).toBe("model-assisted");
+  expect(brief.reading!.answer.passages[0]!.text).toContain("办事窗口");
+  expect(briefMarkdown(brief)).toContain("已授权并由模型依据");
+  expect(briefMarkdown(brief)).not.toContain("未调用外部模型");
+
+  const failing=createApp({campus,researcher:async()=>{throw new Error("model down");}});
+  const r2=await failing.request("/api/campus/read",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({...selection,useModel:true})});
+  expect(r2.status).toBe(200);
+  const fallback=Brief.parse(await r2.json());
+  expect(fallback.reading!.format).toBe("digest");
+  expect(fallback.reading!.processing).toBe("model-fallback-local");
+  expect(fallback.reading!.answer.passages[0]!.text).toBe(quote);
+  expect(briefMarkdown(fallback)).toContain("失败后已回退至本机原文摘录");
+  expect(briefMarkdown(fallback)).not.toContain("仅在本机处理");
+
+  const timeoutErr=new Error("timed out");
+  timeoutErr.name="TimeoutError";
+  const timedOut=createApp({campus,researcher:async()=>{throw timeoutErr;}});
+  const r3=await timedOut.request("/api/campus/read",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({...selection,useModel:true})});
+  expect(r3.status).toBe(200);
+  const timeoutBrief=Brief.parse(await r3.json());
+  expect(timeoutBrief.reading!.processing).toBe("model-timeout-fallback-local");
+  expect(briefMarkdown(timeoutBrief)).toContain("无法确认上游是否已接收");
 });

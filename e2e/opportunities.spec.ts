@@ -235,6 +235,7 @@ test("updating a comparison during an outage keeps the old warning and allows re
   for (const n of [1,2]) {
     if (n===2) await add("有补助");
     await panel.getByRole("button",{name:"开始候选比较"}).click();
+    await dialog.getByRole("button",{name:/查看 .* 项风险提示/}).click();
     await expect(dialog.getByText("原先的期次提示")).toBeVisible();
     if (n===2) await expect(dialog.getByText(/本次评估未完成/)).toBeVisible();
     await dialog.getByRole("button",{name:"关闭",exact:true}).click();

@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, ListItemButton, MenuItem, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
+import {Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton, ListItemButton, MenuItem, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
 import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 import type {Projects} from "./useProjects";
 import {makeProject, type Project, type Task} from "./projects";
@@ -49,38 +49,50 @@ export function ProjectDialog({projects:p,requirements:w,onClose}:{
   return <Dialog open fullWidth fullScreen={mobile} maxWidth="sm" onClose={onClose} aria-labelledby="project-editor">
     <DialogTitle id="project-editor">项目与个人资料</DialogTitle>
     <DialogContent dividers>
-      <Stack spacing={2} sx={{pt:1}}>
-        <TextField select fullWidth label="切换或新建项目" size="small" value={fresh?"new":draft.id}
-          onChange={e=>choose(p.items.find(v=>v.id===e.target.value)??makeProject(""))}>
-          {p.items.map(v=><MenuItem key={v.id} value={v.id}>{v.name}</MenuItem>)}
-          <MenuItem value="new">新建项目</MenuItem>
-        </TextField>
-        <TextField size="small" label="项目名称" value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}
-          slotProps={{htmlInput:{maxLength:60}}}/>
-        <TextField label="我的背景" size="small" multiline minRows={2} value={draft.background}
-          placeholder="例如，中科大计算机专业大二学生" onChange={e=>setDraft({...draft,background:e.target.value})}
-          slotProps={{htmlInput:{maxLength:1500}}}/>
-        <TextField size="small" label="长期偏好" multiline minRows={2} value={draft.preferences}
-          placeholder="例如，优先看学校官网，比较时列出时间和经费" onChange={e=>setDraft({...draft,preferences:e.target.value})}
-          slotProps={{htmlInput:{maxLength:1500}}}/>
-        {(canFill||draft.background||draft.preferences) && <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap"}}>
-          {canFill && <Button size="small"
-            onClick={()=>setDraft({...draft,background:w.profile.slice(0,1500),preferences:w.confirmed.filter(r=>r.importance==="soft").map(r=>r.description).join("\n").slice(0,1500)})}>从本次需求填入</Button>}
-          {(draft.background||draft.preferences) && <Button color="inherit" size="small"
-            onClick={()=>setDraft({...draft,background:"",preferences:"",useForChat:false})}>清空背景与偏好</Button>}
-        </Stack>}
-        <Box>
-          <FormControlLabel sx={{display:"flex"}} control={<Checkbox checked={draft.useForChat} onChange={e=>setDraft({...draft,useForChat:e.target.checked})}/>}
-            label="在本项目对话中，将背景和偏好一并发给模型"/>
-          <FormControlLabel sx={{display:"flex"}} control={<Checkbox checked={draft.keepHistory} onChange={e=>setDraft({...draft,keepHistory:e.target.checked})}/>}
-            label="在此浏览器保存本项目的对话和进度"/>
-          <Typography component="p" variant="caption" sx={{color:"text.secondary",mt:0.5}}>
-            背景和偏好不会自动发给网页搜索服务。修改从下次提问生效，已有对话和成果需单独删除。
-          </Typography>
-        </Box>
-        <TextField label="关注主题" size="small" multiline minRows={2} value={interests}
-          placeholder={"大学生研究计划\n暑期学校"} onChange={e=>setInterests(e.target.value)}
-          helperText="每行一个，最多 5 个。保存后在首页显示匹配的校内资料，仅在本机查找。"/>
+      <Stack spacing={2} sx={{pt:0.5}}>
+        <Stack spacing={1.5}>
+          <Typography variant="subtitle2" component="h2">项目信息</Typography>
+          <TextField select fullWidth label="切换或新建项目" size="small" value={fresh?"new":draft.id}
+            onChange={e=>choose(p.items.find(v=>v.id===e.target.value)??makeProject(""))}>
+            {p.items.map(v=><MenuItem key={v.id} value={v.id}>{v.name}</MenuItem>)}
+            <MenuItem value="new">新建项目</MenuItem>
+          </TextField>
+          <TextField size="small" label="项目名称" value={draft.name}
+            onChange={e=>setDraft({...draft,name:e.target.value})}
+            slotProps={{htmlInput:{maxLength:60}}}/>
+        </Stack>
+        <Divider/>
+        <Stack spacing={1.5}>
+          <Typography variant="subtitle2" component="h2">个人背景与长期偏好</Typography>
+          <TextField label="我的背景" size="small" multiline minRows={2} value={draft.background}
+            placeholder="例如，中科大计算机专业大二学生" onChange={e=>setDraft({...draft,background:e.target.value})}
+            slotProps={{htmlInput:{maxLength:1500}}}/>
+          <TextField size="small" label="长期偏好" multiline minRows={2} value={draft.preferences}
+            placeholder="例如，优先看学校官网，比较时列出时间和经费" onChange={e=>setDraft({...draft,preferences:e.target.value})}
+            slotProps={{htmlInput:{maxLength:1500}}}/>
+          {(canFill||draft.background||draft.preferences) && <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap"}}>
+            {canFill && <Button size="small" variant="outlined"
+              onClick={()=>setDraft({...draft,background:w.profile.slice(0,1500),preferences:w.confirmed.filter(r=>r.importance==="soft").map(r=>r.description).join("\n").slice(0,1500)})}>从本次需求填入</Button>}
+            {(draft.background||draft.preferences) && <Button color="inherit" size="small"
+              onClick={()=>setDraft({...draft,background:"",preferences:"",useForChat:false})}>清空背景与偏好</Button>}
+          </Stack>}
+        </Stack>
+        <Divider/>
+        <Stack spacing={1.5}>
+          <Typography variant="subtitle2" component="h2">授权与关注主题</Typography>
+          <Box>
+            <FormControlLabel sx={{display:"flex"}} control={<Checkbox checked={draft.useForChat} onChange={e=>setDraft({...draft,useForChat:e.target.checked})}/>}
+              label="在本项目对话中，将背景和偏好一并发给模型"/>
+            <FormControlLabel sx={{display:"flex"}} control={<Checkbox checked={draft.keepHistory} onChange={e=>setDraft({...draft,keepHistory:e.target.checked})}/>}
+              label="在此浏览器保存本项目的对话和进度"/>
+            <Typography component="p" variant="caption" sx={{color:"text.secondary",mt:0.5}}>
+              背景和偏好不会自动发给网页搜索服务。修改从下次提问生效，已有对话和成果需单独删除。
+            </Typography>
+          </Box>
+          <TextField label="关注主题" size="small" multiline minRows={2} value={interests}
+            placeholder={"大学生研究计划\n暑期学校"} onChange={e=>setInterests(e.target.value)}
+            helperText="每行一个，最多 5 个。保存后在首页显示匹配的校内资料，仅在本机查找。"/>
+        </Stack>
         {error && <Alert severity="warning">{error}</Alert>}
       </Stack>
     </DialogContent>

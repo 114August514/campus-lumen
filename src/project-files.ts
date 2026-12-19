@@ -8,8 +8,10 @@ export const ProjectFile=z.object({
 export type ProjectFile=z.infer<typeof ProjectFile>;
 export const FileQuestion=z.object({
   question:z.string().trim().min(1).max(300),files:ProjectFile.array().min(1).max(4),
+  useModel:z.boolean().optional(),
 }).strict().refine(r=>new Set(r.files.map(f=>f.versionId)).size===r.files.length);
 export const fileKey=(id:string)=>"campus-lumen.files.v1."+id;
+export const fileModelKey=(id:string)=>"campus-lumen.files-model.v1."+id;
 export function localFiles(id:string) {
   return ProjectFile.array().parse(JSON.parse(localStorage.getItem(fileKey(id))??"[]"));
 }

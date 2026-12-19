@@ -1,6 +1,7 @@
 import {fileOrigin} from "./project-files";
 import { CampusProvenance } from "./campus";
 import { z } from "zod";
+import { COMPARISON_TEXT_LIMIT } from "./ai/comparison";
 import { CandidateSource, type CandidateComparison } from "./comparison";
 import { Evidence, Requirement } from "./domain";
 import { aggregateStatus, AssessmentTarget, candidatesFor, Citation, evidenceOf, MatchStatus,
@@ -46,18 +47,37 @@ export type Synthesis=z.infer<typeof Synthesis>;
 
 export const ReadingFormat=z.enum(["answer","digest","checklist"]);
 export const readingTitles={answer:"问题答复",digest:"资料要点",checklist:"操作清单"} as const;
+export const ReadingProcessing=z.enum([
+  "local-only",
+  "model-assisted",
+  "model-fallback-local",
+  "model-timeout-fallback-local",
+]);
+export type ReadingProcessing=z.infer<typeof ReadingProcessing>;
+
+export const BriefTurn=z.object({
+  question:z.string().max(1200),
+  answer:Answer,
+  sourceScope:z.array(z.string().min(1).max(128)).max(16).optional(),
+});
 
 export const Brief=z.object({
   id:z.uuid(),createdAt:z.iso.datetime(),mode:z.enum(["source","opportunity","reading"]),
   investigation:z.object({
     queries:z.array(z.string().max(300)).min(1).max(2),gaps:z.array(z.string()).max(5),
   }).strict().optional(),
-  reading:z.object({format:ReadingFormat,answer:Answer,files:z.literal(true).optional(),campus:CampusProvenance.optional()}).optional(),
+  reading:z.object({
+    format:ReadingFormat,
+    answer:Answer,
+    files:z.literal(true).optional(),
+    campus:CampusProvenance.optional(),
+    processing:ReadingProcessing.optional(),
+  }).optional(),
   synthesis:Synthesis.optional(),
   goal:z.string().max(8000),requirements:z.array(confirmed).max(12),
   choices:z.array(Choice).min(1).max(4),
   openQuestions:z.array(z.string()).default([]),completed:z.array(z.int().nonnegative()).default([]),
-  note:z.string().max(4000),turns:z.array(z.object({question:z.string().max(1200),answer:Answer})).max(30),
+  note:z.string().max(4000),turns:z.array(BriefTurn).max(30),
 }).refine(b=>(b.mode==="reading" ? !!b.reading && (!b.reading.campus || b.reading.campus.documents.length===b.choices.length) && !b.requirements.length && !b.synthesis &&
     b.choices.every(c=>c.members.length===1) &&
     new Set(b.choices.map(c=>c.members[0]!.source.versionId)).size===b.choices.length :
@@ -65,7 +85,7 @@ export const Brief=z.object({
   (!!b.reading?.files===(m.source.url===fileOrigin(m.source.versionId))) &&
   !(b.reading?.files && (b.reading.campus || b.investigation)) &&
   (b.mode==="reading" ? !!m.excerpts?.every(e=>e.sourceVersionId===m.source.versionId && e.end-e.start===e.quote.length) :
-    !m.excerpts) &&
+    !m.excerpts || (b.mode==="source" && m.excerpts.every(e=>e.sourceVersionId===m.source.versionId && e.end-e.start===e.quote.length))) &&
   (!m.target || (b.mode==="opportunity" && m.target.title.sourceVersionId===m.source.versionId)) &&
   (m.findings.length===b.requirements.length || (!m.findings.length && m.incomplete)) &&
   m.findings.every(f=>f.evidence.every(e=>e.sourceVersionId===m.source.versionId && e.end-e.start===e.quote.length)))),
@@ -75,8 +95,28 @@ export function briefType(b:Brief) {
   return b.reading?.files?"项目文件摘录":b.investigation?"深度研究简报":b.reading?.campus?"校内资料摘录":b.reading ? readingTitles[b.reading.format] : "研究简报";
 }
 
-export const statusLabels={met:"可能符合",violated:"可能不符合",unknown:"待核验",conflicting:"存在冲突"};
-export const importanceLabels={hard:"硬性条件",soft:"偏好",unresolved:"尚未确定"};
+export function readingProcessingLabel(brief:Brief,sourceCount:number) {
+  const reading=brief.reading;
+  if (!reading) return "";
+  const scopeName=reading.files?"项目文件":reading.campus?"校内公开快照":"公开快照";
+  switch (reading.processing) {
+    case "local-only":
+      return `按问题摘录 ${sourceCount} 份${scopeName}，仅在本机处理，未调用外部模型。`;
+    case "model-assisted":
+      return `${brief.createdAt.slice(0,10)}　已授权并由模型依据 ${sourceCount} 份${scopeName}整理`;
+    case "model-fallback-local":
+      return `${brief.createdAt.slice(0,10)}　已尝试外部模型处理，失败后已回退至本机原文摘录（${sourceCount} 份${scopeName}）`;
+    case "model-timeout-fallback-local":
+      return `${brief.createdAt.slice(0,10)}　外部模型请求超时（无法确认上游是否已接收），已回退至本机原文摘录（${sourceCount} 份${scopeName}）`;
+    default:
+      // Legacy records lack explicit processing metadata; never infer that no external call occurred.
+      return `${brief.createdAt.slice(0,10)}　历史记录未标注处理链路，无法确认是否曾调用外部模型（${sourceCount} 份${scopeName}）`;
+  }
+}
+
+export const statusLabels={met:"可能符合",violated:"可能不符合",unknown:"待核验",conflicting:"存在冲突"} as const;
+export const statusColors={met:"success.main",violated:"error.main",conflicting:"warning.main",unknown:"text.secondary"} as const;
+export const importanceLabels={hard:"硬性条件",soft:"偏好",unresolved:"尚未确定"} as const;
 
 function makeBrief(mode:Brief["mode"],goal:string,requirements:Brief["requirements"],choices:Choice[]) {
   if (!choices.some(c=>c.members.some(m=>m.findings.length))) throw new Error("No assessed candidates");
@@ -85,12 +125,19 @@ function makeBrief(mode:Brief["mode"],goal:string,requirements:Brief["requiremen
 
 export function sourceBrief(goal:string,requirements:Brief["requirements"],results:{
   source:CandidateSource; comparison?:CandidateComparison|undefined;
-}[]) {
-  return makeBrief("source",goal,requirements,results.map(({source,comparison})=>({
-    name:source.title||source.url,
-    members:[{source,findings:comparison?.assessments??[],incomplete:!comparison ||
-      comparison.modelStatus==="unavailable" || comparison.textCoverage==="partial"}],
-  })));
+}[],extraEvidence?:Map<string,Evidence[]>) {
+  return makeBrief("source",goal,requirements,results.map(({source,comparison})=>{
+    const extras=[
+      ...(comparison?.warnings.flatMap(w=>w.evidence)??[]),
+      ...(extraEvidence?.get(source.versionId)??[]),
+    ].filter(e=>e.sourceVersionId===source.versionId && e.end-e.start===e.quote.length && e.quote.length<=800 && e.end<=COMPARISON_TEXT_LIMIT);
+    const deduped=[...new Map(extras.map(e=>[e.start+"-"+e.end,e])).values()].slice(0,16);
+    return {
+      name:source.title||source.url,
+      members:[{source,findings:comparison?.assessments??[],...(deduped.length?{excerpts:deduped}:{}),
+        incomplete:!comparison || comparison.modelStatus==="unavailable" || comparison.textCoverage==="partial"}],
+    };
+  }));
 }
 
 export function opportunityBrief(goal:string,value:OpportunityCheckpoint,run:AssessmentRun) {
@@ -127,9 +174,14 @@ const sourceContext=z.object({mode:z.literal("source"),versionId:CandidateSource
 const namedContext=z.object({mode:z.literal("opportunity"),target:AssessmentTarget}).strict();
 const Context=z.object({number:z.int().min(1).max(16),data:z.discriminatedUnion("mode",[sourceContext,namedContext])}).strict();
 export type Context=z.infer<typeof Context>;
+export const BriefHistoryTurn=z.object({
+  question:z.string().trim().min(1).max(1200),
+  answer:z.string().trim().min(1).max(2000),
+}).strict();
 export const BriefQuestion=z.object({
   question:z.string().trim().min(1).max(1200),
   contexts:z.array(Context).min(1).max(16),
+  history:z.array(BriefHistoryTurn).max(6).optional(),
 }).strict().refine(q=>new Set(q.contexts.map(c=>c.number)).size===q.contexts.length &&
   new Set(q.contexts.map(c=>c.data.mode)).size===1,"Mixed or repeated context");
 export type BriefQuestion=z.infer<typeof BriefQuestion>;
@@ -144,15 +196,34 @@ export function passages({number,data}:Context) {
   return entries.map((entry,i)=>({...entry,id:number+"."+(i+1)}));
 }
 export function briefSources(brief:Brief) {
+  const isLocalOnlyMode=Boolean(brief.reading?.campus || brief.reading?.files);
   return brief.choices.flatMap(choice=>choice.members.map(member=>({member,name:choice.name}))).map(({member,name},i)=>{
     const number=i+1;
-    const excerpts=member.excerpts??[...new Map(member.findings.flatMap(f=>f.evidence).map(e=>[e.start+"-"+e.end,e])).values()];
+    const combined=[...member.findings.flatMap(f=>f.evidence),...(member.excerpts??[])];
+    const deduped=[...new Map(combined.map(e=>[e.start+"-"+e.end,e])).values()];
+    const excerpts=(isLocalOnlyMode ? deduped : deduped.filter(e=>e.quote.length<=800 && e.end<=COMPARISON_TEXT_LIMIT)).slice(0,36);
     const context:Context|undefined=member.target ? {number,data:{mode:"opportunity",target:member.target}} :
       brief.mode!=="opportunity" && excerpts.length ? {number,data:{mode:"source",versionId:member.source.versionId,excerpts}} : undefined;
     return {member,name,number,context,quotes:context?passages(context):[]};
   });
 }
 export type BriefSource=ReturnType<typeof briefSources>[number];
+
+export function contextScope(contexts:Context[]) {
+  return [...new Set(contexts.map(c=>c.data.mode==="source"
+    ? `${c.number}:${c.data.versionId}`
+    : `${c.number}:${c.data.target.title.sourceVersionId}:${c.data.target.title.start}-${c.data.target.title.end}`))].sort();
+}
+
+export function sameContextScope(recorded:readonly string[]|undefined,current:readonly string[]) {
+  if (!recorded || recorded.length!==current.length) return false;
+  return recorded.every((value,index)=>value===current[index]);
+}
+
+export function scopedHistoryTurns(turns:Brief["turns"],contexts:Context[]) {
+  const current=contextScope(contexts);
+  return turns.filter(t=>sameContextScope(t.sourceScope,current) && validAnswer(t.answer,contexts));
+}
 
 export function referenceId(source:BriefSource,e:Evidence) {
   return source.quotes.find(q=>q.evidence.start===e.start && q.evidence.end===e.end && q.evidence.quote===e.quote)?.id;

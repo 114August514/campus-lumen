@@ -1,15 +1,18 @@
 import {localKey,DEFAULT_PROJECT} from "./projects";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Brief, opportunityBrief, sourceBrief } from "./brief";
 import { loadBriefs, removeBrief, saveBrief } from "./brief-file";
 import type { ComparisonWorkspace } from "./ComparisonWorkspace";
 import type { RequirementWorkspace } from "./RequirementWorkspace";
+import type { Evidence } from "./domain";
 import { confirmedConditions } from "./opportunity-assessment";
 import { sameInputs } from "./useOpportunityAssessment";
 
-export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace,projectId=DEFAULT_PROJECT) {
+export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace,projectId=DEFAULT_PROJECT,extraEvidence?:Map<string,Evidence[]>) {
   const store={getItem:(k:string)=>localStorage.getItem(localKey(k,projectId)),setItem:(k:string,data:string)=>localStorage.setItem(localKey(k,projectId),data)};
   const [active,setActive]=useState<Brief>();
+  const activeRef=useRef<Brief|undefined>(undefined);
+  activeRef.current=active;
   const [open,setOpen]=useState(false);
   const [library,setLibrary]=useState(()=>{
     try { return loadBriefs(store); } catch { return null; }
@@ -27,6 +30,7 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
 
   function show(brief:Brief,fresh=false) {
     if (dirty && active && brief!==active && !window.confirm("当前成果尚未保存。放弃这份草稿并打开另一份吗？")) return false;
+    activeRef.current=brief;
     setActive(brief);
     if (brief!==active) setDirty(fresh);
     setOpen(true);
@@ -37,7 +41,7 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
     const goal=requirements.context;
     try {
       if (mode==="source" && canSource)
-        show(sourceBrief(goal,w.evaluatedRequirements,w.results),true);
+        show(sourceBrief(goal,w.evaluatedRequirements,w.results,extraEvidence),true);
       if (mode==="opportunity" && canOpportunity && o.value && run) {
         const brief=opportunityBrief(goal,o.value,run);
         brief.openQuestions=requirements.confirmed.filter(r=>r.importance==="unresolved").map(r=>r.description);
@@ -46,14 +50,28 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
     } catch { setError("资料或评估结果不完整，请重新评估后再生成简报。"); }
   }
   function update(change:Partial<Pick<Brief,"note"|"completed"|"turns"|"synthesis"|"goal">>) {
-    setActive(old=>old?{...old,...change}:old);
+    setActive(old=>{
+      const next=old?{...old,...change}:old;
+      activeRef.current=next;
+      return next;
+    });
+    setDirty(true);
+    setError("");
+  }
+  function appendTurn(turn:Brief["turns"][number]) {
+    setActive(old=>{
+      const next=old?{...old,turns:[...old.turns,turn]}:old;
+      activeRef.current=next;
+      return next;
+    });
     setDirty(true);
     setError("");
   }
   function save() {
-    if (!active) return;
+    const current=activeRef.current;
+    if (!current) return;
     try {
-      setLibrary(saveBrief(active,store));
+      setLibrary(saveBrief(current,store));
       setDirty(false);
       setError("");
     } catch { setError("无法写入浏览器。请下载文件保留这份简报，或检查存储空间。"); }
@@ -65,10 +83,12 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
       if (active?.id===brief.id) setDirty(true);
     } catch { setError("浏览器存储不可用，未能删除。"); }
   }
-  function reset() { setOpen(false);setActive(undefined);setDirty(false);setError(""); }
+  function reset() { activeRef.current=undefined;setOpen(false);setActive(undefined);setDirty(false);setError(""); }
   function restore(id?:string,draft?:Brief) {
-    setActive(draft??library?.find(b=>b.id===id));setDirty(!!draft);setOpen(false);setError("");
+    const next=draft??library?.find(b=>b.id===id);
+    activeRef.current=next;
+    setActive(next);setDirty(!!draft);setOpen(false);setError("");
   }
-  return {active,open,projectId,restore,reset,setOpen,library,dirty,error,canSource,canOpportunity,create,show,save,remove,update};
+  return {active,open,projectId,restore,reset,setOpen,library,dirty,error,canSource,canOpportunity,create,show,save,remove,update,appendTurn};
 }
 export type BriefWorkspace=ReturnType<typeof useBrief>;

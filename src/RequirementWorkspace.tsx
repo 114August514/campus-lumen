@@ -10,7 +10,7 @@ export {useRequirementWorkspace,type RequirementWorkspace} from "./useRequiremen
 const labels={hard:"必要条件",soft:"个人偏好",information:"想了解",unresolved:"待核实"};
 const groups=Object.keys(labels) as PropertyKind[];
 
-export function RequirementDetails({workspace:w}:{workspace:RequirementWorkspace}) {
+export function RequirementDetails({workspace:w,onSaved}:{workspace:RequirementWorkspace;onSaved?:()=>void}) {
   const mobile=useMediaQuery("(max-width:599px)");
   const draft=w.details;
   if (!draft) return null;
@@ -19,6 +19,7 @@ export function RequirementDetails({workspace:w}:{workspace:RequirementWorkspace
   const save=(analyze:boolean)=>{
     w.applyDetails(draft);
     if (analyze) void w.generate(undefined,context);
+    onSaved?.();
   };
   return <Dialog open fullWidth maxWidth="sm" fullScreen={mobile} onClose={()=>w.setDetails(null)}
     aria-labelledby="goal-dialog-title">
@@ -49,7 +50,7 @@ export function RequirementDetails({workspace:w}:{workspace:RequirementWorkspace
     </DialogContent>
     <DialogActions>
       <Button color="inherit" onClick={()=>w.setDetails(null)}>取消</Button>
-      <Button disabled={tooLong} onClick={()=>save(false)}>保存修改</Button>
+      <Button variant="outlined" color="inherit" disabled={tooLong} onClick={()=>save(false)}>保存修改</Button>
       <Button disabled={tooLong||!context.trim()||w.loading} variant="contained" onClick={()=>save(true)}>生成需求建议</Button>
     </DialogActions>
   </Dialog>;
@@ -99,7 +100,9 @@ export function RequirementPanel({workspace:w}:{workspace:RequirementWorkspace})
       {w.error && <Alert sx={{mt:1}} severity="warning">{w.error}</Alert>}
     </Box>
     {w.profile && <Box>
-      <Typography component="h3" className="property-label">个人背景</Typography>
+      <Stack className="property-header" direction="row">
+        <Typography component="h3" className="property-label">个人背景</Typography>
+      </Stack>
       <ListItemButton className="property-value" onClick={()=>w.showDetails()}>
         <span className="clamp-two">{w.profile}</span><EditOutlined className="on-edit"/>
       </ListItemButton>
@@ -125,18 +128,38 @@ export function RequirementPanel({workspace:w}:{workspace:RequirementWorkspace})
         })}
       </Box>;
     })}
-    {!!(pending.length||w.pending.length) && <Box>
-      <Typography component="h3" className="property-label">待确认</Typography>
-      {w.pending.map(q=><ListItemButton className="property-value" key={q} onClick={()=>w.showDetails()}>
-        <span className="clamp-two">{q}</span><ChevronRightRounded/>
-      </ListItemButton>)}
-      {pending.map(s=>draft?.suggestion===s.requirement.id?
-        <InlineEditor w={w} item={draft} key={s.requirement.id}/>:
-        <ListItemButton className="property-value" key={s.requirement.id} disabled={!!draft}
-          onClick={()=>w.setEditing({suggestion:s.requirement.id,value:s.requirement.description,kind:s.suggestedImportance})}>
-          <span className="clamp-two">{s.requirement.description}</span><ChevronRightRounded/>
+    {!!(pending.length||w.pending.length) && <Stack spacing={1} sx={{pt:1.25,borderTop:1,borderColor:"divider"}}>
+      <Stack direction="row" sx={{alignItems:"baseline",justifyContent:"space-between",gap:1}}>
+        <Typography component="h3" className="property-label" sx={{m:0}}>待确认</Typography>
+        <Typography variant="caption" color="text.secondary">一键归类或点选编辑</Typography>
+      </Stack>
+      {w.pending.length>0 && <Box>
+        {pending.length>0 && <Typography variant="caption" color="text.secondary" sx={{display:"block",mb:0.25}}>待补充问题</Typography>}
+        {w.pending.map(q=><ListItemButton className="property-value" key={q} onClick={()=>w.showDetails()}>
+          <span className="clamp-two">{q}</span><ChevronRightRounded/>
         </ListItemButton>)}
-    </Box>}
+      </Box>}
+      {pending.length>0 && <Stack spacing={0.75} sx={w.pending.length?{pt:0.75,borderTop:1,borderColor:"divider"}:undefined}>
+        {w.pending.length>0 && <Typography variant="caption" color="text.secondary">待归类条件</Typography>}
+        {pending.map((s,idx)=>draft?.suggestion===s.requirement.id?
+          <InlineEditor w={w} item={draft} key={s.requirement.id}/>:
+          <Stack key={s.requirement.id} spacing={0.5} sx={{pt:idx?0.75:0,borderTop:idx?1:0,borderColor:"divider"}}>
+            <ListItemButton className="property-value" disabled={!!draft}
+              onClick={()=>w.setEditing({suggestion:s.requirement.id,value:s.requirement.description,kind:s.suggestedImportance})}>
+              <span className="clamp-two">{s.requirement.description}</span>
+              <EditOutlined className="on-edit"/>
+            </ListItemButton>
+            <Stack direction="row" useFlexGap sx={{gap:0.75,flexWrap:"wrap"}}>
+              <Button size="small" variant="outlined" color={s.suggestedImportance==="hard"?"primary":"inherit"} disabled={!!draft}
+                onClick={()=>w.storeProperty({suggestion:s.requirement.id,value:s.requirement.description,kind:"hard"})}>设为必要</Button>
+              <Button size="small" variant="outlined" color={s.suggestedImportance==="soft"?"primary":"inherit"} disabled={!!draft}
+                onClick={()=>w.storeProperty({suggestion:s.requirement.id,value:s.requirement.description,kind:"soft"})}>设为偏好</Button>
+              <Button size="small" color="inherit" disabled={!!draft}
+                onClick={()=>w.discardProperty({suggestion:s.requirement.id,value:s.requirement.description,kind:s.suggestedImportance})}>忽略</Button>
+            </Stack>
+          </Stack>)}
+      </Stack>}
+    </Stack>}
     {draft&&!draft.id&&draft.infoIndex===undefined&&!draft.suggestion?<InlineEditor w={w} item={draft}/>:
       !draft && <Button color="inherit" className="context-add" size="small" startIcon={<AddRounded/>}
         onClick={()=>w.setEditing({kind:"hard",value:""})}>添加条件</Button>}

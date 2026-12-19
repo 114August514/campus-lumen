@@ -9,8 +9,9 @@ export function useProjects(){
   const current=record.items.find(p=>p.id===record.selected)!;
   const [warning,setWarning]=useState(record.error?"无法访问本机项目，已有内容未覆盖。":"");
   const [tasks,setTasks]=useState<Task[]>(()=>{try{return loadTasks(localStorage,current.id);}catch{return [];}});
-  const [active,setActive]=useState<{id:string;initial?:Task}>({id:crypto.randomUUID()});
-  function reset(){setActive({id:crypto.randomUUID()});}
+  const [active,setActive]=useState<{id:string;key:string;initial?:Task}>(()=>{const id=crypto.randomUUID();return {id,key:id};});
+  function reset(){const id=crypto.randomUUID();setActive({id,key:id});}
+  function detach(){setActive(a=>({id:crypto.randomUUID(),key:a.key}));}
   function update(p:Project){
     if(record.error||!Project.safeParse(p).success)return false;
     const items=[...record.items.filter(other=>other.id!==p.id),p];
@@ -30,7 +31,7 @@ export function useProjects(){
   }
   function open(t:Task){
     if(t.projectId!==current.id)return;
-    if(t.id!==active.id)setActive({id:t.id,initial:t});
+    if(t.id!==active.id)setActive({id:t.id,key:crypto.randomUUID(),initial:t});
   }
   function remove(t:Task){
     if(!window.confirm("删除这段对话和它的进度？单独保存的成果会保留。"))return;
@@ -40,6 +41,6 @@ export function useProjects(){
       if(t.id===active.id)reset();
     } catch {setWarning("浏览器没有删除这段对话。");}
   }
-  return {current,tasks,reportError:setWarning,items:record.items,active,warning,update,remember,open,reset,remove};
+  return {current,tasks,reportError:setWarning,items:record.items,active,warning,update,remember,open,reset,detach,remove};
 }
 export type Projects=ReturnType<typeof useProjects>;

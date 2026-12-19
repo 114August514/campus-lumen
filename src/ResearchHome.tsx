@@ -8,11 +8,13 @@ import AddRounded from "@mui/icons-material/AddRounded";
 import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
 import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
 import BookmarkBorderRounded from "@mui/icons-material/BookmarkBorderRounded";
+import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import HelpOutlineRounded from "@mui/icons-material/HelpOutlineRounded";
 import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
 import HistoryRounded from "@mui/icons-material/HistoryRounded";
 import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
+import NorthEastRounded from "@mui/icons-material/NorthEastRounded";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import TuneRounded from "@mui/icons-material/TuneRounded";
 import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
@@ -99,15 +101,17 @@ export function Composer({history,sharing,home,value,inputRef,onChange,onSubmit,
         }}
         slotProps={{input:{disableUnderline:true},htmlInput:{"aria-label":"你的问题",maxLength:8000,"aria-describedby":"research-disclosure"}}}/>
       <Stack direction="row" className="composer-tools" sx={{alignItems:"center"}}>
-        {actions.map(({label,icon,open,disabled})=>open &&
-          <Button key={label} className="source-action" color="inherit" size="small"
-            startIcon={icon} onClick={open} disabled={disabled}>{label}</Button>)}
-        <Tooltip title="帮我明确需求">
-          <IconButton size="small" aria-label="帮我明确需求" onClick={onClarify}><TuneRounded fontSize="small"/></IconButton>
-        </Tooltip>
-        <Box sx={{flex:1}}/>
+        <Box className="composer-actions">
+          {actions.map(({label,icon,open,disabled})=>open &&
+            <Button key={label} className="source-action" color="inherit" size="small"
+              startIcon={icon} onClick={open} disabled={disabled}>{label}</Button>)}
+          <Tooltip title="帮我明确需求">
+            <Button className="source-action clarify-action" color="inherit" size="small" aria-label="帮我明确需求"
+              startIcon={<TuneRounded/>} onClick={onClarify}><span className="clarify-label">明确需求</span></Button>
+          </Tooltip>
+        </Box>
         <Tooltip title={submit}>
-          <span><IconButton className="submit-question" aria-label={submit} type="submit" disabled={disabled} aria-describedby="research-disclosure">
+          <span className="submit-slot"><IconButton className="submit-question" aria-label={submit} type="submit" disabled={disabled} aria-describedby="research-disclosure">
             <ArrowUpwardRounded fontSize="small"/>
           </IconButton></span>
         </Tooltip>
@@ -120,9 +124,27 @@ export function Composer({history,sharing,home,value,inputRef,onChange,onSubmit,
 }
 
 const examples=[
-  {title:"中科大图书馆的书能借多久？",prompt:"中科大图书馆学生一次能借几本书、借多久？什么时候能续借？"},
-  {title:"怎么用 Zotero 和同学一起读论文？",prompt:"我们小组想用 Zotero 一起读论文。请整理小组类型、谁能编辑附件，以及存储额度记在谁名下。"},
-  {title:"寻找适合本科生的暑期科研机会",prompt:"帮我寻找适合本科生的暑期科研机会，先从官方实验室和学院来源开始。"},
+  {
+    tag:"校内问答",
+    icon:<AccountBalanceOutlined/>,
+    title:"中科大图书馆的书能借多久？",
+    hint:"借阅册数、期限与续借规则",
+    prompt:"中科大图书馆学生一次能借几本书、借多久？什么时候能续借？",
+  },
+  {
+    tag:"资料整理",
+    icon:<LibraryBooksOutlined/>,
+    title:"怎么用 Zotero 和同学一起读论文？",
+    hint:"群组类型、附件权限与存储额度",
+    prompt:"我们小组想用 Zotero 一起读论文。请整理小组类型、谁能编辑附件，以及存储额度记在谁名下。",
+  },
+  {
+    tag:"机会探索",
+    icon:<LanguageOutlined/>,
+    title:"寻找适合本科生的暑期科研机会",
+    hint:"从官方实验室与学院来源开始",
+    prompt:"帮我寻找适合本科生的暑期科研机会，先从官方实验室和学院来源开始。",
+  },
 ];
 
 export function ResearchHome({brief,onExample,children,feed}:{
@@ -135,13 +157,27 @@ export function ResearchHome({brief,onExample,children,feed}:{
       <Typography variant="h1">你想了解什么？</Typography>
     </Stack>
     {children}
-    {brief.active && <Button sx={{mt:2,textAlign:"left"}} onClick={()=>brief.show(brief.active!)}>
-      {brief.dirty?"继续编辑":"继续阅读"} · {brief.active.goal.slice(0,36)}
-    </Button>}
-    {feed??<List aria-label="示例问题" disablePadding className="examples">
-      {examples.map(example=><ListItemButton key={example.title} onClick={()=>onExample(example.prompt)}>
-        <Typography variant="body2">{example.title}</Typography>
-      </ListItemButton>)}
-    </List>}
+    {brief.active && <Box sx={{mt:2}}>
+      <Button size="small" color="primary" startIcon={<DescriptionOutlined fontSize="small"/>}
+        sx={{px:1,ml:-1,textAlign:"left"}} onClick={()=>brief.show(brief.active!)}>
+        {brief.dirty?"继续编辑":"继续阅读"} · {brief.active.goal.slice(0,36)}
+      </Button>
+    </Box>}
+    {feed??<Box component="section" aria-label="示例问题" className="examples-section">
+      <Typography component="h2" variant="caption" className="examples-heading">试试这些问题</Typography>
+      <Box className="examples-grid">
+        {examples.map(example=><ListItemButton key={example.title} className="example-card" onClick={()=>onExample(example.prompt)}>
+          <Box className="example-meta">
+            <span className="example-icon" aria-hidden="true">{example.icon}</span>
+            <span>{example.tag}</span>
+            <NorthEastRounded className="example-arrow"/>
+          </Box>
+          <Box className="example-copy">
+            <Typography variant="body2" className="example-title">{example.title}</Typography>
+            <Typography variant="caption" className="example-hint">{example.hint}</Typography>
+          </Box>
+        </ListItemButton>)}
+      </Box>
+    </Box>}
   </Box>;
 }

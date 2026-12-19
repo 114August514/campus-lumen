@@ -5,13 +5,14 @@ import sys
 import tempfile
 from pathlib import Path
 from ustc_know.knowledge.parsing import Budget, parse_file
-from ustc_know.knowledge.answer import answer
+from local_excerpt import extract_excerpts
 
 
 def run():
     if sys.argv[1]=="extract":
         data=json.load(sys.stdin)
         output=[]
+        limit=3 if len(data["files"])>2 else 4
         for d in data["files"]:
             text=d["text"]
             sha=hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -20,7 +21,7 @@ def run():
             row={"body":text,"document_id":sha,"body_sha256":sha,"source_name":"本机文件",
                  "source_type":"local_import","title":d["title"],"published_date":None,
                  "format":d["format"],"parse_status":d["status"]}
-            output.append(answer(row,data["question"])["evidence"])
+            output.append(extract_excerpts(row,data["question"],max_items=limit))
         return output
     fmt=sys.argv[1]
     if fmt not in ("pdf","docx","pptx","xlsx","txt","md","csv"):

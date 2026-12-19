@@ -91,4 +91,63 @@ describe("intent proposals", () => {
       expect(result).toEqual(groundIntentDraft(text, draft));
     } finally { server.stop(true); }
   });
+
+  test("groundIntentDraft preserves quotes and newlines inside serialized chatContext JSON", () => {
+    const profile = '中科大"少院"大三\nGPA 3.7/4.3';
+    const latest = '寻找"人工智能"方向暑研\n免学费优先';
+    const serialized = JSON.stringify({ goal: "", profile, conditions: [], history: [], latest });
+    const result = groundIntentDraft(serialized, {
+      goal: "人工智能暑研",
+      background: [profile],
+      information: ['寻找"人工智能"方向暑研'],
+      suggestions: [{ description: "免学费优先", suggestedImportance: "soft", userQuote: "免学费优先" }],
+      questions: [],
+    });
+    expect(result.background).toEqual([profile]);
+    expect(result.information).toEqual(['寻找"人工智能"方向暑研']);
+    expect(result.suggestions[0]?.userQuote).toBe("免学费优先");
+  });
+
+  test("groundIntentDraft ignores assistant turns and raw JSON keys when grounding user quotes", () => {
+    const serialized = JSON.stringify({
+      goal: "",
+      profile: "",
+      conditions: [],
+      history: [
+        { role: "user", content: "我想了解暑期项目" },
+        { role: "assistant", content: "建议你重点关注必须免学费且提供住宿的海外暑研" },
+      ],
+      latest: "继续看看",
+    });
+    const result = groundIntentDraft(serialized, {
+      goal: "暑期项目",
+      background: ["必须免学费且提供住宿"],
+      suggestions: [{ description: "必须免学费", suggestedImportance: "hard", userQuote: "必须免学费且提供住宿" }],
+      questions: [],
+    });
+    expect(result.background).toEqual([]);
+    expect(result.suggestions[0]?.userQuote).toBeNull();
+    expect(result.suggestions[0]?.suggestedImportance).toBe("unresolved");
+  });
+
+  test("groundIntentDraft never falls back to serialized assistant history when user text pool is empty", () => {
+    const serialized = JSON.stringify({
+      goal: "",
+      profile: "",
+      conditions: [],
+      history: [
+        { role: "assistant", content: "必须免学费且提供校内宿舍" },
+      ],
+      latest: "",
+    });
+    const result = groundIntentDraft(serialized, {
+      goal: "暑期项目",
+      background: ["必须免学费"],
+      suggestions: [{ description: "提供校内宿舍", suggestedImportance: "hard", userQuote: "提供校内宿舍" }],
+      questions: [],
+    });
+    expect(result.background).toEqual([]);
+    expect(result.suggestions[0]?.userQuote).toBeNull();
+    expect(result.suggestions[0]?.suggestedImportance).toBe("unresolved");
+  });
 });

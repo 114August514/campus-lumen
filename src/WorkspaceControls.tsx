@@ -7,7 +7,8 @@ import type { ComparisonWorkspace } from "./ComparisonWorkspace";
 import { CHECKPOINT_KEY, createCheckpoint, restoreCheckpoint, type DiscoveryCheckpoint } from "./workspace-checkpoint";
 import { useState } from "react";
 
-type Saved=ReturnType<typeof restoreCheckpoint>;
+export type SavedCheckpoint=ReturnType<typeof restoreCheckpoint>;
+type Saved=SavedCheckpoint;
 type Change="save"|"restore"|"remove";
 export const savedTitle=(v:Saved)=>v.requirement.proposal?.goal || v.requirement.text.split("\n")[0] ||
   v.discovery?.meta?.queries[0]?.query || v.requirement.confirmed[0]?.description || "已选资料";
@@ -20,7 +21,7 @@ export function hasWork(r:RequirementWorkspace,c:ComparisonWorkspace,d?:Discover
 export function WorkspaceControls({projectId,requirements,comparison,discovery,onRestore,onInfo}:{
   projectId:string;
   requirements:RequirementWorkspace;comparison:ComparisonWorkspace;discovery:DiscoveryCheckpoint;
-  onRestore:(goal:string,discovery?:DiscoveryCheckpoint,hasComparison?:boolean)=>void;
+  onRestore:(saved:SavedCheckpoint)=>void;
   onInfo:()=>void;
 }) {
   const key=localKey(CHECKPOINT_KEY,projectId);
@@ -51,8 +52,7 @@ export function WorkspaceControls({projectId,requirements,comparison,discovery,o
         setNotice("已保存此工作区。成果请单独保存。");
       } else if (change==="restore") {
         if (!saved) {setNotice("没有已保存的工作区。");return;}
-        requirements.restore(saved.requirement);comparison.restore(saved.comparison);
-        onRestore(saved.requirement.text,saved.discovery,!!saved.comparison.results.length||!!saved.comparison.opportunity);
+        onRestore(saved);
         setError(!!saved.opportunityReviewChanged);
         setNotice(saved.opportunityReviewChanged?"已恢复工作区。请重新核对期次冲突或名额可疑的记录。":"已恢复保存的工作区。未完成的请求不会自动继续。");
       } else {
@@ -67,7 +67,7 @@ export function WorkspaceControls({projectId,requirements,comparison,discovery,o
     else apply(change);
   }
   return <>
-    <Tooltip title="工作区操作"><IconButton size="small" aria-label="工作区操作" aria-haspopup="menu"
+    <Tooltip title="工作区操作" enterDelay={450} disableFocusListener><IconButton size="small" aria-label="工作区操作" aria-haspopup="menu"
       aria-expanded={!!anchor} onClick={e=>open(e.currentTarget)}><MoreHorizRounded/></IconButton></Tooltip>
     <Menu anchorEl={anchor??null} open={!!anchor} onClose={close}
       slotProps={{paper:{sx:{minWidth:214,maxWidth:284,p:0.5}}}}>

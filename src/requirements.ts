@@ -51,10 +51,37 @@ export type RequirementSuggestion = z.infer<typeof RequirementSuggestion>;
 /** Even explicit-looking text is an AI proposal until the user confirms its meaning.
  * An exact quote establishes textual provenance, not the semantic interpretation.
  */
+function unescapedInputTexts(text: string): string[] {
+  if (!text.trim().startsWith("{")) return [text];
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || !("latest" in parsed)) return [text];
+    const pool: string[] = [];
+    for (const key of ["latest", "goal", "profile"]) {
+      if (typeof parsed[key] === "string" && parsed[key]) pool.push(parsed[key]);
+    }
+    if (Array.isArray(parsed.conditions)) {
+      for (const item of parsed.conditions) if (typeof item === "string" && item) pool.push(item);
+    }
+    if (Array.isArray(parsed.history)) {
+      for (const turn of parsed.history) {
+        if (turn && typeof turn === "object" && (turn as {role?:unknown}).role === "user" &&
+            typeof (turn as {content?:unknown}).content === "string") {
+          pool.push((turn as {content:string}).content);
+        }
+      }
+    }
+    return pool;
+  } catch { /* Plain text input, not JSON context. */ }
+  return [text];
+}
+
 export function groundIntentDraft(text: string, value: unknown): IntentProposal {
   const draft = IntentDraft.parse(value);
   const seen = new Set<string>();
-  const grounded=(values:string[])=>[...new Set(values.filter(value=>text.includes(value)))];
+  const sources = unescapedInputTexts(text);
+  const contains = (fragment: string) => sources.some(src => src.includes(fragment));
+  const grounded=(values:string[])=>[...new Set(values.filter(contains))];
   return IntentProposal.parse({
     ...(draft.background?{background:grounded(draft.background)}:{}),
     ...(draft.information?{information:grounded(draft.information)}:{}),
@@ -64,7 +91,7 @@ export function groundIntentDraft(text: string, value: unknown): IntentProposal 
     suggestions: draft.suggestions.flatMap((item, index) => {
       if (seen.has(item.description)) return [];
       seen.add(item.description);
-      const quote = item.userQuote && text.includes(item.userQuote) ? item.userQuote : null;
+      const quote = item.userQuote && contains(item.userQuote) ? item.userQuote : null;
       return [{
         requirement: { id: "suggestion-" + index, description: item.description, origin: "inferred", importance: "unresolved" },
         suggestedImportance: quote ? item.suggestedImportance : "unresolved",

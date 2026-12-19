@@ -53,19 +53,19 @@ export function DiscoveryResults({results,meta,checked,batch,busy,error,onToggle
       const acquired=batch.find(b=>canonicalSearchResultKey(b.url)===canonicalSearchResultKey(item.url));
       const source=acquired?.source;
       const selected=checked.includes(item.url);
-      return <Box component="article" className="search-result-card" key={canonicalSearchResultKey(item.url)}>
+      return <Box component="article" className={selected?"search-result-card is-selected":"search-result-card"} key={canonicalSearchResultKey(item.url)}>
         <Stack direction="row" sx={{alignItems:"center",flexWrap:"wrap",gap:1,mb:0.5}}>
           <Typography variant="caption" sx={{color:"text.secondary",flex:1}}>
             {url?.hostname??"无效网址"}{item.publishedAt?"　"+item.publishedAt.slice(0,10)+"（未核验）":""}
           </Typography>
           {!source && url?.protocol==="https:" && <FormControlLabel sx={{m:0,gap:0.5}} control={
             <Checkbox size="small" sx={{p:0.4}} checked={selected} disabled={busy||(!selected&&checked.length>=5)}
-              onChange={()=>onToggle(item.url)}/>} label={<Typography variant="body2">加入全文获取</Typography>}/>}
+              onChange={()=>onToggle(item.url)}/>} label={<Typography variant="body2" sx={{fontWeight:selected?600:400}}>加入全文获取</Typography>}/>}
         </Stack>
         {url?<Typography component="a" variant="subtitle1" className="search-result-link"
           href={url.href} target="_blank" rel="noopener noreferrer">{item.title||url.hostname}</Typography>:
           <Typography variant="subtitle1">{item.title||"无法打开的来源"}</Typography>}
-        {acquired && <Typography variant="body2" sx={{mt:0.75,color:acquired.status==="done"?"success.main":"warning.main"}}>
+        {acquired && <Typography variant="caption" component="p" sx={{mt:0.5,fontWeight:600,color:acquired.status==="done"?"success.main":"warning.main"}}>
           {states[acquired.status]}
         </Typography>}
         {source && acquired ? <>
