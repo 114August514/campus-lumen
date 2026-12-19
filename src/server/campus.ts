@@ -137,6 +137,7 @@ export function campusRoutes(provider?:CampusProvider,researcher?:Researcher) {
           if(validAnswer(candidate.reading!.answer,contexts))result=candidate;
         } catch {
           if(c.req.raw.signal.aborted)throw new Error("aborted");
+          console.warn("[campus/read] model synthesis failed; falling back to local FTS5 excerpts");
         }
       }
       if(!result) {
@@ -147,7 +148,7 @@ export function campusRoutes(provider?:CampusProvider,researcher?:Researcher) {
           id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:input.data.query,
           reading:{format:"digest",campus:provenance,answer:{passages,unanswered:documents.flatMap(d=>{
             if(!d.excerpts.length)return ["《"+d.title+"》未找到直接相关的原句，请核对原文。"];
-            if(d.coverage==="partial")return ["《"+d.title+"》仅找到部分相关原句（未调用模型或模型暂不可用），请核对原文。"];
+            if(d.coverage==="partial")return [input.data.useModel?"《"+d.title+"》模型暂不可用，已自动退回本机关键词摘录，请核对原文。":"《"+d.title+"》仅在本机按关键词找到部分相关原句，请核对原文。"];
             return [];
           })}},
           requirements:[],note:"",turns:[],choices:documents.map(d=>({name:d.title,members:[{

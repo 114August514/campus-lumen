@@ -49,8 +49,8 @@ export function localFileRoutes(project?:string,researcher?:Researcher) {
     const input=FileQuestion.safeParse(await c.req.json().catch(()=>null));
     if(!input.success)return c.json({error:"Invalid selection"},400);
     try{
-      const {files,question}=input.data;
-      if(researcher) {
+      const {files,question,useModel}=input.data;
+      if(useModel && researcher) {
         try {
           const available=files.map((file,i)=>({
             file,
@@ -89,6 +89,7 @@ export function localFileRoutes(project?:string,researcher?:Researcher) {
           if(validAnswer(candidate.reading!.answer,contexts))return c.json(candidate);
         } catch {
           if(c.req.raw.signal.aborted)throw new Error("aborted");
+          console.warn("[files/read] model reading failed; falling back to local FTS5 excerpts");
         }
       }
       const items=extracted.array().length(files.length)
@@ -107,7 +108,7 @@ export function localFileRoutes(project?:string,researcher?:Researcher) {
       const passages=choices.flatMap((choice,i)=>choice.members[0]!.excerpts.map((e,j)=>({text:e.quote,references:[(i+1)+"."+(j+1)]})));
       const unanswered=choices.flatMap(choice=>{
         if(!choice.members[0]!.excerpts.length)return ["《"+choice.name+"》未定位到直接相关原句，请查看原文。"];
-        if(choice.coverage==="partial")return ["《"+choice.name+"》仅按关键词定位到部分相关原句（模型暂不可用），请核对原文。"];
+        if(choice.coverage==="partial")return [useModel?"《"+choice.name+"》模型暂不可用，已自动退回本机关键词摘录，请核对原文。":"《"+choice.name+"》仅在本机按关键词定位到部分相关原句，请核对原文。"];
         return [];
       });
       return c.json(Brief.parse({id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",

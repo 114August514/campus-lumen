@@ -23,7 +23,7 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
     setError("已停止等待回答，问题已保留。");
   }
   async function ask() {
-    const history=brief.turns.slice(-4).map(t=>({
+    const history=brief.turns.filter(t=>validAnswer(t.answer,contexts)).slice(-4).map(t=>({
       question:t.question,
       answer:(t.answer.passages.map(p=>p.text).join("；") || t.answer.unanswered.join("；")).slice(0,1800),
     })).filter(t=>t.answer);

@@ -178,4 +178,14 @@ test("brief follow-up forwards recent history while keeping strict evidence cita
   const quotes=briefSources(brief)[0]!.quotes.map(q=>q.evidence.quote);
   expect(quotes).toContain("本项目免学费");
   expect(quotes).toContain("实习期为六星期，");
+
+  // Extra evidence beyond COMPARISON_TEXT_LIMIT (16,000 chars) must be dropped so follow-up/synthesis never 422s.
+  const briefWithLate=sourceBrief("暑研比较",[{id:"c1",description:"免学费",origin:"user",importance:"hard"}],
+    [{source:{versionId:capture.version.id,url:capture.source.url,title:capture.source.title,acquiredAt:capture.version.acquiredAt},
+      comparison:{source:{versionId:capture.version.id,url:capture.source.url,title:capture.source.title,acquiredAt:capture.version.acquiredAt},
+        modelStatus:"complete",textCoverage:"partial",warnings:[],
+        assessments:[{requirement:{id:"c1",description:"免学费",origin:"user",importance:"hard"},status:"met",reason:"免学费",
+          evidence:[{sourceVersionId:capture.version.id,start:0,end:6,quote:"本项目免学费"}]}]}}],
+    new Map([[capture.version.id,[{sourceVersionId:capture.version.id,start:16005,end:16013,quote:"超界后的正文引文"}]]]));
+  expect(briefSources(briefWithLate)[0]!.quotes.map(q=>q.evidence.quote)).toEqual(["本项目免学费"]);
 });

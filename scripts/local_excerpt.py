@@ -24,17 +24,20 @@ def _query_terms(question: str) -> list[str]:
     ))
 
 
+def _fts_phrase(token: str) -> str:
+    return '"' + fts_token(token).replace('"', '""') + '"'
+
+
 def _bm25_windows(record: dict, question: str, max_items: int) -> list[dict]:
     """Rank USTC-Know candidate_windows with standard SQLite FTS5 BM25 over USTC-Know terms()."""
     raw_terms = _query_terms(question)
     if not raw_terms:
         return []
-    q_tokens = [fts_token(t) for t in raw_terms[:48]]
     windows = list(candidate_windows(record, 600))
     if not windows:
         return []
 
-    expr = " OR ".join(f'"{tok}"' for tok in q_tokens)
+    expr = " OR ".join(_fts_phrase(t) for t in raw_terms[:48])
     win_terms: list[set[str]] = []
     with closing(sqlite3.connect(":memory:")) as conn:
         conn.execute("CREATE VIRTUAL TABLE win USING fts5(body, tokenize='unicode61')")
@@ -82,10 +85,11 @@ def extract_excerpts(record: dict, question: str, *, knowledge=None, max_items: 
     know = knowledge if knowledge is not None else extract_knowledge(record)
     native = native_answer(record, q_text, knowledge=know)
     if native.get("evidence"):
+        cov = native.get("coverage")
         return {
             "evidence": native["evidence"][:max_items],
-            "coverage": "full",
-            "missing": [],
+            "coverage": cov if cov in ("full", "multi_part", "partial", "none") else "full",
+            "missing": [str(m) for m in (native.get("missing") or [])][:8],
         }
 
     ranked = _bm25_windows(record, q_text, max_items)
@@ -103,7 +107,7 @@ def fts_fallback_ids(engine, query: str, limit: int) -> tuple[int, list[str]]:
     raw_terms = _query_terms(query)
     if not raw_terms:
         return 0, []
-    expr = " OR ".join(f'"{fts_token(t)}"' for t in raw_terms[:48])
+    expr = " OR ".join(_fts_phrase(t) for t in raw_terms[:48])
     with closing(sqlite3.connect(engine.path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
         total = conn.execute(
             "SELECT COUNT(*) FROM lex JOIN docs d ON lex.rowid=d.rowid WHERE d.excluded=0 AND lex MATCH ?",

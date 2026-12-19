@@ -30,6 +30,7 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
 
   function show(brief:Brief,fresh=false) {
     if (dirty && active && brief!==active && !window.confirm("当前成果尚未保存。放弃这份草稿并打开另一份吗？")) return false;
+    activeRef.current=brief;
     setActive(brief);
     if (brief!==active) setDirty(fresh);
     setOpen(true);
@@ -82,9 +83,11 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
       if (active?.id===brief.id) setDirty(true);
     } catch { setError("浏览器存储不可用，未能删除。"); }
   }
-  function reset() { setOpen(false);setActive(undefined);setDirty(false);setError(""); }
+  function reset() { activeRef.current=undefined;setOpen(false);setActive(undefined);setDirty(false);setError(""); }
   function restore(id?:string,draft?:Brief) {
-    setActive(draft??library?.find(b=>b.id===id));setDirty(!!draft);setOpen(false);setError("");
+    const next=draft??library?.find(b=>b.id===id);
+    activeRef.current=next;
+    setActive(next);setDirty(!!draft);setOpen(false);setError("");
   }
   return {active,open,projectId,restore,reset,setOpen,library,dirty,error,canSource,canOpportunity,create,show,save,remove,update,appendTurn};
 }

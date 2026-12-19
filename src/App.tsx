@@ -586,7 +586,7 @@ function Workspace({projects}: {projects:Projects}) {
       <RequirementDetails workspace={requirements} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
       {editingProject && <ProjectDialog projects={projects} requirements={requirements} onClose={()=>setEditingProject(false)}/>}
 
-      {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery}
+      {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery} modelAvailable={modelAvailable}
         onClose={()=>setFileQuery(null)} onPreview={setSelectedSource}
         onReady={result=>{if(brief.show(result,true)){setFileQuery(null);setComposer("");}}}/>}
       {campus!==null && <CampusDialog initial={campus} modelAvailable={modelAvailable} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
@@ -680,6 +680,7 @@ function Workspace({projects}: {projects:Projects}) {
               {(hasWork(requirements,comparison)||searchResults.length>0) &&
                 <Alert severity="warning">继续后将替换当前任务和未保存的修改。</Alert>}
               <Button variant="contained" onClick={()=>{
+                brief.reset();setInvestigation(undefined);
                 requirements.restore(recent.requirement);comparison.restore(recent.comparison);
                 restoreWorkspaceView(recent.requirement.text,recent.discovery,!!recent.comparison.results.length||!!recent.comparison.opportunity);
               }}>继续上次保存的任务</Button>

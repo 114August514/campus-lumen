@@ -1,10 +1,12 @@
 import {useEffect, useRef, useState} from "react";
-import {Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
-  LinearProgress, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
+import {Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
+  FormControlLabel, LinearProgress, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
 import {CampusRead, CampusResult} from "./campus";
 import {Brief} from "./brief";
 import type { SelectedSource } from "./SourceAnalysis";
 import { SelectableDocumentList, SelectableDocumentRow } from "./SelectableDocumentRow";
+
+const CAMPUS_MODEL_KEY="campus-lumen.campus-model.v1";
 
 export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPreview}:{
   initial:string;modelAvailable?:boolean;onClose:()=>void;onOpen:(brief:Brief)=>void;onPreview:(source:SelectedSource)=>void;
@@ -13,6 +15,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
   const [results,setResults]=useState<CampusResult>();
   const [searched,setSearched]=useState("");
   const [selected,setSelected]=useState<string[]>([]);
+  const [allowModel,setAllowModel]=useState(()=>{try{return localStorage.getItem(CAMPUS_MODEL_KEY)==="1";}catch{return false;}});
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(false);
   const active=useRef<AbortController|null>(null);
@@ -43,10 +46,14 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
     const start=window.setTimeout(()=>search(initial),0);
     return ()=>{window.clearTimeout(start);active.current?.abort();};
   },[initial]);
+  function toggleModel(checked:boolean) {
+    setAllowModel(checked);
+    try{if(checked)localStorage.setItem(CAMPUS_MODEL_KEY,"1");else localStorage.removeItem(CAMPUS_MODEL_KEY);}catch{}
+  }
   function read(urls:string[],preview=false) {
     if(!results || loading)return;
     const question=query.trim()||searched||results.results.find(s=>s.url===urls[0])?.title||"校内资料";
-    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview && modelAvailable ? {useModel:true} : {})});
+    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview && modelAvailable && allowModel ? {useModel:true} : {})});
     if(!input.success){setError("请输入 300 字以内的问题，并选择 1 至 4 份资料。");return;}
     void request("read",input.data,raw=>{
       const brief=Brief.parse(raw);
@@ -70,8 +77,14 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
           </Stack>
         </Box>
         <Typography component="p" variant="caption" sx={{color:"text.secondary"}}>
-          USTC-Know 本机快照{results?" · "+results.count+" 份公开资料":""}。检索在本机完成，点击分析或对照原文时可结合模型解读并精确锚定原文。
+          USTC-Know 本机快照{results?" · "+results.count+" 份公开资料":""}。检索与默认摘录均在本机完成；勾选下方授权后，可用已配置模型整理回答并定位原文。
         </Typography>
+        {modelAvailable && <FormControlLabel sx={{m:0,alignItems:"flex-start"}}
+          control={<Checkbox size="small" sx={{p:0.5,mt:"-2px"}} checked={allowModel} disabled={loading}
+            onChange={e=>toggleModel(e.target.checked)}/>}
+          label={<Typography variant="caption" color="text.secondary" sx={{display:"block"}}>
+            允许将所选校内公开快照（每份前 16,000 字）发给已配置模型整理回答，并记住偏好
+          </Typography>}/>}
         {error && <Alert severity="warning">{error}</Alert>}
         {loading && <LinearProgress aria-label="正在读取本机索引"/>}
         {results && <>

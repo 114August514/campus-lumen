@@ -1,19 +1,20 @@
 import {useEffect,useRef,useState} from "react";
-import {Alert,Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,IconButton,LinearProgress,
+import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,IconButton,LinearProgress,
   Stack,TextField,Tooltip,Typography,useMediaQuery} from "@mui/material";
 import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 import UploadFileRounded from "@mui/icons-material/UploadFileRounded";
-import {fileKey,fileOrigin,localFiles,ProjectFile} from "./project-files";
+import {fileKey,fileModelKey,fileOrigin,localFiles,ProjectFile} from "./project-files";
 import {Brief} from "./brief";
 import type {SelectedSource} from "./SourceAnalysis";
 import {SelectableDocumentList,SelectableDocumentRow} from "./SelectableDocumentRow";
 
-export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
-  project:string;initial:string;onClose:()=>void;onPreview:(s:SelectedSource)=>void;onReady:(b:Brief)=>void;
+export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPreview,onReady}:{
+  project:string;initial:string;modelAvailable?:boolean;onClose:()=>void;onPreview:(s:SelectedSource)=>void;onReady:(b:Brief)=>void;
 }){
   const [files,setFiles]=useState(()=>{try{return localFiles(project);}catch{return null;}});
   const [ids,setIds]=useState<string[]>([]);
   const [question,setQuestion]=useState(initial);
+  const [allowModel,setAllowModel]=useState(()=>{try{return localStorage.getItem(fileModelKey(project))==="1";}catch{return false;}});
   const [busy,setBusy]=useState("");
   const [error,setError]=useState("");
   const mobile=useMediaQuery("(max-width:599px)");
@@ -45,12 +46,17 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
       setIds(old=>[...new Set([item.versionId,...old])].slice(0,4));
     });
   }
+  function toggleModel(checked:boolean){
+    setAllowModel(checked);
+    try{if(checked)localStorage.setItem(fileModelKey(project),"1");else localStorage.removeItem(fileModelKey(project));}catch{}
+  }
   function read(){
     if(!files||!ids.length||!question.trim())return;
     const selected=files.filter(f=>ids.includes(f.versionId));
-    void run("正在分析所选文件",async signal=>{
+    const useModel=modelAvailable && allowModel;
+    void run(useModel?"正在用模型解读所选文件":"正在本机查找所选文件",async signal=>{
       const r=await fetch("/api/files/read",{method:"POST",signal,headers:{"content-type":"application/json"},
-        body:JSON.stringify({files:selected,question})});
+        body:JSON.stringify({files:selected,question,...(useModel?{useModel:true}:{})})});
       if(!r.ok)throw new Error();
       const result=Brief.parse(await r.json());
       if(!result.reading?.files||result.choices.length!==selected.length ||
@@ -63,7 +69,7 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
     <DialogContent dividers>
       <Stack spacing={2}>
         <Box>
-          <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>文件在本机解析并按项目保存在浏览器中；提问时可结合已配置模型解读并定位原文，模型不可用时自动在本机按全文检索摘录原句。</Typography>
+          <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>文件在本机解析并按项目保存在浏览器中；默认仅在本机摘录原句不外发。勾选下方授权后，可记住本项目偏好并直接用模型解读、定位原文。</Typography>
           <input ref={input} type="file" hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx" aria-label="选择项目文件"
             onChange={event=>{const file=event.target.files?.[0];if(file)upload(file);event.target.value="";}}/>
           <Stack direction="row" sx={{gap:1,alignItems:"center",flexWrap:"wrap",mt:1.25}}>
@@ -104,11 +110,19 @@ export function ProjectFiles({project,initial,onClose,onPreview,onReady}:{
         {error && <Alert severity="warning">{error}</Alert>}
         <TextField label="向所选文件提问或查找" size="small" value={question} onChange={e=>setQuestion(e.target.value)}
           slotProps={{htmlInput:{maxLength:300}}} placeholder="例如，大二 GPA 3.3 有论文能不能申请？有哪些资助？" helperText="支持自然语言提问或关键词查找，最多选 4 份文件。"/>
+        {modelAvailable && <FormControlLabel sx={{m:0,alignItems:"flex-start"}}
+          control={<Checkbox size="small" sx={{p:0.5,mt:"-2px"}} checked={allowModel} disabled={!!busy}
+            onChange={e=>toggleModel(e.target.checked)}/>}
+          label={<Typography variant="caption" color="text.secondary" sx={{display:"block"}}>
+            允许将本项目文件正文（每份前 16,000 字）发给已配置模型解读，并记住此项目偏好
+          </Typography>}/>}
       </Stack>
     </DialogContent>
     <DialogActions>
       <Button onClick={onClose} color="inherit">{busy?"停止并返回":"返回"}</Button>
-      <Button variant="contained" disabled={!ids.length||!question.trim()||question.length>300||!!busy} onClick={read}>解读并核对原文</Button>
+      <Button variant="contained" disabled={!ids.length||!question.trim()||question.length>300||!!busy} onClick={read}>
+        {modelAvailable && allowModel?"用模型解读并核对原文":"本机查找并核对原文"}
+      </Button>
     </DialogActions>
   </Dialog>;
 }

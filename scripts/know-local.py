@@ -30,7 +30,8 @@ def _open_local(root: Path):
     index = next((root / "indexes" / "full" / sid).glob("*.sqlite"))
     verify_index_identity(index, manifest)
     engine = SQLiteRetrieval(index, sid)
-    return engine, manifest, len(scope["documents"]), index
+    allowed_ids = frozenset(scope["documents"])
+    return engine, manifest, allowed_ids, index
 
 
 def _check_public_row(row: dict) -> None:
@@ -41,30 +42,34 @@ def _check_public_row(row: dict) -> None:
         raise ValueError("Outside public selection")
 
 
-def _rows_by_urls(index_path: Path, urls: list[str]) -> list[dict]:
-    """Fetch selected documents directly from the verified SQLite index."""
+def _rows_by_urls(index_path: Path, urls: list[str], allowed_ids: frozenset[str]) -> list[dict]:
+    """Fetch selected authorized public documents directly from the verified SQLite index."""
     by_url: dict[str, dict] = {}
+    url_set = set(urls)
     with closing(sqlite3.connect(index_path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
-        for (raw,) in conn.execute("SELECT record FROM docs"):
+        for (raw,) in conn.execute("SELECT record FROM docs WHERE excluded = 0"):
             # Fast substring pre-filter avoids json.loads on non-matching rows.
-            if any(u in raw for u in urls):
+            if any(u in raw for u in url_set):
                 row = json.loads(raw)
                 u = row.get("canonical_url")
-                if u in urls:
+                if u in url_set and row.get("document_id") in allowed_ids:
                     by_url[u] = row
-                    if len(by_url) == len(urls):
+                    if len(by_url) == len(url_set):
                         break
+    if any(u not in by_url for u in urls):
+        raise ValueError("Requested campus document unavailable or outside scope")
     return [by_url[u] for u in urls]
 
 
-def _dedupe_rows(rows: list[dict], limit: int) -> list[tuple[dict, str]]:
+def _dedupe_rows(rows: list[dict], limit: int, allowed_ids: frozenset[str]) -> list[tuple[dict, str]]:
     """Derive readable titles for repeated/generic titles and collapse duplicate copies."""
-    title_counts = Counter(normalize(r.get("title") or "") for r in rows)
+    authorized = [r for r in rows if r.get("document_id") in allowed_ids]
+    title_counts = Counter(normalize(r.get("title") or "") for r in authorized)
     repeated = {t for t, c in title_counts.items() if t and c >= 2}
     seen_body: set[str] = set()
     seen_title: set[tuple[str, str]] = set()
     selected: list[tuple[dict, str]] = []
-    for r in rows:
+    for r in authorized:
         _check_public_row(r)
         if r["body_sha256"] in seen_body:
             continue
@@ -81,9 +86,9 @@ def _dedupe_rows(rows: list[dict], limit: int) -> list[tuple[dict, str]]:
 
 
 def invoke(root: Path, request: dict):
-    engine, manifest, doc_count, index_path = _open_local(root)
+    engine, manifest, allowed_ids, index_path = _open_local(root)
     sid = manifest["snapshot_id"]
-    output = {"snapshot": sid, "count": doc_count, "total": 0, "items": []}
+    output = {"snapshot": sid, "count": len(allowed_ids), "total": 0, "items": []}
     if request["action"] == "search":
         raw_query = (request["query"] or "").strip()
         fetch_limit = min(max(request["limit"] * 4, 30), 80)
@@ -96,9 +101,9 @@ def invoke(root: Path, request: dict):
         else:
             output["total"] = matches.total
             raw_rows = engine.documents([hit.document_id for hit in matches.hits])
-        pairs = _dedupe_rows(raw_rows, request["limit"])
+        pairs = _dedupe_rows(raw_rows, request["limit"], allowed_ids)
     elif request["action"] == "read" and request["snapshot"] == sid:
-        selected_rows = _rows_by_urls(index_path, request["urls"])
+        selected_rows = _rows_by_urls(index_path, request["urls"], allowed_ids)
         for r in selected_rows:
             _check_public_row(r)
         pairs = [(r, readable_title(r)) for r in selected_rows]

@@ -52,10 +52,11 @@ export type RequirementSuggestion = z.infer<typeof RequirementSuggestion>;
  * An exact quote establishes textual provenance, not the semantic interpretation.
  */
 function unescapedInputTexts(text: string): string[] {
-  const pool = [text];
-  if (!text.trim().startsWith("{")) return pool;
+  if (!text.trim().startsWith("{")) return [text];
   try {
     const parsed = JSON.parse(text) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || !("latest" in parsed)) return [text];
+    const pool: string[] = [];
     for (const key of ["latest", "goal", "profile"]) {
       if (typeof parsed[key] === "string" && parsed[key]) pool.push(parsed[key]);
     }
@@ -64,13 +65,15 @@ function unescapedInputTexts(text: string): string[] {
     }
     if (Array.isArray(parsed.history)) {
       for (const turn of parsed.history) {
-        if (turn && typeof turn === "object" && typeof (turn as {content?:unknown}).content === "string") {
+        if (turn && typeof turn === "object" && (turn as {role?:unknown}).role === "user" &&
+            typeof (turn as {content?:unknown}).content === "string") {
           pool.push((turn as {content:string}).content);
         }
       }
     }
+    return pool.length ? pool : [text];
   } catch { /* Plain text input, not JSON context. */ }
-  return pool;
+  return [text];
 }
 
 export function groundIntentDraft(text: string, value: unknown): IntentProposal {

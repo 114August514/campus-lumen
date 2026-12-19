@@ -1,6 +1,7 @@
 import {fileOrigin} from "./project-files";
 import { CampusProvenance } from "./campus";
 import { z } from "zod";
+import { COMPARISON_TEXT_LIMIT } from "./ai/comparison";
 import { CandidateSource, type CandidateComparison } from "./comparison";
 import { Evidence, Requirement } from "./domain";
 import { aggregateStatus, AssessmentTarget, candidatesFor, Citation, evidenceOf, MatchStatus,
@@ -91,7 +92,7 @@ export function sourceBrief(goal:string,requirements:Brief["requirements"],resul
     const extras=[
       ...(comparison?.warnings.flatMap(w=>w.evidence)??[]),
       ...(extraEvidence?.get(source.versionId)??[]),
-    ].filter(e=>e.sourceVersionId===source.versionId && e.end-e.start===e.quote.length && e.quote.length<=800);
+    ].filter(e=>e.sourceVersionId===source.versionId && e.end-e.start===e.quote.length && e.quote.length<=800 && e.end<=COMPARISON_TEXT_LIMIT);
     const deduped=[...new Map(extras.map(e=>[e.start+"-"+e.end,e])).values()].slice(0,16);
     return {
       name:source.title||source.url,
