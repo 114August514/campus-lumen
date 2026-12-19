@@ -17,6 +17,7 @@ export async function proposeScopedMatches(model:LanguageModel, input:Assessment
       "Return only JSON {assessments:[{requirementId,status,reason,citations}]}, exactly one row per requirement, without extra keys.",
       "status: met, violated, conflicting or unknown. Use met or violated only for explicit evidence about this condition, conflicting for incompatible evidence, unknown for missing details or ambiguity.",
       "citations: array of up to five distinct keys present in evidence (e.g. [\"title\",\"eligibility\"]). Every positive or negative judgment needs a citation. Conflicts require two distinct passages.",
+      "Missing evidence is always unknown. In particular, a list of other backgrounds is not a denial of a preference. A violated result requires an explicit contradiction, never mere non-mention.",
       "Never assume preferences are mandatory, infer eligibility for local students from generic or visiting-student language, conflate a deadline and attendance dates, or infer a current opening. Do not invent conditions or recommend exclusion.",
       "Give short reasons in Chinese. Describe what remains uncertain. Do not mention any facts outside these excerpts.",
     ].join("\n"),

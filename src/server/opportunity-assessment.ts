@@ -2,12 +2,12 @@ import type { ScopeReceipts } from "./scope-receipts";
 import { verifiesCapture, type Capture } from "../acquisition";
 import { verifiesEvidence } from "../domain";
 import type { OpportunityAssessor, AssessmentInput } from "../ai/opportunity-assessment";
-import { isLocalUndergraduate, targetYear } from "../comparison";
+import { isLocalUndergraduate, summerYears, targetYear } from "../comparison";
 import { OPPORTUNITY_TEXT_LIMIT } from "../opportunities";
 import { groundTableRow, opportunityTable } from "../opportunity-table";
-import { lineBounds } from "../opportunity-evidence";
+import { lineBounds, PROSE_FIELD_LIMIT } from "../opportunity-evidence";
 import { candidateSource } from "./comparison";
-import { Citation, evidenceOf, OpportunityAssessment, DraftEnvelope, ScopedDraft, validCitations,
+import { Citation, distinctCitations, evidenceOf, OpportunityAssessment, DraftEnvelope, ScopedDraft, validCitations,
   type AssessmentTarget, type OpportunityAssessmentRequest, type ScopedRow } from "../opportunity-assessment";
 
 export class InvalidAssessmentScope extends Error {}
@@ -23,7 +23,7 @@ export function verifiesTarget(capture: Capture, target: AssessmentTarget) {
   if (table) {
     const row = table.rows.find(r=>r.start===scope.start);
     const member = row && groundTableRow(row,version,candidateSource(capture));
-    if (!member?.scope || member.kind!==target.kind || scope.origin!=="table-row" ||
+    if (!member?.scope || member.scope.rejectedCount || member.kind!==target.kind || scope.origin!=="table-row" ||
         scope.end!==member.scope.end || scope.rejectedCount!==0) return false;
     const original = {...member,scope:member.scope,proseReviewed:false};
     return Citation.options.every(key=>{
@@ -34,7 +34,7 @@ export function verifiesTarget(capture: Capture, target: AssessmentTarget) {
   if (scope.origin!=="prose" || !target.proseReviewed || title.quote.length>240 ||
       scope.end-scope.start>OPPORTUNITY_TEXT_LIMIT) return false;
   const fields = Object.values(scope.fields);
-  if (!fields.every(e=>e.quote.length<=800 && verifiesEvidence(e,version))) return false;
+  if (!fields.every(e=>e.quote.length<=PROSE_FIELD_LIMIT && verifiesEvidence(e,version))) return false;
   if (target.kind==="position") {
     const line = lineBounds(version.content,title,0,version.content.length);
     if (title.quote.includes("\n") || scope.start<line.start || scope.end>line.end) return false;
@@ -84,9 +84,38 @@ function riskFor(condition:Condition, evidence:AssessmentInput["evidence"]): Sco
   }
 }
 
+// A request for an advertised preference differs from a user's own
+// preference. Check the relevant clause, not unrelated "must"/"only" text.
+// These are limited language guards, not a general entailment test.
+const missingInformation = /(?:未|没有|并无|缺少|无)(?:明确|直接|具体|提供|任何|明确的)*(?:要求|限制|禁止|允许|准许|规定|涉及|记载|给出|写明|说明|提及|标明|注明|显示|列出|提到|指出|体现|证据|表明|包含)|not (?:stated|mentioned|specified|provided)|no (?:evidence|mention|information)/iu;
+const preference = /优先|倾向|偏好|\bprefer(?:s|red|ence|ential)?\b|\bpriority\b/iu;
+const subjects = [
+  /计算机|电脑科学|\b(?:computer science|computing|cs)\b/iu,
+  /物理|\bphysics\b/iu,
+  /光学|\boptics\b/iu,
+  /数学|\bmath(?:s|ematics)?\b/iu,
+];
+function unsupportedPreference(condition:Condition, draft:ScopedDraft, quotes:string[]) {
+  const text=condition.description;
+  if (!preference.test(text) || (condition.importance==="soft" && !/明确|明文|背景|专业|explicit|background/iu.test(text))) return false;
+  const relevant=subjects.filter(pattern=>pattern.test(text));
+  // For an unrecognised subject, require a direct textual anchor. Never
+  // let an empty list of subject checks validate any preference at all.
+  const terms=text.toLowerCase()
+    .replace(/申请条件|明确|写明|说明|明文|优先|倾向|偏好|背景|专业|学科|学生|explicit(?:ly)?|prefer(?:s|red|ence|ential)?|priority|background|major|students?/giu," ")
+    .match(/[\p{L}\p{N}]{2,}/gu)?.filter(term=>!/^(?:the|an|is|are|to|for|of|in|be|as|with|and|or)$/u.test(term))??[];
+  return !quotes.some(quote=>quote.split(/[。；;.!?！？\n]/u).some(clause=>{
+    if (!preference.test(clause)) return false;
+    if (relevant.length ? !relevant.every(pattern=>pattern.test(clause)) :
+        !terms.length || !terms.every(term=>clause.toLowerCase().includes(term))) return false;
+    const denied=/不(?:会|享有|予以)?(?:优先|偏好)|无优先|not preferred|no preference|no priority/iu.test(clause);
+    return denied===(draft.status==="violated");
+  }));
+}
+
 function groundRow(request:OpportunityAssessmentRequest, condition:Condition,
   drafts:ScopedDraft[], risk?:ScopedRow):ScopedRow {
-  if (risk) return risk;
+  if (risk) return {...risk,citations:distinctCitations(request.target,risk.citations)};
   const requirementId = condition.id;
   const unknown = (reason:string):ScopedRow=>({requirementId,status:"unknown",reason,citations:[],basis:"unknown"});
   const matches = drafts.filter(d=>d.requirementId===requirementId);
@@ -95,8 +124,15 @@ function groundRow(request:OpportunityAssessmentRequest, condition:Condition,
     return unknown("缺少唯一、可定位的评估依据，需核实。");
   const eligibility = draft.citations.filter(k=>k==="eligibility" || k==="prerequisites").map(key=>evidenceOf(request.target,key)!.quote);
   if (draft.status==="met" || draft.status==="violated") {
-    const year = targetYear(condition.description);
-    if (year && !draft.citations.some(key=>(key==="title" || key==="timing") && evidenceOf(request.target,key)?.quote.includes(year)))
+    const quotes=draft.citations.map(key=>evidenceOf(request.target,key)!.quote);
+    if (missingInformation.test(draft.reason) ||
+        unsupportedPreference(condition,draft,quotes)) {
+      return {requirementId,status:"unknown",basis:"guardrail",citations:draft.citations,
+        reason:"引文没有明确说明该条件是否适用。未提及不等于不符合。"};
+    }
+    const years=summerYears(condition.description);
+    if (years.length && !draft.citations.some(key=>(key==="title" || key==="timing") &&
+        (years.length===1 ? evidenceOf(request.target,key)!.quote.includes(years[0]!) : /20\d{2}/u.test(evidenceOf(request.target,key)!.quote))))
       return unknown("未引用明确期次，申请截止时间不能证明参与时间。");
     if (isLocalUndergraduate(condition.description) &&
         !eligibility.some(text=>/(?:中科大|中国科学技术大学|本校|境内|中国大陆|中国籍|国内).{0,24}(?:本科|学生|在读)|(?:USTC|mainland|domestic|local)\s+(?:undergraduates?|students?)/iu.test(text)))

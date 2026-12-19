@@ -47,7 +47,7 @@ function MentionEvidence({mention:m, workspace:w, onOpenSnapshot, allowAlias}: {
   return <Stack spacing={0.5} sx={{borderLeft:"2px solid",borderColor:"divider",pl:1}}>
     <Typography component="a" variant="body2" href={m.source.url} target="_blank" rel="noopener noreferrer">{m.source.title}</Typography>
     {scope && <Typography variant="caption" color="text.secondary">
-      {scope.origin==="table-row"?"同一表格行":"模型提议的引文"} · {scope.start}–{scope.end}
+      {scope.origin==="table-row"?"同一表格行":"正文引文，需核对归属"} · {scope.start}–{scope.end}
       {scope.fields.supervisor && " · 导师 "+scope.fields.supervisor.quote}
     </Typography>}
     <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap"}}>
@@ -64,7 +64,7 @@ function MentionEvidence({mention:m, workspace:w, onOpenSnapshot, allowAlias}: {
       {m.period && !scope?.fields.timing && quoted("期次",m.period)}
       {scope && <>
         {Field.options.map(field=>quoted(fieldLabels[field],scope.fields[field]))}
-        {scope.rejectedCount>0 && <Alert severity="warning">{scope.rejectedCount} 条提议未能在本机会内唯一定位，保留未知。</Alert>}
+        {scope.origin==="prose" && scope.rejectedCount>0 && <Alert severity="warning">{scope.rejectedCount} 条提议无法确认位置或适用范围，保留未知。</Alert>}
         {scope.origin==="prose" && <FormControlLabel control={<Checkbox checked={w.value?.accepted?.includes(key)??false}
           disabled={w.busy} onChange={()=>w.accept(key)}/>} label="我已核对名称和字段引文属于这个机会，可用于评估"/>}
       </>}

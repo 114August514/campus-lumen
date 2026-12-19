@@ -69,10 +69,11 @@ snapshot. No model, search or content call was needed for this replay.
 This does not verify all pages of the original PDF or establish that a
 missing local condition is waived.
 
-## Follow-up
+## Subsequent checks
 
-- Evaluate requirements against the selected opportunity's scoped evidence,
-  rather than indiscriminately against whole documents; preserve conflict and
-  unknowns. Do not reuse source-level judgments as opportunity-level facts.
-- Frontend redesign remains a later sprint, using the existing local
-  reference-first design contract and scaffold workflow.
+[Scoped assessment](opportunity-assessment.md) exercises confirmed conditions
+against individual positions. [Public acceptance](opportunity-acceptance.md)
+compares the earlier extract to a full table rebuilt from the PDF. The
+comparison found a misplaced title fragment in the count column on row 46.
+The corrected short extract retains 317 spans and holds that row for review.
+The original count above describes the earlier parser.

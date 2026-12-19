@@ -21,8 +21,14 @@ const headings: Record<Column, RegExp> = {
 
 type Line = {start: number; text: string};
 type Row = Line & {columns: (Column | undefined)[]};
-function header(line: string) {
-  const cells = line.slice(1, -1).split("|").map(h => h.trim().replace(/\s+/gu, " "));
+// Normalise only for recognising a repeated schema. Data cells and offsets
+// always refer to the unmodified line from the snapshot.
+function headingKey(line: string) {
+  return line.slice(1,-1).split("|").map(h=>h.trim().replace(/\s+/gu," ").toLowerCase()).join("|");
+}
+
+function header(key: string) {
+  const cells = key.split("|");
   const names = Object.keys(headings) as Column[];
   const columns = cells.map(cell => names.find(name => headings[name].test(cell)));
   const known = columns.filter(Boolean);
@@ -48,18 +54,19 @@ export function opportunityTable(content: string) {
     if (!text.startsWith("|")) { columns = undefined; continue; }
     const delimiter = /^(\|\s*:?-{3,}:?\s*)+\|$/u;
     const next = lines[index+1]?.trim() ?? "";
+    const key = text.endsWith("|") ? headingKey(text) : "";
     if (delimiter.test(next)) {
       // A following table always starts a new schema, even without a blank line.
-      columns = text.endsWith("|") && text.split("|").length === next.split("|").length ? header(text) : undefined;
+      columns = key && text.split("|").length === next.split("|").length ? header(key) : undefined;
       if (columns) {
-        knownHeaders.set(text, columns);
+        knownHeaders.set(key, columns);
         recognized = true;
       }
       continue;
     }
     if (delimiter.test(text)) continue;
-    if (knownHeaders.has(text)) {
-      columns = knownHeaders.get(text);
+    if (knownHeaders.has(key)) {
+      columns = knownHeaders.get(key);
       continue;
     }
     if (!columns) continue;
@@ -67,6 +74,15 @@ export function opportunityTable(content: string) {
     if (start + text.length === last && !text.endsWith("|")) incompleteTail = true;
   }
   return recognized ? {rows, incompleteTail} : null;
+}
+
+// Require an entire count expression, not a numeric prefix from a title.
+export function validCapacity(value:string) {
+  return /^(?:(?:up to|at most|about|约|最多)\s*)?(?:\d+(?:\s*[-–—~至]\s*\d+)?|[一二两三四五六七八九十百]+|若干|不限|one|two|three|four|five|six|seven|eight|nine|ten|unlimited)(?:\s*(?:人|位|名|名学生|interns?|students?|positions?|places?))?$/iu.test(value);
+}
+
+export function heldTableRow(member:OpportunityMention) {
+  return member.scope?.origin==="table-row" && member.scope.rejectedCount>0;
 }
 
 export function groundTableRow(row: Row, source: SourceVersion, metadata: CandidateSource): OpportunityMention | null {
@@ -77,6 +93,7 @@ export function groundTableRow(row: Row, source: SourceVersion, metadata: Candid
   let title: Evidence | null = null;
   let organizer: Evidence | null = null;
   const fields: OpportunityScope["fields"] = {};
+  let rejectedCount = 0;
   for (const [index, cell] of cells.entries()) {
     const column = row.columns[index];
     const quote = cell.trim();
@@ -84,6 +101,13 @@ export function groundTableRow(row: Row, source: SourceVersion, metadata: Candid
     offset += cell.length + 1;
     if (!column || !quote || /^(?:[-—–]+|n\/?a|tbd|待定|暂无|未知)$/iu.test(quote)) continue;
     if (quote.length > 2048) return null;
+    // PDF extractors can shift part of a project title into the count
+    // column while leaving the number of cells unchanged. Do not repair it
+    // by inference or pass the suspicious row into assessment.
+    if (column==="capacity" && !validCapacity(quote)) {
+      rejectedCount++;
+      continue;
+    }
     const span = {sourceVersionId: source.id, start, end: start + quote.length, quote};
     if (column === "title") title = span;
     else if (column === "organizer") organizer = span;
@@ -92,6 +116,6 @@ export function groundTableRow(row: Row, source: SourceVersion, metadata: Candid
   if (!title) return null;
   return {
     source: metadata, kind: "position", title, organizer, period: fields.timing ?? null,
-    scope: {origin: "table-row", start: row.start, end: row.start + row.text.length, fields, rejectedCount: 0},
+    scope: {origin: "table-row", start: row.start, end: row.start + row.text.length, fields, rejectedCount},
   };
 }

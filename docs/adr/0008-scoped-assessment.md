@@ -26,9 +26,16 @@ The configured model sees only named quotations from this mention and
 confirmed conditions needing interpretation. The model cites keys from
 that set. The application resolves references back to the original offsets,
 rejects nonexistent or duplicate citations, and requires two distinct
-excerpts for a conflict. The source comparison endpoint remains separate.
+excerpts for a conflict. Two labels at the same version and offsets count
+only once. Old checkpoints referring to one identical span under two
+labels can restore that span once. Source comparison remains separate.
 
-Scoped year and visitor checks use only relevant named fields. Model failure
+Scoped year and visitor checks use only relevant named fields. Conditions
+with several possible summers require interpretation of the whole condition.
+No single-year rule may reject them. If a model infers permission or a
+prohibition from silence, preserve uncertainty. An unrelated subject cannot
+establish a stated preference. These language checks are conservative
+heuristics with limited cross-language coverage. Model failure
 keeps those warnings and leaves the other judgments unknown. Timeout or
 cancellation does not guarantee a refund or upstream cancellation.
 

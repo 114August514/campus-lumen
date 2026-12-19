@@ -6,7 +6,7 @@ import { test, expect } from "bun:test";
 import { createSourceVersionFromText, type Capture } from "../src/acquisition";
 import { mentionKey, resolutionMentions, type OpportunityCheckpoint } from "../src/opportunities";
 import { aggregateStatus, candidatesFor, evidenceOf, matchesRequest, mergeRetry, needsRetry, reconcileWorkspace, retryConditions, OpportunityAssessmentRequest,
-  targetFor, validWorkspace, type AssessmentWorkspace } from "../src/opportunity-assessment";
+  targetFor, validCitations, validWorkspace, type AssessmentWorkspace } from "../src/opportunity-assessment";
 import { assessOpportunity, verifiesTarget } from "../src/server/opportunity-assessment";
 import { createApp } from "../src/server/app";
 import { resolveOpportunities } from "../src/server/opportunities";
@@ -243,4 +243,94 @@ test("revoking one prose attribution keeps other independent results",async()=>{
   expect(remaining.selected).toEqual([selected[1]!]);
   expect(remaining.run?.results).toHaveLength(1);
   expect(validWorkspace(value,remaining)).toBe(true);
+});
+
+test("omission in an actual requirements cell cannot establish a negative preference or prohibition",async()=>{
+  const c=save("omission",header+"\n| Imaging | A | Physics/Optics | |");
+  const target=(await targets(c))[0]!;
+  const request={target,requirements:[req("pref","明确写明计算机背景优先"),req("remote","允许远程参加")]};
+  const r=await assessOpportunity(c,request,async()=>({assessments:[
+    {...draft("pref","violated","eligibility"),reason:"列举物理和光学"},
+    {...draft("remote","violated","eligibility"),reason:"申请条件未明确写明远程安排。"},
+  ]}));
+  expect(r.rows.map(v=>v.status)).toEqual(["unknown","unknown"]);
+  expect(r.rows.every(v=>v.basis==="guardrail" && v.citations.includes("eligibility"))).toBe(true);
+  expect(retryConditions(r)).toHaveLength(0);
+});
+
+test("omission and unrelated obligations cannot prove or disprove an advertised preference",async()=>{
+  for (const quote of ["Physics/Optics","Must be a student. Physics and optics.","Only enrolled students. Physics preferred."]) {
+    const c=save("ambiguous",header+"\n| Imaging | A | "+quote+" | |");
+    const target=(await targets(c))[0]!;
+    const requirements=[req("yes","计算机背景优先"),req("no","计算机背景优先"),req("remote","允许远程参加")];
+    const result=await assessOpportunity(c,{target,requirements},async()=>({assessments:[
+      draft("yes","met","eligibility"),draft("no","violated","eligibility"),
+      {...draft("remote","violated","eligibility"),reason:"未规定远程参加事宜"},
+    ]}));
+    expect(result.rows.map(r=>r.status)).toEqual(["unknown","unknown","unknown"]);
+    expect(result.rows.every(r=>r.basis==="guardrail")).toBe(true);
+  }
+  const c=save("clear",header+"\n| Networks | B | Computer science background is preferred. Remote work available. | |");
+  const target=(await targets(c))[0]!;
+  const requirements=[req("pref","计算机背景优先"),{...req("remote","个人偏好远程工作"),importance:"soft" as const}];
+  const result=await assessOpportunity(c,{target,requirements},async()=>({assessments:[
+    draft("pref","met","eligibility"),draft("remote","met","eligibility"),
+  ]}));
+  expect(result.rows.map(r=>r.status)).toEqual(["met","met"]);
+});
+
+test("several target summers never trigger a single-year exclusion",async()=>{
+  const choice=req("years","2026年暑期或2027年暑期参加");
+  const c=save("choice",header+"\n| Lab | Alice | | Summer 2027 |");
+  const target=(await targets(c))[0]!;
+  const answer=await assessOpportunity(c,{target,requirements:[choice]},async()=>({
+    assessments:[draft("years","met","timing")],
+  }));
+  expect(answer.rows[0]).toMatchObject({status:"met",basis:"model",citations:["timing"]});
+});
+
+test("unsupported preferences and permission inferred from silence stay unknown",async()=>{
+  const c=save("subjects",header+"\n| Lab | Alice | Physics preferred. 生物专业优先。 | |");
+  const target=(await targets(c))[0]!;
+  const requirements=[req("a","明确写明化学背景优先"),req("b","明确写明生物专业优先"),
+    req("c","允许远程参加"),req("d","允许远程参加")];
+  const answer=await assessOpportunity(c,{target,requirements},async()=>({assessments:[
+    draft("a","met","eligibility"),draft("b","met","eligibility"),
+    {...draft("c","violated","eligibility"),reason:"未明确要求远程安排"},
+    {...draft("d","met","title"),reason:"未提到禁止远程，所以允许。"},
+  ]}));
+  expect(answer.rows.map(row=>row.status)).toEqual(["unknown","met","unknown","unknown"]);
+  expect(answer.rows.map(row=>row.basis)).toEqual(["guardrail","model","guardrail","guardrail"]);
+});
+
+test("two field keys pointing to the same source span are a single piece of evidence",async()=>{
+  const target=structuredClone((await targets())[0]!);
+  target.scope.fields.prerequisites=target.scope.fields.eligibility!;
+  const row={requirementId:"same",status:"met" as const,reason:"two labels",citations:["eligibility","prerequisites"] as ("eligibility"|"prerequisites")[]};
+  expect(validCitations(target,row)).toBe(false);
+  const capture=save("passport","Research program\nPassport copy");
+  const app=createApp({comparisonSources:{list:async()=>[capture],get:async()=>capture},opportunityAnalyzer:async()=>({
+    opportunities:[{kind:"program",titleQuote:"Research program",organizerQuote:null,periodQuote:null,
+      fields:{eligibility:"Passport copy",documents:"Passport copy"}}],
+  })});
+  const post=(path:string,body:unknown)=>app.request("/api/opportunities/"+path,{
+    method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body),
+  });
+  const resolution=await (await post("resolve",{versionIds:[capture.version.id]})).json() as OpportunityCheckpoint["resolution"];
+  const m=resolutionMentions(resolution)[0]!;
+  const t=targetFor(m,{resolution,reviews:{},accepted:[mentionKey(m)]});
+  const result=await post("assess",{target:t,requirements:[local]});
+  expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({rows:[{status:"unknown",basis:"guardrail",citations:["eligibility"]}]});
+});
+
+test("a shared verb cannot support another preference, and explicit waivers differ from silence",async()=>{
+  const c=save("waiver",header+"\n| Lab | Alice | Physics is preferred. IELTS not required. | |");
+  const target=(await targets(c))[0]!;
+  const requirements=[req("pref","Biology is preferred"),req("test","无需提供雅思成绩"),req("remote","允许远程参加")];
+  const result=await assessOpportunity(c,{target,requirements},async()=>({assessments:[
+    draft("pref","met","eligibility"),{...draft("test","met","eligibility"),reason:"原文明示 IELTS not required."},
+    {...draft("remote","violated","eligibility"),reason:"未明确允许远程参加"},
+  ]}));
+  expect(result.rows.map(r=>r.status)).toEqual(["unknown","met","unknown"]);
 });
