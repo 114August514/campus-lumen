@@ -1,3 +1,7 @@
+import { BriefQuestion } from "../brief";
+import type { BriefResponder } from "../ai/brief";
+import { ZodError } from "zod";
+import { askBrief, InvalidBriefEvidence, InvalidBriefReference } from "./brief";
 import { scopeReceipts, type ScopeReceipts } from "./scope-receipts";
 import type { OpportunityAssessor } from "../ai/opportunity-assessment";
 import { OpportunityAssessmentRequest, type OpportunityAssessment } from "../opportunity-assessment";
@@ -36,6 +40,7 @@ export type AppDependencies = {
   sourceStore?: SourceStore;
   comparisonSources?: Pick<FileSourceStore, "list" | "get">;
   candidateAnalyzer?: CandidateAnalyzer;
+  briefResponder?: BriefResponder;
   // Trusted, already grounded local replay inputs. These never come from requests.
   previous?: {source?:CandidateComparison;opportunity?:OpportunityAssessment};
   scopeReceipts?: ScopeReceipts;
@@ -90,6 +95,21 @@ export function createApp(dependencies: AppDependencies = {}) {
 
   const getSnapshot = async (id:string) => await dependencies.localSources?.get(id) ??
     await dependencies.comparisonSources?.get(id) ?? await dependencies.sourceStore?.get(id);
+
+  app.post("/api/brief/ask",async context=>{
+    const parsed=BriefQuestion.safeParse(await context.req.json().catch(()=>null));
+    if (!parsed.success) return context.json({error:"Invalid question or sources"},400);
+    if (!dependencies.briefResponder) return context.json({error:"Model provider is not configured"},503);
+    try {
+      return context.json(await askBrief(parsed.data,getSnapshot,receipts,dependencies.briefResponder,context.req.raw.signal));
+    } catch (error) {
+      if (error instanceof InvalidBriefEvidence) return context.json({error:"Cannot verify selected evidence"},422);
+      const code=error instanceof InvalidBriefReference ? "uncited" :
+        error instanceof ZodError ? "invalid-answer" :
+        error instanceof Error && error.name==="TimeoutError" ? "timeout" : "upstream";
+      return context.json({error:"No verifiable answer returned",code},502);
+    }
+  });
 
   app.post("/api/opportunities/assess", async context => {
     const parsed = OpportunityAssessmentRequest.safeParse(await context.req.json().catch(()=>null));

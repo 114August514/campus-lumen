@@ -1,3 +1,4 @@
+import { modelTaskSignal } from "./task-signal";
 import { generateText, Output, type LanguageModel } from "ai";
 import { assessmentPolicy, generation } from "./semantic-assessment";
 import type { Requirement } from "../domain";
@@ -12,7 +13,7 @@ export type OpportunityAssessor = (input:AssessmentInput, signal?:AbortSignal)=>
 export async function proposeScopedMatches(model:LanguageModel, input:AssessmentInput, signal?:AbortSignal) {
   const response = await generateText({
     model, output:Output.json(), ...generation,
-    abortSignal:AbortSignal.any([AbortSignal.timeout(30_000), ...(signal?[signal]:[])]),
+    abortSignal:modelTaskSignal(signal),
     system:[
       assessmentPolicy,
       "Assess ONE opportunity. Only the named fields are in scope. Never import facts from the surrounding document. For a group assessment, respond for this member alone.",

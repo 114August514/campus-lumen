@@ -1,3 +1,4 @@
+import { modelTaskSignal } from "./task-signal";
 import { generateText, Output, type LanguageModel } from "ai";
 import { assessmentPolicy, generation } from "./semantic-assessment";
 import { AssessmentDrafts, type ComparisonRequest } from "../comparison";
@@ -9,7 +10,7 @@ export type CandidateAnalyzer = (source: SourceVersion, requirements: Comparison
 export async function assessCandidate(model: LanguageModel, source: SourceVersion, requirements: ComparisonRequest["requirements"], signal?: AbortSignal) {
   const response = await generateText({
     model, output: Output.json(), ...generation,
-    abortSignal: AbortSignal.any([AbortSignal.timeout(30000), ...(signal ? [signal] : [])]),
+    abortSignal:modelTaskSignal(signal),
     system: [
       assessmentPolicy,
       "Assess one public source as a whole. Keep different options within the source separate. A favorable passage about one cannot clear another.",

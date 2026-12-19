@@ -4,7 +4,7 @@ import { createSourceVersionFromText, type Capture } from "../src/acquisition";
 import { compatiblePeriods } from "../src/participation";
 import { detectComparisonWarnings, groundAssessments } from "../src/comparison";
 import { verifiesEvidence, type Requirement } from "../src/domain";
-import { appendOpportunityPage, canGroupAliases, mentionKey, OpportunityCheckpoint,
+import { retryFailedSource, appendOpportunityPage, canGroupAliases, mentionKey, OpportunityCheckpoint,
   OpportunityResolution, reconcileStoredOpportunity, resolutionMentions } from "../src/opportunities";
 import { targetFor } from "../src/opportunity-assessment";
 import { assessOpportunity } from "../src/server/opportunity-assessment";
@@ -185,4 +185,20 @@ test("a separate caveat about exceptions does not erase an explicitly supported 
 test("identity respects precise titles and does not treat embedded cohort codes as periods",()=>{
   expect(compatiblePeriods([{title:"交流 2027年7月1日",period:"2027"},{title:"交流 2027年8月1日",period:"2027"}])).toBe(false);
   expect(compatiblePeriods([{title:"面向2028届毕业生",timing:"2027年暑期"},{title:"面向2028届毕业生",timing:"2027年暑期"}])).toBe(true);
+});
+
+test("retrying one failed source preserves the other selected evidence and confirmed attribution",async()=>{
+  const sources=[save("a","视觉研究"),save("b","计算项目")];
+  const first=await resolveOpportunities(sources,async v=>{
+    if (v.id===sources[1]!.version.id) throw new Error("provider timeout");
+    return {opportunities:[draft(v.content)]};
+  });
+  const accepted=[mentionKey(resolutionMentions(first)[0]!)];
+  const saved={resolution:first,accepted,reviews:{}};
+  const fixed=await resolveOpportunities([sources[1]!],async v=>({opportunities:[draft(v.content)]}));
+  const result=retryFailedSource(saved,fixed);
+  expect(result.accepted).toEqual(accepted);
+  expect(resolutionMentions(result.resolution)).toHaveLength(2);
+  expect(result.resolution.versionIds).toEqual(first.versionIds);
+  expect(()=>retryFailedSource(result,fixed)).toThrow();
 });

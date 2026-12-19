@@ -1,3 +1,4 @@
+import { answerBrief, type BriefResponder } from "../ai/brief";
 import { scopeReceipts } from "./scope-receipts";
 import { proposeScopedMatches, type OpportunityAssessor } from "../ai/opportunity-assessment";
 import { proposeOpportunities, type OpportunityAnalyzer } from "../ai/opportunities";
@@ -22,6 +23,7 @@ const contentProvider = process.env.EXA_API_KEY?.trim()
   : undefined;
 const sourceStore = new FileSourceStore(process.env.CAMPUS_LUMEN_SOURCE_STORE);
 
+let briefResponder: BriefResponder | undefined;
 let candidateAnalyzer: CandidateAnalyzer | undefined;
 let opportunityAssessor: OpportunityAssessor | undefined;
 let opportunityAnalyzer: OpportunityAnalyzer | undefined;
@@ -30,6 +32,7 @@ let intentAnalyzer: ((text: string, signal?: AbortSignal) => Promise<IntentPropo
 let searchPlanner: SearchPlanner | undefined;
 try {
   const { model } = configuredModel();
+  briefResponder=(input,signal)=>answerBrief(model,input,signal);
   candidateAnalyzer = (source, requirements, signal) => assessCandidate(model, source, requirements, signal);
   opportunityAssessor = (input,signal) => proposeScopedMatches(model,input,signal);
   opportunityAnalyzer = (source,signal) => proposeOpportunities(model,source,signal);
@@ -49,6 +52,7 @@ const app = createApp({
   ...(contentProvider ? { contentProvider } : {}),
   sourceStore,
   comparisonSources: sourceStore,
+  ...(briefResponder ? {briefResponder} : {}),
   ...(candidateAnalyzer ? { candidateAnalyzer } : {}),
   ...(opportunityAssessor ? { opportunityAssessor } : {}),
   ...(opportunityAnalyzer ? { opportunityAnalyzer } : {}),
@@ -62,8 +66,8 @@ const hostname = process.env.HOST ?? "127.0.0.1";
 Bun.serve({
   hostname,
   port,
-  // Up to five source extractions run in three bounded waves after retrieval.
-  idleTimeout: 120,
+  // Five sources can take three 60-second waves plus retrieval.
+  idleTimeout: 240,
   fetch: app.fetch,
 });
 

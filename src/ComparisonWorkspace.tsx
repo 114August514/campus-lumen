@@ -126,21 +126,27 @@ export function ComparisonPanel({ workspace: w, requirements }: {workspace: Comp
     {!w.loading && w.results.some(shouldRetry) && <Button disabled={JSON.stringify(requirements) !== JSON.stringify(w.evaluatedRequirements)} onClick={() => w.resume(requirements)}>继续未完成评估</Button>}
     <Button variant="outlined" size="small" disabled={w.refreshing || w.loading} onClick={() => w.refresh()}>加载候选资料</Button>
     {w.error && <Alert severity="warning">{w.error}</Alert>}
-    {w.sources.map(s => <Paper key={s.versionId} variant="outlined" sx={{p:1}}>
-      <FormControlLabel control={<Checkbox checked={w.selected.includes(s.versionId)} disabled={w.loading || (!w.selected.includes(s.versionId) && w.selected.length >= 4)} onChange={() => w.toggle(s.versionId)} />}
-        label={<Box><Typography variant="body2">{s.title}</Typography><Typography variant="caption" color="text.secondary">{s.acquiredAt.slice(0,10)} 获取</Typography></Box>}/>
-    </Paper>)}
+    {!w.loading && !!w.selected.length && <Typography variant="body2">
+      已选 {w.selected.length} 份。一个文件中有多个项目时，请先识别实际机会，再逐个选择。
+    </Typography>}
+    <Stack spacing={0.75} sx={{py:1}}>
     <Button variant="outlined" disabled={w.loading||w.opportunities.loading||w.opportunities.assessment.loading||!w.selected.length} onClick={()=>w.opportunities.run(w.selected)}>识别实际机会</Button>
     {(w.opportunities.result||w.opportunities.loading)&&<Button onClick={()=>w.opportunities.setOpen(true)}>查看机会识别结果</Button>}
     <Button variant="contained" disabled={w.loading || !w.selected.length || !requirements.length || requirements.length > 12} onClick={() => w.run(requirements)}>开始候选比较</Button>
     {w.results.length > 0 && <Button onClick={() => w.setOpen(true)}>查看最近比较</Button>}
     {w.loading && <Button onClick={w.cancel}>取消比较</Button>}
+    </Stack>
+    {w.sources.map(s => <Paper key={s.versionId} variant="outlined" sx={{p:1}}>
+      <FormControlLabel control={<Checkbox checked={w.selected.includes(s.versionId)} disabled={w.loading || (!w.selected.includes(s.versionId) && w.selected.length >= 4)} onChange={() => w.toggle(s.versionId)} />}
+        label={<Box><Typography variant="body2">{s.title}</Typography><Typography variant="caption" color="text.secondary">{s.acquiredAt.slice(0,10)} 获取</Typography></Box>}/>
+    </Paper>)}
     {requirements.length > 12 && <Typography variant="caption">本次最多评估 12 项条件，请先精简。</Typography>}
     <Typography variant="caption" color="text.secondary">所有结果均保留，无自动排除。修改条件后可重新评估。</Typography>
   </Stack>;
 }
 
-export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot}: {
+export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onBrief,briefError}: {
+  onBrief:(()=>void)|undefined;briefError:string;
   workspace: ComparisonWorkspace; requirements: Requirement[];
   onOpenSnapshot: (source:CandidateSource,evidence:{start:number;end:number;quote:string})=>void;
 }) {
@@ -196,7 +202,9 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot}: {
         <Typography variant="caption" color="text.secondary">导出包含评估时的条件、资料版本、原文位置及未完成状态；不会自动上传或保存到服务器。</Typography>
       </Stack>
     </DialogContent>
-    <DialogActions>
+    {briefError && <Alert severity="warning">{briefError}</Alert>}
+    <DialogActions sx={{flexWrap:"wrap"}}>
+      {onBrief && <Button variant="contained" onClick={onBrief}>生成研究简报</Button>}
       {w.loading && <Button onClick={w.cancel}>取消比较</Button>}
       <Button disabled={w.loading || !w.results.some(r => r.state === "done")} onClick={w.exportResult}>导出对比 JSON</Button>
       <Button onClick={() => w.setOpen(false)}>关闭</Button>

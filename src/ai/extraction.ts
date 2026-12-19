@@ -1,3 +1,4 @@
+import { modelTaskSignal } from "./task-signal";
 import { createHash } from "node:crypto";
 import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
@@ -94,7 +95,7 @@ export async function extractClaimProposals(input: {
     output: Output.json(),
     maxRetries: 0,
     maxOutputTokens: input.confirmedRequirements?.length ? 4096 : 2048,
-    abortSignal: AbortSignal.any([AbortSignal.timeout(30_000), ...(input.signal ? [input.signal] : [])]),
+    abortSignal:modelTaskSignal(input.signal),
     system: [
       "Extract atomic facts from one supplied source. Use only the source text. Return up to 10 facts by default, or up to 20 when confirmed requirements are supplied.",
       "Return only a JSON object with a single key named claims, whose value is an array.",

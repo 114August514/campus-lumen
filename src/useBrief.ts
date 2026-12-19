@@ -1,0 +1,67 @@
+import { useState } from "react";
+import { Brief, opportunityBrief, sourceBrief } from "./brief";
+import { loadBriefs, removeBrief, saveBrief } from "./brief-file";
+import type { ComparisonWorkspace } from "./ComparisonWorkspace";
+import type { RequirementWorkspace } from "./RequirementWorkspace";
+import { confirmedConditions } from "./opportunity-assessment";
+import { sameInputs } from "./useOpportunityAssessment";
+
+export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace) {
+  const [active,setActive]=useState<Brief>();
+  const [open,setOpen]=useState(false);
+  const [library,setLibrary]=useState(()=>{
+    try { return loadBriefs(localStorage); } catch { return null; }
+  });
+  const [error,setError]=useState("");
+  const [dirty,setDirty]=useState(false);
+  const o=w.opportunities;
+  const {run,selected}=o.assessment.state;
+  const canSource=!w.loading && w.results.some(r=>r.comparison) &&
+    w.results.length===w.selected.length && w.results.every(r=>w.selected.includes(r.source.versionId)) &&
+    JSON.stringify(w.evaluatedRequirements)===JSON.stringify(requirements.confirmed);
+  const canOpportunity=!o.busy && !!run && run.results.some(r=>r.assessment) &&
+    sameInputs(run,selected,confirmedConditions(requirements.confirmed)) &&
+    JSON.stringify(o.result?.versionIds)===JSON.stringify(w.selected);
+
+  function show(brief:Brief,fresh=false) {
+    if (dirty && active && brief!==active && !window.confirm("当前简报尚未保存。放弃这份草稿并打开另一份吗？")) return;
+    setActive(brief);
+    if (brief!==active) setDirty(fresh);
+    setOpen(true);
+    setError("");
+  }
+  function create(mode:Brief["mode"]) {
+    const goal=requirements.text;
+    try {
+      if (mode==="source" && canSource)
+        show(sourceBrief(goal,w.evaluatedRequirements,w.results),true);
+      if (mode==="opportunity" && canOpportunity && o.value && run) {
+        const brief=opportunityBrief(goal,o.value,run);
+        brief.openQuestions=requirements.confirmed.filter(r=>r.importance==="unresolved").map(r=>r.description);
+        show(brief,true);
+      }
+    } catch { setError("资料或评估结果不完整，请重新评估后再生成简报。"); }
+  }
+  function update(change:Partial<Pick<Brief,"note"|"completed"|"turns">>) {
+    setActive(old=>old?{...old,...change}:old);
+    setDirty(true);
+    setError("");
+  }
+  function save() {
+    if (!active) return;
+    try {
+      setLibrary(saveBrief(active,localStorage));
+      setDirty(false);
+      setError("");
+    } catch { setError("无法写入浏览器。请下载文件保留这份简报，或检查存储空间。"); }
+  }
+  function remove(brief:Brief) {
+    if (!window.confirm("从此浏览器删除这份已保存的简报？资料快照和已下载的文件会保留。")) return;
+    try {
+      setLibrary(removeBrief(brief.id,localStorage));
+      if (active?.id===brief.id) setDirty(true);
+    } catch { setError("浏览器存储不可用，未能删除。"); }
+  }
+  return {active,open,setOpen,library,dirty,error,canSource,canOpportunity,create,show,save,remove,update};
+}
+export type BriefWorkspace=ReturnType<typeof useBrief>;

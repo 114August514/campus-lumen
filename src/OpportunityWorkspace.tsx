@@ -24,6 +24,8 @@ function CoverageLine({row, workspace:w}: {row: OpportunityResolution["sources"]
       {row.unanchoredCount>0 && " · "+row.unanchoredCount+" 条未能定位原文"}
       {row.limitReached && " · 达到本轮上限"}
     </Typography>
+    {row.state==="failed" && <Button size="small" disabled={w.busy}
+      onClick={()=>w.retry(row.source.versionId)}>仅重试此来源</Button>}
     {coverage?.possiblyTruncated && <Typography variant="caption" component="div" color="warning.main">
       保存的快照可能被截断。继续提取仅覆盖现有内容，更多岗位需获取完整来源。
     </Typography>}
@@ -73,9 +75,9 @@ function MentionEvidence({mention:m, workspace:w, onOpenSnapshot, allowAlias}: {
   </Stack>;
 }
 
-export function OpportunityDialog({workspace:w,selected,sources,requirements,onOpenSnapshot}:{
+export function OpportunityDialog({workspace:w,selected,sources,requirements,onOpenSnapshot,onBrief,briefError}:{
   workspace:OpportunityWorkspace;selected:string[];sources:CandidateSource[];requirements:Requirement[];
-  onOpenSnapshot:OpenSnapshot;
+  onOpenSnapshot:OpenSnapshot;onBrief:(()=>void)|undefined;briefError:string;
 }) {
   const content=useRef<HTMLDivElement>(null);
   const value = w.value;
@@ -127,13 +129,15 @@ export function OpportunityDialog({workspace:w,selected,sources,requirements,onO
         </>}
       </Stack>
     </DialogContent>
+    {briefError && <Alert severity="warning">{briefError}</Alert>}
     <DialogActions sx={{flexWrap:"wrap"}}>
+      {onBrief && <Button variant="contained" onClick={onBrief}>生成研究简报</Button>}
       {w.aliasKeys.length>0 && <>
         {!w.canLink && <Typography variant="caption">请选择 2–4 个不同来源、类型相同且期次不冲突的机会</Typography>}
         <Button disabled={w.busy||!w.canLink} onClick={w.link}>确认别名归组（{w.aliasKeys.length}）</Button>
       </>}
       {w.assessment.loading ? <Button onClick={w.assessment.cancel}>取消机会评估</Button> :
-        value && <Button variant="contained" disabled={w.loading||!count||count>12||!w.assessment.state.selected.length}
+        value && <Button variant={onBrief?"outlined":"contained"} disabled={w.loading||!count||count>12||!w.assessment.state.selected.length}
           onClick={()=>{content.current?.scrollTo(0,0);void w.assessment.start(requirements);}}>评估所选机会</Button>}
       {w.loading && <Button onClick={w.cancel}>取消识别</Button>}
       <Button onClick={()=>w.setOpen(false)}>关闭</Button>

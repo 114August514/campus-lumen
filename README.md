@@ -210,3 +210,13 @@ missing documents automatically.
 [Semantic assessment](docs/experiments/semantic-assessment.md) documents the
 contract, limits and opt-in Bun tests for known and independent synthetic
 cases. Normal test runs do not contact the live provider.
+
+
+## Student brief
+
+After a comparison, choose 生成研究简报. Review the evidence, record your
+next step, select a subset of sources for a question, then save in this
+browser or download Markdown. A saved brief is a dated snapshot, distinct
+from the editable workspace and its saved discoveries. Neither opening a
+quote nor restoring a workspace starts a paid search. See the
+[observed student journey](docs/experiments/student-journey.md).
