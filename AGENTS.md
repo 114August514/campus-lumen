@@ -11,3 +11,79 @@ Read CONTEXT.md for business semantics. Do not infer product scope from a single
 - Prefer incremental delivery, concurrent independent work, observable cancellation and recovery. Measure first useful result and user benefit, not only throughput.
 - Frontend: use actual Gemini/NotebookLM/Drive/Material references, consistent tokens and accessibility; browser screenshots before claiming visual acceptance. Independent brand, no school logos without permission.
 - Report failures and unverified claims explicitly. Do not label prototypes as production-ready.
+
+## Integration First — 集成优先
+
+Campus Lumen is a product delivery project. We are in **phase 1, integration
+and delivery**. The milestone is students completing the core end-to-end
+workflow smoothly and reliably. During this phase, default to integration.
+Use the following order of preference.
+
+1. Reuse what is already in the product.
+2. Use proven standard libraries, official SDKs, open-source projects, models
+   and external services directly.
+3. Compose these with thin adapters.
+4. Own product-specific business logic, data contracts, interactions and UX.
+
+Check how mature solutions handle a problem first. A focused check is enough.
+Defer custom general-purpose parsers, natural-language or matching engines,
+agent runtimes, search ranking algorithms, evaluation frameworks and similar
+infrastructure. This applies to acquisition, document processing, reasoning,
+orchestration, evaluation and UI components.
+
+Consider an exception only if **all four** conditions hold.
+
+- A concrete gap blocks the core user journey.
+- Existing mature options have been checked and cannot cover that gap.
+- Reasonable composition or a thin adapter cannot resolve it.
+- The user has confirmed the scope, cost, benefit and maintenance burden.
+
+**Phase 2, measurement and optimization**, follows a working core journey.
+Use real feedback and measured performance, cost and quality to locate
+bottlenecks. **Phase 3, selective custom development**, invests only where
+there is demonstrated value.
+
+## Semantic judgments
+
+**Use deterministic code to enforce invariants, and use models to interpret semantics. Never turn an evaluation dataset into a hand-written language engine.**
+
+用确定性代码维护系统不变量，用模型理解语义，避免把评测数据集逐渐变成手写的语言理解引擎。
+
+Models interpret meaning, attribution, modality, applicability, negation,
+exceptions and entailment across languages. Code enforces provenance, scope,
+exact citations, schemas, authorization, task state, recovery and arithmetic
+on already structured values. An exact quote never proves a conclusion.
+When a case fails, distinguish source quality, scope, model, prompt, context,
+contract and program errors before changing the product. Keep evaluation
+labels outside production logic and prompts. Report citation integrity,
+semantic quality and student benefit separately. Freeze prompts and behavior
+before evaluating fresh cross-domain cases.
+
+
+## End-to-End First
+
+A student should be able to express a need, clarify it, discover and read
+real sources, compare options, verify claims, make a decision, save a usable
+brief and ask follow-up questions or change direction without developer
+guidance. Start with a USTC student looking for research opportunities.
+Sprints 3, 4 and 5 organize capabilities. They do not constrain delivery
+order. Prefer the next vertical slice that removes a journey blocker.
+Track non-blocking refinements in GitHub Issues. Verify the journey in a real
+browser and distinguish operator testing from real student trials.
+
+## Reference-First frontend workflow
+
+Simple connections to existing components can proceed directly. Before
+new layouts, interactions, information architecture or significant visual
+changes, collect real product references, prioritizing NotebookLM, Gemini,
+Google Drive and Material. Then follow this sequence.
+
+1. Establish the reference contract with `reference-design-contract`.
+2. Use `frontend-scaffold` with Reference-Clone First. Verify the reference
+   structure before adapting it to the Campus Lumen brand.
+3. Apply `frontend-design`, then `frontend-engineering`, then Impeccable.
+4. Verify actual interactions and inspect desktop and mobile screenshots
+   in a real browser.
+
+Keep the evidence and implementation constraints reusable. Never substitute
+memory for observed references or copy another product's branding.

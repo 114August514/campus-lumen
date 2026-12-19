@@ -1152,7 +1152,7 @@ export default function App() {
         />
       </Drawer>
 
-      <OpportunityDialog requirements={requirements.confirmed} workspace={comparison.opportunities} selected={comparison.selected} onOpenSnapshot={(source,evidence)=>setSelectedSource({
+      <OpportunityDialog sources={comparison.sources} requirements={requirements.confirmed} workspace={comparison.opportunities} selected={comparison.selected} onOpenSnapshot={(source,evidence)=>setSelectedSource({
         kind:"local",source:{versionId:source.versionId,title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:0},
         focusEvidence:evidence,
       })} />

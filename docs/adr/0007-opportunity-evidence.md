@@ -25,14 +25,11 @@ separate. A source judgment cannot be attached to a member of a group.
   quotes with no unique location remain unknown. Position fields and
   multi-mention fields are restricted to the title line.
 - A single non-position proposal can include excerpts on different lines.
-  When a verified excerpt starts an explicitly labelled application
-  checklist, include immediately following bare document names for review.
-  Stop at an unrecognized item or qualifier. Do not extend across a section
-  boundary, a text window, a wrapped line or the 800-unit field limit.
-  A negated list heading can invalidate a proposed excerpt. This heuristic
-  cannot establish completeness or that every item is mandatory. Users
-  must confirm attribution before assessment. Text between excerpts is
-  outside the evidence set.
+  [Decision 0009](0009-semantic-assessment.md) supersedes list expansion.
+  Keep the model's exact excerpt only when it is attributed to the
+  opportunity, fits the 800-unit limit and is uniquely located. Do not
+  complete a list or interpret its heading in code. The user must verify
+  attribution before evaluation. Text between excerpts stays out of scope.
 - Each field carries the source version, exact text and half-open offsets
   in JavaScript UTF-16 code units. Absence means unknown. The organizer and
   period used to suggest identity are separate from the assessment fields.
@@ -40,8 +37,8 @@ separate. A source judgment cannot be attached to a member of a group.
   membership. Explicit alias groups require distinct sources, matching kind
   and no contradictory explicit cycles. A year range can include a more
   precise date from another source. Two distinct precise periods remain
-  separate. Compare years and seasons across the title, identity period
-  and participation evidence. A broad date range cannot reconcile two
+  separate. Check literal years and ranges across the title, identity period
+  and participation evidence. Distinct free-text period labels stay separate. A broad date range cannot reconcile two
   different specific years. Overlapping academic years are distinct. Restoring
   an earlier checkpoint splits incompatible groups and holds suspicious
   count cells, retaining independent drafts and results with a warning.

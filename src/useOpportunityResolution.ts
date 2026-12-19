@@ -49,6 +49,11 @@ export function useOpportunityResolution() {
         method:"POST", headers:{"content-type":"application/json"}, signal:controller.signal,
         body:JSON.stringify({versionIds, cursor}),
       });
+      if (controller.signal.aborted) return;
+      if (response.status===404) {
+        setError("所选快照已移走或暂不可用，请重新加载候选资料。此前结果仍保留。");
+        return;
+      }
       if (response.status===503) {
         setError("该正文需要配置模型才能识别。此前结果仍保留。");
         return;

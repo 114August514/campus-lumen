@@ -39,8 +39,13 @@ test("API uses only explicitly selected saved sources and preserves failures",as
       return {opportunities:[draft("Research Program","University A","Summer 2027")]};}});
   const req=(ids:string[])=>app.request("/api/opportunities/resolve",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({versionIds:ids})});
   expect((await req([a.version.id,a.version.id])).status).toBe(400);
-  expect((await req([a.version.id,"f".repeat(64)])).status).toBe(404);
+  expect((await req(["f".repeat(64)])).status).toBe(404);
   expect(calls).toEqual([]);
+  const partial=await req([a.version.id,"f".repeat(64)]);
+  expect(partial.status).toBe(200);
+  expect(await partial.json()).toMatchObject({unavailableVersionIds:["f".repeat(64)],sources:[{state:"complete"}]});
+  expect(calls).toEqual([a.version.id]);
+  calls.length=0;
   const r=await req([a.version.id,b.version.id]);
   expect(r.status).toBe(200);
   const body=await r.json() as any;

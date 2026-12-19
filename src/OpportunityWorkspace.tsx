@@ -17,8 +17,9 @@ function CoverageLine({row, workspace:w}: {row: OpportunityResolution["sources"]
     <Typography variant="body2">{row.source.title}</Typography>
     <Typography variant="caption" color="text.secondary" component="div">
       {row.failure==="model-unconfigured"?"未配置模型，正文未识别":row.state==="failed"?"识别失败":row.state==="no-mentions"?"未识别到明确机会":row.mentionCount+" 条机会提及"}
-      {coverage ? <> · {coverage.unit==="rows"?"仅检查表格":"已处理正文"} {coverage.through} / {coverage.total} {coverage.unit==="rows"?"行":"字符"}
-        {coverage.skipped > 0 && " · "+coverage.skipped+" 行不完整或无法解析，已跳过"}
+      {coverage ? <> · {coverage.unit==="rows"?"仅检查表格":coverage.skipped?"正文位置":"已处理正文"} {coverage.through} / {coverage.total} {coverage.unit==="rows"?"行":"字符"}
+        {coverage.skipped>0 && coverage.unit==="rows" && " · "+coverage.skipped+" 行不完整或无法解析，已跳过"}
+        {coverage.skipped>0 && coverage.unit==="characters" && " · 其中 "+coverage.skipped+" 个字符因提取达到上限未能定位，仍需核对"}
       </> : row.textCoverage==="partial" ? " · 仅分析部分正文" : ""}
       {row.unanchoredCount>0 && " · "+row.unanchoredCount+" 条未能定位原文"}
       {row.limitReached && " · 达到本轮上限"}
@@ -72,8 +73,8 @@ function MentionEvidence({mention:m, workspace:w, onOpenSnapshot, allowAlias}: {
   </Stack>;
 }
 
-export function OpportunityDialog({workspace:w,selected,requirements,onOpenSnapshot}:{
-  workspace:OpportunityWorkspace;selected:string[];requirements:Requirement[];
+export function OpportunityDialog({workspace:w,selected,sources,requirements,onOpenSnapshot}:{
+  workspace:OpportunityWorkspace;selected:string[];sources:CandidateSource[];requirements:Requirement[];
   onOpenSnapshot:OpenSnapshot;
 }) {
   const content=useRef<HTMLDivElement>(null);
@@ -93,6 +94,9 @@ export function OpportunityDialog({workspace:w,selected,requirements,onOpenSnaps
           {stale && <Alert severity="info">以下结果来自上一次选择，当前选择已变更。</Alert>}
           <Typography variant="subtitle2">{result.sources.length} 份资料 · {candidates.length} 个当前独立候选</Typography>
           <OpportunityAssessmentPanel workspace={w} requirements={requirements} onOpenSnapshot={onOpenSnapshot}/>
+          {result.unavailableVersionIds?.map(id=><Alert severity="warning" key={id}>
+            {sources.find(s=>s.versionId===id)?.title??"快照"}（{id.slice(0,12)}）暂不可用。其他来源的结果已保留，请重新加载候选资料核对缺失版本。
+          </Alert>)}
           {result.sources.map(s=><CoverageLine key={s.source.versionId} row={s} workspace={w}/>)}
           {result.sources.length>1 && <Typography variant="caption">若同一机会在不同来源使用不同名称，可勾选别名并确认。请核对岗位和期次，归组不会合并原文。</Typography>}
           {result.proposals.map(p=>{

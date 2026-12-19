@@ -293,12 +293,14 @@ test("an ambiguous notice identity does not point to the first of repeated dates
   expect(all(page)[0]?.scope?.fields.timing?.quote).toBe("study period 2027");
 });
 
-test("a partial materials quote is completed only inside its explicit bounded list before prose review",async()=>{
+test("a model-supplied complete list retains exact bounds and a partial quote is never expanded",async()=>{
   const list="- Transcript\n- Letter\n- Passport copy\n- Consent form";
   const draft={...position("Program",{documents:"Transcript\n- Letter"}),kind:"program"};
   for (const heading of ["Please upload the following documents to complete your application:","申请材料："]) {
     const c=save("materials","Program\n"+heading+"\n\n"+list+"\n\nNext program\n- Other documents");
-    const resolution=await resolveOpportunities([c],async()=>({opportunities:[draft]}));
+    const partial=await resolveOpportunities([c],async()=>({opportunities:[draft]}));
+    expect(all(partial)[0]?.scope?.fields.documents?.quote).toBe("Transcript\n- Letter");
+    const resolution=await resolveOpportunities([c],async()=>({opportunities:[{...draft,fields:{documents:list}}]}));
     const m=all(resolution)[0]!;
     expect(m.scope!.fields.documents!.quote).toBe(list);
     expect(verifiesEvidence(m.scope!.fields.documents!,c.version)).toBe(true);
@@ -318,10 +320,10 @@ test("a partial materials quote is completed only inside its explicit bounded li
 });
 
 test("a partial list never absorbs another applicant's document, a waiver or an indented qualification",async()=>{
-  const documents=async(body:string,quote="成绩单")=>{
+  const documents=async(body:string,quote="成绩单",applicability="applies")=>{
     const c=save("roles","甲项目\n"+body);
     const r=await resolveOpportunities([c],async()=>({opportunities:[{
-      ...position("甲项目",{documents:quote}),kind:"program",
+      ...position("甲项目"),kind:"program",fields:{documents:{quote,applicability}},
     }]}));
     return all(r)[0]!.scope!;
   };
@@ -330,9 +332,10 @@ test("a partial list never absorbs another applicant's document, a waiver or an 
     "申请材料：\n- 成绩单\n- 护照（仅限来访人员）","申请材料：\n- 成绩单\n- 护照\n其他项目"]) {
     expect((await documents(label)).fields.documents?.quote).not.toContain("护照");
   }
-  const waived=await documents("无需提交的申请材料：\n- 成绩单\n- 护照");
+  // Keep the original proposal and verify exclusion by the attribution contract.
+  const waived=await documents("无需提交的申请材料：\n- 成绩单\n- 护照","成绩单","different");
   expect(waived.fields.documents).toBeUndefined();
   expect(waived.rejectedCount).toBe(1);
-  const bounded=await documents("请提交以下申请材料：\n- 成绩单\n- 护照复印件\n- 乙项目要求推荐信");
+  const bounded=await documents("请提交以下申请材料：\n- 成绩单\n- 护照复印件\n- 乙项目要求推荐信","- 成绩单\n- 护照复印件");
   expect(bounded.fields.documents?.quote).toBe("- 成绩单\n- 护照复印件");
 });

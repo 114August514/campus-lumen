@@ -189,7 +189,15 @@ This is a provisional comparison with no automatic exclusion.
 
 Use 取消机会评估 to stop and 继续未完成的机会评估 to retry interrupted,
 failed or model-unavailable members. Save and restore the workspace explicitly.
-Changed inputs require a fresh assessment. See [ADR 0008](docs/adr/0008-scoped-assessment.md).
+Changed inputs require a fresh assessment. Missing snapshots remain visible
+alongside readable versions. If the proposal limit is reached without a
+unique title, the UI reports the unresolved prefix and offers another
+window. No automatic retry is triggered.
+
+A configured model interprets each confirmed condition for the relevant
+scope. The app validates applicability and relation fields, checks citations,
+and preserves unknowns. Without a model, new natural-language judgments
+are unavailable. See [ADR 0009](docs/adr/0009-semantic-assessment.md).
 
 ## Sprint 2 acceptance
 
@@ -198,3 +206,7 @@ documents pinned inputs, offline checks, recorded replay and opt-in configured
 model and browser runs. `bun run experiment:opportunities` performs local
 table checks only. It requires the two pinned snapshots and never fetches
 missing documents automatically.
+
+[Semantic assessment](docs/experiments/semantic-assessment.md) documents the
+contract, limits and opt-in Bun tests for known and independent synthetic
+cases. Normal test runs do not contact the live provider.
