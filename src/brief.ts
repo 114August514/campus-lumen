@@ -10,6 +10,7 @@ const Finding=z.object({
   status:MatchStatus,reason:z.string(),evidence:z.array(Evidence).max(5),
 });
 const Member=z.object({
+  excerpts:z.array(Evidence).max(36).optional(),
   source:CandidateSource.refine(s=>new URL(s.url).protocol==="https:"), target:AssessmentTarget.optional(), findings:z.array(Finding).max(12),
   incomplete:z.boolean(),
 });
@@ -41,19 +42,32 @@ export const Synthesis=z.object({
 }).strict();
 export type Synthesis=z.infer<typeof Synthesis>;
 
+export const ReadingFormat=z.enum(["answer","digest","checklist"]);
+export const readingTitles={answer:"问题答复",digest:"资料要点",checklist:"操作清单"} as const;
+
 export const Brief=z.object({
-  id:z.uuid(),createdAt:z.iso.datetime(),mode:z.enum(["source","opportunity"]),
+  id:z.uuid(),createdAt:z.iso.datetime(),mode:z.enum(["source","opportunity","reading"]),
+  reading:z.object({format:ReadingFormat,answer:Answer}).optional(),
   synthesis:Synthesis.optional(),
-  goal:z.string().max(8000),requirements:z.array(confirmed).min(1).max(12),
+  goal:z.string().max(8000),requirements:z.array(confirmed).max(12),
   choices:z.array(Choice).min(1).max(4),
   openQuestions:z.array(z.string()).default([]),completed:z.array(z.int().nonnegative()).default([]),
   note:z.string().max(4000),turns:z.array(z.object({question:z.string().max(1200),answer:Answer})).max(30),
-}).refine(b=>b.choices.every(choice=>choice.members.every(m=>
+}).refine(b=>(b.mode==="reading" ? !!b.reading && !b.requirements.length && !b.synthesis &&
+    b.choices.every(c=>c.members.length===1) &&
+    new Set(b.choices.map(c=>c.members[0]!.source.versionId)).size===b.choices.length :
+  !b.reading && b.requirements.length>0) && b.choices.every(choice=>choice.members.every(m=>
+  (b.mode==="reading" ? !!m.excerpts?.every(e=>e.sourceVersionId===m.source.versionId && e.end-e.start===e.quote.length) :
+    !m.excerpts) &&
   (!m.target || (b.mode==="opportunity" && m.target.title.sourceVersionId===m.source.versionId)) &&
   (m.findings.length===b.requirements.length || (!m.findings.length && m.incomplete)) &&
   m.findings.every(f=>f.evidence.every(e=>e.sourceVersionId===m.source.versionId && e.end-e.start===e.quote.length)))),
   "Mismatched result or citation");
 export type Brief=z.infer<typeof Brief>;
+export function briefType(b:Brief) {
+  return b.reading ? readingTitles[b.reading.format] : "研究简报";
+}
+
 export const statusLabels={met:"可能符合",violated:"可能不符合",unknown:"待核验",conflicting:"存在冲突"};
 export const importanceLabels={hard:"硬性条件",soft:"偏好",unresolved:"尚未确定"};
 
@@ -125,9 +139,9 @@ export function passages({number,data}:Context) {
 export function briefSources(brief:Brief) {
   return brief.choices.flatMap(choice=>choice.members.map(member=>({member,name:choice.name}))).map(({member,name},i)=>{
     const number=i+1;
-    const excerpts=[...new Map(member.findings.flatMap(f=>f.evidence).map(e=>[e.start+"-"+e.end,e])).values()];
+    const excerpts=member.excerpts??[...new Map(member.findings.flatMap(f=>f.evidence).map(e=>[e.start+"-"+e.end,e])).values()];
     const context:Context|undefined=member.target ? {number,data:{mode:"opportunity",target:member.target}} :
-      brief.mode==="source" && excerpts.length ? {number,data:{mode:"source",versionId:member.source.versionId,excerpts}} : undefined;
+      brief.mode!=="opportunity" && excerpts.length ? {number,data:{mode:"source",versionId:member.source.versionId,excerpts}} : undefined;
     return {member,name,number,context,quotes:context?passages(context):[]};
   });
 }

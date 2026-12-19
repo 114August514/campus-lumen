@@ -1,6 +1,6 @@
 # Domain language
 
-Campus Lumen reduces information asymmetry and decision cost by actively acquiring, organizing, filtering and comparing information. It helps users make choices, rather than deciding for them. USTC students are the initial audience; research, internships and competitions are validation scenarios, not separate core products.
+Campus Lumen is a general-purpose intelligent information and decision-support workspace for university students. It helps people obtain, organize, filter, research and compare information, inspect the evidence and make their own decisions. USTC students are the initial audience. Research opportunities, internships, competitions, exchange and policy questions are validation scenarios. A question can end with a cited explanation, an organized note or a checklist. Neither an opportunity nor a choice between options is required.
 
 ## Core concepts
 
@@ -8,8 +8,8 @@ Campus Lumen reduces information asymmetry and decision cost by actively acquiri
 - SourceVersion: immutable evidence-bearing version with acquisition time, publication time if known, and original content or permitted excerpt.
 - Evidence: exact location/quotation in a SourceVersion.
 - Claim: a scoped assertion with evidence; support, refutation, inference, temporal applicability and unresolved conflicts remain distinguishable.
-- Entity: person, organization or other actor associated with an opportunity.
-- Opportunity: a specific possibility for participation or choice, not a ranking of people.
+- Entity: a person, organization or other subject mentioned in information being studied.
+- Opportunity: an optional specialized object for a concrete participation option within a source. A general information task needs no opportunity.
 - Requirement: user-confirmed hard constraint, soft preference, or unresolved question. AI suggestions never silently become hard constraints.
 - Assessment: per-condition match and reason with evidence. Unknown is neither met nor violated. Evidence quality is separate from relevance.
 - Conversation: basic interaction context; a Project optionally groups conversations, shared sources, goals and artifacts. Workspace is the UI over the same state.

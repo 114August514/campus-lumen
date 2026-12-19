@@ -1,3 +1,4 @@
+import { Citations } from "./DecisionTable";
 import { AuthorControls, DecisionContent } from "./BriefAuthor";
 import { useMemo, useState } from "react";
 import { Alert, Box, Button, Checkbox, Chip, Dialog, Divider, FormControlLabel, IconButton,
@@ -7,7 +8,7 @@ import DownloadRounded from "@mui/icons-material/DownloadRounded";
 import BookmarkBorderRounded from "@mui/icons-material/BookmarkBorderRounded";
 import { BriefLayout, type BriefPane } from "./BriefLayout";
 import { BriefQuestions } from "./BriefQuestions";
-import { briefSources, choiceStatus, importanceLabels, nextSteps, referenceId, statusLabels,
+import { briefSources, briefType, choiceStatus, importanceLabels, nextSteps, referenceId, statusLabels,
   type Brief, type BriefSource } from "./brief";
 import { downloadBrief } from "./brief-file";
 import type { BriefWorkspace } from "./useBrief";
@@ -60,6 +61,41 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
   wide:boolean;toggle:()=>void;locate:(id:string)=>void;search:(query:string)=>void;
   brief:Brief;sources:BriefSource[];update:BriefWorkspace["update"];onOpen:Open;
 }) {
+  if (brief.reading) {
+    const {answer,format}=brief.reading;
+    return <Stack component="article" spacing={2.25} sx={{p:{xs:2,sm:3},overflowY:"auto",minHeight:0}}>
+      <Box>
+        <Typography component="h1" variant="h3" sx={{lineHeight:1.5,whiteSpace:"pre-wrap"}}>{brief.goal}</Typography>
+        <Typography color="text.secondary" variant="body2" sx={{mt:0.75}}>
+          {brief.createdAt.slice(0,10)} · 根据 {sources.length} 份公开快照整理 · 点编号核对原文
+        </Typography>
+      </Box>
+      {brief.openQuestions.map(q=><Alert key={q} severity="warning">{q}</Alert>)}
+      {sources.some(s=>s.member.incomplete) && <Alert severity="info">
+        来源 {sources.filter(s=>s.member.incomplete).map(s=>s.number).join("、")} 仅读取前 16,000 个字符。后文可能包含其他条件。
+      </Alert>}
+      {!answer.passages.length && <Typography>所选资料还不足以回答这个问题。</Typography>}
+      {answer.passages.map((p,i)=><Stack direction="row" key={i} spacing={1} sx={{alignItems:"flex-start"}}>
+        {format==="checklist" && <Checkbox checked={brief.completed.includes(i)} sx={{p:0.25}}
+          slotProps={{input:{"aria-label":"完成步骤 "+(i+1)}}}
+          onChange={()=>update({completed:brief.completed.includes(i)?brief.completed.filter(x=>x!==i):[...brief.completed,i]})}/>}
+        {format==="digest" && <Typography color="primary.main" sx={{minWidth:20,fontWeight:650}}>{i+1}.</Typography>}
+        <Typography component="div" sx={{whiteSpace:"pre-wrap",lineHeight:1.85,fontSize:"1rem",minWidth:0}}>
+          {p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={locate}/>
+        </Typography>
+      </Stack>)}
+      {answer.unanswered.length>0 && <Stack spacing={1}>
+        <Typography variant="h4" component="h2">还需核实</Typography>
+        {answer.unanswered.map((q,i)=><Box key={i}>
+          <Typography>{q}</Typography>
+          <Button size="small" onClick={()=>search(q)}>检查并补查公开来源</Button>
+        </Box>)}
+      </Stack>}
+      <Divider/>
+      <TextField label="我的笔记" multiline minRows={2} value={brief.note} onChange={e=>update({note:e.target.value})}
+        slotProps={{htmlInput:{maxLength:4000}}} helperText="只保存在本机，下载文件会包含笔记。"/>
+    </Stack>;
+  }
   const steps=nextSteps(brief);
   const partial=sources.some(s=>s.member.incomplete);
   const differences=brief.requirements.filter((_,i)=>new Set(brief.choices.map(c=>choiceStatus(c,i))).size>1);
@@ -149,14 +185,14 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
     <BriefLayout wide={wide} pane={pane} setPane={setPane} toolbar={<>
       <Stack direction="row" sx={{alignItems:"center",gap:0.75,flexWrap:"wrap"}}>
         <Tooltip title="返回任务"><IconButton aria-label="返回任务" onClick={close}><ArrowBackRounded/></IconButton></Tooltip>
-        <Typography id="brief-heading" variant="h4" component="h2" sx={{flex:1}}>研究简报</Typography>
+        <Typography id="brief-heading" variant="h4" component="h2" sx={{flex:1}}>{briefType(brief)}</Typography>
         <Typography role="status" variant="caption" color="text.secondary">{w.dirty?"未保存":"已存本机"}</Typography>
-        <Tooltip title="下载 Markdown 文件"><IconButton aria-label="下载简报" onClick={()=>downloadBrief(brief)}><DownloadRounded/></IconButton></Tooltip>
-        <Button variant="contained" size="small" onClick={w.save} disabled={!w.dirty}>保存简报</Button>
+        <Tooltip title="下载 Markdown 文件"><IconButton aria-label={brief.reading?"下载成果":"下载简报"} onClick={()=>downloadBrief(brief)}><DownloadRounded/></IconButton></Tooltip>
+        <Button variant="contained" size="small" onClick={w.save} disabled={!w.dirty}>{brief.reading?"保存成果":"保存简报"}</Button>
       </Stack>
       <Stack direction="row" sx={{alignItems:"center",pl:{xs:0,sm:1},justifyContent:"space-between"}}>
-        <Typography variant="caption" color="text.secondary">仅显式保存到此浏览器，重新评估后可生成新版。</Typography>
-        <Button size="small" sx={{flexShrink:0}} onClick={()=>{close();onAdjust();}}>调整需求</Button>
+        <Typography variant="caption" color="text.secondary">保存到此浏览器，下载可带走引文和笔记。</Typography>
+        <Button size="small" sx={{flexShrink:0}} onClick={()=>{close();onAdjust();}}>{brief.reading?"修改问题和来源":"调整需求"}</Button>
       </Stack>
       {w.error && <Alert severity="warning">{w.error}</Alert>}
     </>} panels={{
@@ -171,23 +207,24 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
   </Dialog>;
 }
 
-export function BriefLibrary({w}: {w:BriefWorkspace}) {
+export function BriefLibrary({w,onRead}: {w:BriefWorkspace;onRead:()=>void}) {
   return <Stack spacing={1}>
-    <Typography variant="subtitle1" component="h2">研究简报</Typography>
+    <Typography variant="subtitle1" component="h2">研究成果</Typography>
+    <Button variant="outlined" onClick={onRead}>根据资料生成答复、要点或清单</Button>
     {w.error && <Alert severity="warning">{w.error}</Alert>}
     {w.canOpportunity && <Button variant="contained" onClick={()=>w.create("opportunity")}>从机会评估生成简报</Button>}
     {w.canSource && <Button variant="outlined" onClick={()=>w.create("source")}>从资料对比生成简报</Button>}
-    {!w.canOpportunity && !w.canSource && <Typography variant="body2">先在「比较」完成一次评估，再生成带引文的简报。</Typography>}
-    {w.active && w.dirty && <Button variant="text" onClick={()=>w.show(w.active!)}>继续编辑未保存简报</Button>}
+    {!w.canOpportunity && !w.canSource && <Typography variant="body2">需要决策简报时，在「比较」中选取资料并核对条件。</Typography>}
+    {w.active && w.dirty && <Button variant="text" onClick={()=>w.show(w.active!)}>继续编辑未保存的{briefType(w.active)}</Button>}
     <Divider/>
     <Typography variant="subtitle2">本浏览器已保存</Typography>
     {!w.library && <Alert severity="warning">暂时无法读取简报。浏览器存储可能不可用。</Alert>}
-    {w.library?.length===0 && <Typography variant="body2" color="text.secondary">还没有保存的简报。</Typography>}
+    {w.library?.length===0 && <Typography variant="body2" color="text.secondary">还没有保存的成果。</Typography>}
     {w.library?.map(brief=><Box key={brief.id} sx={{pb:1,borderBottom:1,borderColor:"divider"}}>
       <Button startIcon={<BookmarkBorderRounded/>} sx={{textAlign:"left",justifyContent:"flex-start",overflowWrap:"anywhere"}}
         onClick={()=>w.show(brief)}>{brief.goal.slice(0,80)||brief.choices[0]?.name}</Button>
       <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between"}}>
-        <Typography variant="caption">{brief.createdAt.slice(0,10)} · {brief.choices.length} 个候选</Typography>
+        <Typography variant="caption">{brief.createdAt.slice(0,10)} · {briefType(brief)}</Typography>
         <Button size="small" onClick={()=>w.remove(brief)}>删除</Button>
       </Stack>
     </Box>)}

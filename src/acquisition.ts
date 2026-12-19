@@ -62,8 +62,9 @@ export function extractText(html: string): string {
     const value = clean($(el).text());
     if (value) blocks.push(value);
   });
-  const unique = [...new Set(blocks)];
-  return unique.join("\n");
+  // Repeated labels or cells can belong to different sections and rows.
+  // Keep document order and let citation validation require enough context.
+  return blocks.join("\n");
 }
 
 /** Local/operator-configured public source experiment, NOT an arbitrary-URL server endpoint.

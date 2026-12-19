@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Checkbox, LinearProgress, Stack, TextField, Typography } from "@mui/material";
-import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import { briefSize, importanceLabels, MAX_QUESTION_CHARS, Synthesis, synthesisInputs, validSynthesis, type Brief } from "./brief";
 import { Citations, DecisionTable } from "./DecisionTable";
@@ -51,7 +50,7 @@ export function AuthorControls({brief,update}:{brief:Brief;update:BriefWorkspace
     {error && <Alert severity="warning">{error}</Alert>}
     {busy?<><LinearProgress/><Typography role="status" variant="body2">正在对照证据、分析取舍和安排下一步…</Typography>
       <Button onClick={()=>{active.current?.abort();setBusy(false);}}>取消综合分析</Button></>:
-      <Button variant="contained" startIcon={<AutoAwesomeRounded/>} disabled={disabled}
+      <Button variant="contained" disabled={disabled}
         onClick={generate}>{error?"重试综合分析":"确认并生成综合分析"}</Button>}
   </Stack>;
 }

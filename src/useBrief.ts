@@ -24,13 +24,14 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
     JSON.stringify(o.result?.versionIds)===JSON.stringify(w.selected);
 
   function show(brief:Brief,fresh=false) {
-    if (dirty && active && brief!==active && !window.confirm("当前简报尚未保存。放弃这份草稿并打开另一份吗？")) return;
+    if (dirty && active && brief!==active && !window.confirm("当前成果尚未保存。放弃这份草稿并打开另一份吗？")) return false;
     setActive(brief);
     if (brief!==active) setDirty(fresh);
     setOpen(true);
     setError("");
+    return true;
   }
-  function create(mode:Brief["mode"]) {
+  function create(mode:"source"|"opportunity") {
     const goal=requirements.text;
     try {
       if (mode==="source" && canSource)
@@ -56,12 +57,13 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
     } catch { setError("无法写入浏览器。请下载文件保留这份简报，或检查存储空间。"); }
   }
   function remove(brief:Brief) {
-    if (!window.confirm("从此浏览器删除这份已保存的简报？资料快照和已下载的文件会保留。")) return;
+    if (!window.confirm("从此浏览器删除这份已保存的成果？资料快照和已下载的文件会保留。")) return;
     try {
       setLibrary(removeBrief(brief.id,localStorage));
       if (active?.id===brief.id) setDirty(true);
     } catch { setError("浏览器存储不可用，未能删除。"); }
   }
-  return {active,open,setOpen,library,dirty,error,canSource,canOpportunity,create,show,save,remove,update};
+  function reset() { setOpen(false);setActive(undefined);setDirty(false);setError(""); }
+  return {active,open,reset,setOpen,library,dirty,error,canSource,canOpportunity,create,show,save,remove,update};
 }
 export type BriefWorkspace=ReturnType<typeof useBrief>;

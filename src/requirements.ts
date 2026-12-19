@@ -7,7 +7,15 @@ export const IntentRequest = z.object({
 
 const proposedImportance = z.enum(["hard", "soft", "unresolved"]);
 
+// Optional for existing saved tasks. The user reviews these before any external request.
+const researchPlan=z.object({
+  publicQuery:z.string().trim().min(2).max(300),
+  format:z.enum(["answer","digest","checklist","comparison"]),
+  approach:z.string().trim().min(1).max(300),
+});
+
 export const IntentDraft = z.object({
+  plan:researchPlan.optional(),
   goal: z.string().trim().min(1).max(500),
   suggestions: z.array(z.object({
     description: z.string().trim().min(1).max(500),
@@ -25,6 +33,7 @@ export const RequirementSuggestion = z.object({
 });
 
 export const IntentProposal = z.object({
+  plan:researchPlan.optional(),
   goal: z.string().trim().min(1).max(500),
   suggestions: z.array(RequirementSuggestion).max(12),
   questions: z.array(z.string().trim().min(1).max(300)).max(3),
@@ -40,6 +49,7 @@ export function groundIntentDraft(text: string, value: unknown): IntentProposal 
   const seen = new Set<string>();
   return IntentProposal.parse({
     goal: draft.goal,
+    ...(draft.plan ? { plan:draft.plan } : {}),
     suggestions: draft.suggestions.flatMap((item, index) => {
       if (seen.has(item.description)) return [];
       seen.add(item.description);

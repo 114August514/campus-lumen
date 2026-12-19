@@ -55,8 +55,9 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
     <Divider/>
     <Stack spacing={2} sx={{flex:1,minHeight:0,overflowY:"auto",p:2}}>
       {!brief.turns.length && <>
-        <Typography variant="body2">把影响决定的问题问清楚。可以从这里开始。</Typography>
-        {["哪些条件最值得先核实？","这些选择在时间和要求上有什么取舍？"].map(q=>
+        <Typography variant="body2">{brief.reading?"可以继续问引文里的细节，或修改问题重新阅读资料。":"把影响决定的问题问清楚。可以从这里开始。"}</Typography>
+        {(brief.reading ? ["请用更简单的话解释这些规定。","哪些细节还没有原文依据？"] :
+          ["哪些条件最值得先核实？","这些选择在时间和要求上有什么取舍？"]).map(q=>
           <Button key={q} size="small" variant="outlined" disabled={busy} sx={{textAlign:"left",justifyContent:"flex-start"}}
             onClick={()=>setQuestion(q)}>{q}</Button>)}
       </>}
@@ -78,6 +79,7 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
       {(!contexts.length || tooLong || brief.turns.length>=30) &&
         <Alert severity="info">{!contexts.length?"请在来源中勾选有引文的项目。":tooLong?"引文较多，请减少勾选的来源。":"这份简报已保存 30 次追问，请下载后新建简报。"}</Alert>}
       <TextField size="small" multiline maxRows={4} label="向所选资料提问" value={question} disabled={busy}
+        onKeyDown={e=>{if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();void ask();}}}
         onChange={e=>setQuestion(e.target.value)} slotProps={{htmlInput:{maxLength:1200}}}/>
       <Typography variant="caption" color="text.secondary">仅发送本次问题、所选资料名称及引文给模型。不会联网搜索，也不发送个人笔记。</Typography>
       {busy?<Button variant="outlined" onClick={cancel}>取消追问</Button>:

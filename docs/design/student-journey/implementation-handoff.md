@@ -35,3 +35,11 @@ Validate the reference geometry with a data-free table first. Verify left-to-rig
 comparison and keyboard horizontal scrolling at 390 px. Ensure a citation
 opens its own snapshot, including from expanded mode. Use the screenshot
 references in the contract, not a generic dashboard grid.
+
+## Open questions
+
+Reproduce the Morphic question surface in isolation and inspect it before
+adapting to the app. Use the V2 theme, one obvious question input, clear
+choices for searching versus using selected sources, and a compact scope
+confirmation. Reuse the current reference reader for different result types.
+Do not force the comparison matrix or an action plan into a direct answer.
