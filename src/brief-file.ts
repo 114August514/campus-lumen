@@ -39,8 +39,9 @@ export function briefMarkdown(brief:Brief) {
   const lines=["# "+briefType(brief),"",plain(brief.goal)||"我的选择",""];
   if (brief.reading) {
     const {answer,format,campus}=brief.reading;
+    if(brief.investigation)lines.push("## 研究范围","",...brief.investigation.queries.map(q=>"- "+plain(q)),"","## 综合结论","");
     if(campus)lines.push("USTC-Know V2 本机摘录 · "+campus.snapshot,"仅依据所选版本的原文，未调用外部模型。","");
-    lines.push(brief.createdAt.slice(0,10)+" 生成 · 根据 "+sources.length+" 份公开快照整理","");
+    lines.push(brief.createdAt.slice(0,10)+" 生成 · 根据 "+sources.length+(brief.reading.files?" 份本机文件摘录":" 份公开快照整理"),"");
     for (const [i,p] of answer.passages.entries()) {
       const prefix=format==="checklist"?"- ["+(brief.completed.includes(i)?"x":" ")+"] ":format==="digest"?"- ":"";
       lines.push(prefix+plain(p.text)+" "+p.references.map(id=>"["+id+"]").join(" "),"");
@@ -91,9 +92,9 @@ export function briefMarkdown(brief:Brief) {
     const source=s.member.source;
     const meta=brief.reading?.campus?.documents[s.number-1];
     if(meta)lines.push(plain(meta.publisher)+" · "+(meta.publishedAt??"发布日期未知")+" · "+meta.documentId,"");
-    lines.push("### "+s.number+". "+plain(source.title),"","<"+new URL(source.url).href+">","",
+    lines.push("### "+s.number+". "+plain(source.title),"",brief.reading?.files?"本机导入，未发送给外部模型":"<"+new URL(source.url).href+">","",
       "获取时间 "+source.acquiredAt+" · 版本 "+source.versionId,"");
-    if (s.member.incomplete) lines.push(brief.reading?"仅读取了这份资料的前 16,000 个字符。":"这份资料的处理尚未完成。","");
+    if (s.member.incomplete) lines.push(brief.reading?.files?"该文件仅解析部分内容。":brief.reading?"仅读取了这份资料的前 16,000 个字符。":"这份资料的处理尚未完成。","");
     for (const q of s.quotes) lines.push("- ["+q.id+"] "+plain(q.evidence.quote)+"（原文 "+q.evidence.start+"–"+q.evidence.end+"）");
     lines.push("");
   }

@@ -51,7 +51,7 @@ export async function analyzeSelectedSources(input: {
   request: unknown;
   contentProvider: ContentProvider;
   sourceStore: SourceStore;
-  sourceAnalyzer: SourceAnalyzer;
+  sourceAnalyzer?: SourceAnalyzer;
   signal?: AbortSignal;
 }): Promise<SourceAnalysisBatchResponse> {
   const request = SourceAnalysisBatchRequestSchema.parse(input.request);
@@ -108,13 +108,19 @@ export async function analyzeSelectedSources(input: {
     queue.push({index,capture,stored:saved.created,reportedPublishedAt:document.reportedPublishedAt});
   }
 
+  const analyzer=input.sourceAnalyzer;
+  if(!analyzer) {
+    // A research pass reads the snapshots together after retrieval.
+    for(const {index} of queue) results[index]={...results[index]!,status:"done"};
+    return {provider:retrieved.provider,requestId:retrieved.requestId,costUsd:retrieved.costUsd,results};
+  }
   let next = 0;
   async function worker() {
     while (next < queue.length) {
       const item = queue[next++]!;
       if (input.signal?.aborted) { results[item.index] = {...results[item.index]!,status:"cancelled"}; continue; }
       try {
-        const analyzed = await analyzeStoredCapture(item.capture,input.sourceAnalyzer,input.signal,item.stored,item.reportedPublishedAt,request.confirmedRequirements);
+        const analyzed = await analyzeStoredCapture(item.capture,analyzer!,input.signal,item.stored,item.reportedPublishedAt,request.confirmedRequirements);
         results[item.index] = {...results[item.index]!,status:"done",source:analyzed.source,extraction:analyzed.extraction};
       } catch {
         results[item.index] = {...results[item.index]!,status:input.signal?.aborted ? "cancelled" : "extraction-failed"};

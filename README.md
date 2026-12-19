@@ -4,6 +4,18 @@ Campus Lumen 是面向大学生的通用智能信息工作台，帮助用户获�
 
 Campus Lumen is an independent local-development workspace. Its [interaction and brand contract](docs/design/student-journey/design-contract.md) covers the question surface, source selection and cited reader. It is not a multi-user deployment.
 
+## Continuing a research task
+
+Use the project selector in the rail to create a project, choose local
+history settings, confirm reusable context or save local interest topics.
+The recent list reopens a task without reissuing external calls. Enter
+continues the conversation. Use 深度研究 to review the model context, two
+public queries and the per-round page budget before running web research.
+The resulting brief reuses the original reader and export. 项目文件 is
+available when the local USTC-Know parser environment is configured.
+
+[Review scope and operator results](docs/experiments/continuous-research.md).
+
 ## Development
 
 ```sh

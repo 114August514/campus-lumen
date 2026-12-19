@@ -149,3 +149,32 @@ Check long and short questions, multiple long conditions, missing evidence,
 empty and failed lists, resulting documents, keyboard editing, exact quote
 return, phone widths and draft preservation. Previous records have no
 structured background or information requests. Do not invent either.
+
+## Continuing research in a project
+
+Students can resume several lines of inquiry, choose reusable context, check
+files and authorize a bounded research pass. Retain the shell measured for
+#42. The same article and source reader must handle fresh research.
+
+| Reference | Confidence | Keep | Change | Do not copy |
+| --- | --- | --- | --- | --- |
+| [ChatGPT Projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) | observed in official guide | Related conversations, sources and instructions in one project | Local, explicit profile and scoped reuse | Account and sharing policies |
+| [ChatGPT Deep Research](https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt) and [Gemini](https://blog.google/products/gemini/google-gemini-deep-research/) | observed in official descriptions | Plan review, visible steps, interruption, linked report | Preset query budget and explicit authorization before each new scope | Claims about the autonomy or reach of other products |
+| [Notebook sources](https://support.google.com/notebooklm/answer/16215270?hl=en) and Drive | observed in documentation and product captures | Per-document selection, compact document rows and recents | Browser-local imports, separately authorized use | Cloud storage or automatic file sharing |
+| [Morphic](https://github.com/miurla/morphic/blob/main/components/app-sidebar.tsx) | observed in React code | 16 rem rail, 8 px inset, 16 px vertical padding, 768 px composer | Use our MUI navigation, actual saved titles and open compass | Runtime, accounts, supplied branding |
+| Current workspace | provided | Existing dialogs and tabbed panel | Keep progress in the conversation and secondary tools behind named actions | Placeholder activity or automatic publication |
+
+Inferred direction: one current project and a short recent list, one
+question surface, explicit approval with visible limits, and ordinary
+document rows. Use the existing reader for inspecting claims. Test switching
+tasks, editing scope before resuming, refresh, cancellation and imports in a
+fresh browser. Prior model approval never authorizes a different task.
+
+The home and conversation composers share one group of source actions.
+Use the same 14 px labels, medium weight, neutral ink and 18 px outline
+icons for 校内资料, 问资料 and 搜索网页. Hide the icons together when the
+composer is narrow. Keep labels visible and use a single primary send
+button. A proposed query has a separate 核对检索词 action. Preserve a
+visible focus ring and keep warnings, outbound scope and limits beside
+the relevant decision. Use plain replies without a greeting or a second
+copy of the plan. Project files and campus matches use flat document rows.

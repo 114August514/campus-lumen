@@ -1,3 +1,4 @@
+import {localKey} from "./projects";
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton,
   Menu, MenuItem, Snackbar, Tooltip, Typography } from "@mui/material";
 import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
@@ -16,11 +17,13 @@ export function hasWork(r:RequirementWorkspace,c:ComparisonWorkspace,d?:Discover
     c.results.length || c.opportunities.result || d?.results.length || d?.acquired.length);
 }
 
-export function WorkspaceControls({requirements,comparison,discovery,onRestore,onInfo}:{
+export function WorkspaceControls({projectId,requirements,comparison,discovery,onRestore,onInfo}:{
+  projectId:string;
   requirements:RequirementWorkspace;comparison:ComparisonWorkspace;discovery:DiscoveryCheckpoint;
   onRestore:(goal:string,discovery?:DiscoveryCheckpoint,hasComparison?:boolean)=>void;
   onInfo:()=>void;
 }) {
+  const key=localKey(CHECKPOINT_KEY,projectId);
   const [anchor,setAnchor]=useState<HTMLElement>();
   const [saved,setSaved]=useState<Saved|null>(null);
   const [notice,setNotice]=useState("");
@@ -31,7 +34,7 @@ export function WorkspaceControls({requirements,comparison,discovery,onRestore,o
   function open(button:HTMLElement) {
     setNotice("");setError(false);setAnchor(button);
     try {
-      const raw=localStorage.getItem(CHECKPOINT_KEY);
+      const raw=localStorage.getItem(key);
       setSaved(raw?restoreCheckpoint(JSON.parse(raw)):null);
     } catch {
       setSaved(null);setError(true);setNotice("无法读取本机进度，请检查浏览器存储。");
@@ -44,7 +47,7 @@ export function WorkspaceControls({requirements,comparison,discovery,onRestore,o
         if (!meaningful || requirements.editing) return;
         const value=createCheckpoint(requirements.checkpoint(),comparison.checkpoint(),undefined,
           discovery.results.length || discovery.acquired.length?discovery:undefined);
-        localStorage.setItem(CHECKPOINT_KEY,JSON.stringify(value));
+        localStorage.setItem(key,JSON.stringify(value));
         setNotice("已保存此工作区。成果请单独保存。");
       } else if (change==="restore") {
         if (!saved) {setNotice("没有已保存的工作区。");return;}
@@ -53,7 +56,7 @@ export function WorkspaceControls({requirements,comparison,discovery,onRestore,o
         setError(!!saved.opportunityReviewChanged);
         setNotice(saved.opportunityReviewChanged?"已恢复工作区。请重新核对期次冲突或名额可疑的记录。":"已恢复保存的工作区。未完成的请求不会自动继续。");
       } else {
-        localStorage.removeItem(CHECKPOINT_KEY);setSaved(null);
+        localStorage.removeItem(key);setSaved(null);
         setNotice("已删除本浏览器保存的副本，当前任务仍保留。");
       }
     } catch {setError(true);setNotice("无法更新本机进度。请检查浏览器存储后重试。");}

@@ -41,3 +41,9 @@ layout first. Test the left/right split, single scroll region and mobile
 drawer, then use flat Campus Lumen property rows. Check the long task,
 several sources, generated outputs, a clean browser and inline editing
 with touch and keyboard. Do not silently move old confirmed preferences.
+
+For #46–48, verify the Morphic rail and input in isolation, then extend the
+existing project styles. Check new, ongoing, interrupted and reopened states
+in Chromium. Use real public topics and synthetic private files. Confirm no
+campus documents or private files leave their intended context and no
+external request starts on refresh.

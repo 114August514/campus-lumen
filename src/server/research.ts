@@ -22,7 +22,7 @@ export async function researchSources(request:ReadingRequest,read:(id:string)=>P
   if (!available.length) throw new InvalidBriefEvidence();
   signal?.throwIfAborted();
   const draft=ReadingDraft.parse(await researcher({
-    question:request.question,format:request.format,documents:available.map(a=>a.document),
+    question:request.question,format:request.format,...(request.research?{research:request.research}:{}),documents:available.map(a=>a.document),
   },signal));
   signal?.throwIfAborted();
   const passages=draft.passages.map(p=>{

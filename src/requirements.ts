@@ -9,6 +9,7 @@ const proposedImportance = z.enum(["hard", "soft", "unresolved"]);
 
 // Optional for existing saved tasks. The user reviews these before any external request.
 const researchPlan=z.object({
+  verifyQuery:z.string().trim().min(2).max(300).optional(),
   publicQuery:z.string().trim().min(2).max(300),
   format:z.enum(["answer","digest","checklist","comparison"]),
   approach:z.string().trim().min(1).max(300),
@@ -17,7 +18,7 @@ const researchPlan=z.object({
 // Short verbatim excerpts distinguish who is asking and what they want to
 // learn from conditions that could rule an option in or out.
 const excerpts=z.array(z.string().trim().min(1).max(200)).max(8);
-const contextFields={background:excerpts.optional(),information:excerpts.optional()};
+const contextFields={reply:z.string().trim().min(1).max(1000).optional(),background:excerpts.optional(),information:excerpts.optional()};
 export const IntentDraft = z.object({
   ...contextFields,
   plan:researchPlan.optional(),
@@ -58,6 +59,7 @@ export function groundIntentDraft(text: string, value: unknown): IntentProposal 
     ...(draft.background?{background:grounded(draft.background)}:{}),
     ...(draft.information?{information:grounded(draft.information)}:{}),
     goal: draft.goal,
+    ...(draft.reply?{reply:draft.reply}:{}),
     ...(draft.plan ? { plan:draft.plan } : {}),
     suggestions: draft.suggestions.flatMap((item, index) => {
       if (seen.has(item.description)) return [];

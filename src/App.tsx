@@ -1,3 +1,11 @@
+import {InterestFeed} from "./InterestFeed";
+import {ProjectFiles} from "./ProjectFiles";
+import {localFiles} from "./project-files";
+import {DeepResearch} from "./DeepResearch";
+import type {Investigation} from "./investigation";
+import {ProjectDialog,TaskRows} from "./ProjectDialog";
+import {useProjects,type Projects} from "./useProjects";
+import {chatContext,localKey,profileText,type Turn as Message,type Task} from "./projects";
 import { CampusDialog } from "./CampusDialog";
 import { ContextPanel, type ContextTab } from "./ContextPanel";
 import { DiscoveryResults, type SearchMeta } from "./DiscoveryResults";
@@ -5,7 +13,7 @@ import { BrandMark, Composer, ResearchHome, Sidebar, type Navigation } from "./R
 import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
 import { StudyDialog, type StudySelection } from "./StudyDialog";
 import { briefSources, briefType } from "./brief";
-import { CHECKPOINT_KEY, restoreCheckpoint } from "./workspace-checkpoint";
+import { CHECKPOINT_KEY, restoreCheckpoint, createCheckpoint } from "./workspace-checkpoint";
 import { BriefReader } from "./BriefReader";
 import { useBrief } from "./useBrief";
 import { OpportunityDialog } from "./OpportunityWorkspace";
@@ -42,13 +50,7 @@ import type { SourceAnalysisBatchResponse } from "./server/source-analysis-batch
 import { canonicalSearchResultKey, mergeDiscoveryResults } from "./search/merge-results";
 
 type SearchState = "idle" | "loading" | "success" | "error";
-type Message = {
-  id: number;
-  role: "user" | "assistant";
-  content: string;
-  task?: boolean;
-  search?: boolean;
-};
+
 
 function isSearchDiscoveryResponse(value: unknown): value is SearchDiscoveryResponse {
   if (!value || typeof value !== "object") return false;
@@ -82,6 +84,20 @@ function isSearchDiscoveryResponse(value: unknown): value is SearchDiscoveryResp
 }
 
 export default function App() {
+  const projects=useProjects();
+  return <Workspace key={projects.active.id} projects={projects}/>;
+}
+
+function Workspace({projects}: {projects:Projects}) {
+  const project=projects.current;
+  const initial=projects.active.initial;
+  const [investigation,setInvestigation]=useState<Investigation|undefined>(initial?.investigation);
+  const [researching,setResearching]=useState(false);
+  const taskActions=useRef<HTMLDivElement>(null);
+  const [editingProject,setEditingProject]=useState(false);
+  const historyReady=useRef(false);
+  const lastWrite=useRef("");
+  const savedProgress=localKey(CHECKPOINT_KEY,project.id);
   const muiTheme = useTheme();
   const isMobile = useMediaQuery(muiTheme.breakpoints.down("lg"));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -100,22 +116,24 @@ export default function App() {
   const [composer, setComposer] = useState("");
   const [campusAvailable,setCampusAvailable]=useState(false);
   const [campus,setCampus]=useState<string|null>(null);
+  const [canImport,setCanImport]=useState(false);
+  const [fileQuery,setFileQuery]=useState<string|null>(null);
   useEffect(()=>{
     const ctl=new AbortController();
     void fetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
-      if(!ctl.signal.aborted)setCampusAvailable(data.campusAvailable===true);
+      if(!ctl.signal.aborted){setCampusAvailable(data.campusAvailable===true);setCanImport(data.fileImport===true);}
     }).catch(()=>{});
     return ()=>ctl.abort();
   },[]);
   const requirements = useRequirementWorkspace();
   const comparison = useComparison();
-  const brief=useBrief(comparison,requirements);
+  const brief=useBrief(comparison,requirements,project.id);
   const reveal=(tab:ContextTab)=>{
     setContextTab(tab);
     if((tab==="comparison" || tab==="sources") && !comparison.sources.length && !comparison.refreshing) void comparison.refresh();
     setSourcesVisible(true);
   };
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(initial?.messages??[]);
   const [study,setStudy]=useState<StudySelection|null>(null);
   const [recent,setRecent]=useState<ReturnType<typeof restoreCheckpoint>|null>(null);
   const [includeCriteria,setIncludeCriteria]=useState(true);
@@ -137,10 +155,11 @@ export default function App() {
   const navigate = (value: Navigation) => {
     setMobileNavOpen(false);
     if (value==="saved") { reveal("artifacts"); return; }
+    if (value==="files") {setFileQuery(composer.trim());return;}
     if (value==="library") {readSources();return;}
     if (value==="recent") {
       try {
-        const raw=localStorage.getItem(CHECKPOINT_KEY);
+        const raw=localStorage.getItem(savedProgress);
         setRecent(raw?restoreCheckpoint(JSON.parse(raw)):null);
       } catch {setRecent(null);}
     }
@@ -153,23 +172,14 @@ export default function App() {
   };
 
   const newConversation = () => {
-    if (brief.dirty && !window.confirm("还有未保存的成果。要放弃草稿并新建对话吗？")) return;
-    brief.reset();setStudy(null);
-    activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
-    requirements.reset();
-    comparison.reset();
-    setSelectedSource(null);
-    setMessages([]);
-    setComposer("");
-    setSourcesVisible(false);
-    setMobileNavOpen(false);
-    setSearchState("idle");
-    setSearchResults([]);
-
-    setSearchMeta(null);
-    setSelectedSearchIds([]); setBatchResults([]); setBatchError("");
-    setContextTab("sources");
+    if (!project.keepHistory && brief.dirty && !window.confirm("还有未保存的成果，放弃并新建对话吗？")) return;
+    projects.reset();
   };
+  function openTask(task:Task){
+    if(!project.keepHistory && brief.dirty && !window.confirm("切换后将放弃未保存的成果，继续吗？"))return;
+    setSourceDialog("");setMobileNavOpen(false);
+    projects.open(task);
+  }
 
   const restoreWorkspaceView = (goal:string,discovery?:DiscoveryCheckpoint,hasComparison=false) => {
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
@@ -183,27 +193,68 @@ export default function App() {
     setBatchResults(discovery?.acquired??[]); setBatchError("");
     const title=goal.split("\n")[0] || discovery?.meta?.queries[0]?.query;
     setMessages(title ? [{id:Date.now(),role:"user",content:title},{id:Date.now()+1,role:"assistant",task:true,
-      content:discovery?"已恢复上次保存的候选和选择。检索结果未自动刷新，确认后可继续获取。":"已恢复本地工作区。可以核对条件或继续未完成的评估。"}] : []);
+      content:discovery?"已恢复上次选择，检索结果尚未刷新。":"已恢复上次保存的进度。"}] : []);
     setComposer("");
     setContextTab(discovery && !hasComparison ? "sources" : "comparison");
     setSourcesVisible(!isMobile||hasComparison||!discovery);
   };
 
+  const discovery:DiscoveryCheckpoint={results:searchResults,selected:selectedSearchIds,meta:searchMeta,
+    acquired:batchResults.flatMap(item=>item.source && (item.status==="done"||item.status==="extraction-failed") ?
+      [{title:item.title,url:item.url,status:item.status,source:item.source}]:[])};
+  const state=JSON.stringify({
+    requirement:requirements.checkpoint(),comparison:comparison.checkpoint(),
+    discovery:discovery.results.length||discovery.acquired.length?discovery:undefined,
+    messages,investigation,artifactId:brief.active?.id,draft:brief.dirty?brief.active:undefined,
+  });
+  useEffect(()=>{
+    if(initial){
+      const c=initial.checkpoint;
+      requirements.restore(c.requirement);comparison.restore(c.comparison);
+      brief.restore(initial.artifactId,initial.draft);
+      if(c.discovery){
+        setSearchResults(c.discovery.results);setSearchMeta(c.discovery.meta);
+        setSelectedSearchIds(c.discovery.selected);setBatchResults(c.discovery.acquired);setSearchState("success");
+      }
+      setContextTab(c.discovery?"sources":"requirements");
+      lastWrite.current=state;
+    }
+    historyReady.current=true;
+  },[]);
+  useEffect(()=>{
+    if(!historyReady.current||!project.keepHistory||state===lastWrite.current||searchState==="loading")return;
+    if(!messages.length && !requirements.text && !brief.dirty && !brief.active && !searchResults.length)return;
+    lastWrite.current=state;
+    try {
+      const v=JSON.parse(state);
+      const checkpoint=createCheckpoint(v.requirement,v.comparison,undefined,v.discovery);
+      const title=initial?.title || messages.find(m=>m.role==="user")?.content || requirements.text ||
+        brief.active?.goal || "资料研究";
+      projects.remember({id:projects.active.id,projectId:project.id,title:title.slice(0,128),updated:checkpoint.savedAt,
+        messages,checkpoint,...(investigation?{investigation}:{}),...(brief.active?{artifactId:brief.active.id}:{}),...(brief.dirty&&brief.active?{draft:brief.active}:{})});
+    } catch { projects.reportError("当前进度未能写入历史，请先保存成果。"); }
+  },[state,project.keepHistory,requirements.loading,searchState]);
+
+  useEffect(()=>{
+    if((messages.length>1||researching) && !searchResults.length && !brief.open)taskActions.current?.scrollIntoView({block:"nearest"});
+  },[messages.length,requirements.loading,researching]);
+  async function converse(goal:string,previous:Message[]) {
+    const now=Date.now();
+    const turn:Message={id:now,role:"user",task:true,content:goal,conversational:true};
+    setComposer("");
+    setMessages([...previous,turn]);setContextTab("requirements");
+    const history=chatContext(previous,goal,project,requirements.confirmed.filter(r=>r.importance!=="unresolved").map(r=>r.description),
+      previous.length?requirements.text:"");
+    const response=await requirements.generate(previous.length? [requirements.text,goal].filter(Boolean).join("\n").slice(-8000):goal,history);
+    if(response?.reply)setMessages(old=>[...old,{id:now+1,role:"assistant",content:response.reply!,conversational:true}]);
+  }
   const startInformationTask = (input?: string) => {
     const goal = (input ?? composer).trim();
     if (!goal || goal.length > 8000 || requirements.loading || comparison.loading) return;
     activeSearch.current?.abort(); activeBatch.current?.abort(); setBatchLoading(false);
     // Explicit task start; do not submit a live web search containing personal constraints.
-    requirements.reset();
-    comparison.reset();
-    setSelectedSource(null);
-    setSearchState("idle"); setSearchResults([]); setSearchMeta(null);
-    setSelectedSearchIds([]); setBatchResults([]); setBatchError("");
-    setComposer("");
-    setMessages([{id:Date.now(),role:"user",content:goal,task:true}]);
-    setContextTab("requirements");
-    setSourcesVisible(false);
-    void requirements.generate(goal);
+    setSelectedSource(null);setSourcesVisible(false);
+    void converse(goal,[]);
     void comparison.refresh();
   };
 
@@ -229,8 +280,7 @@ export default function App() {
       startInformationTask(content);
       return;
     }
-    if (comparison.selected.length) readSources(comparison.selected,content);
-    else requestSearchConfirmation(content);
+    void converse(content,messages);
   };
 
   const searchPublicSources = async (taskQuery?: string) => {
@@ -242,9 +292,9 @@ export default function App() {
     const now = Date.now();
     const assistantId = now + 1;
     setMessages((current) => [
-      ...current.filter(m=>!m.search),
+      ...current,
       ...(current.some(m=>m.role==="user" && m.content===query)?[]:[{id:now,role:"user" as const,content:query}]),
-      { id: assistantId, role: "assistant", content: "正在搜索公开来源……",search:true },
+      { id: assistantId, role: "assistant", content: "正在搜索网页…",search:true },
     ]);
     if (composer.trim() === query) setComposer("");
     setSearchState("loading");
@@ -383,28 +433,27 @@ export default function App() {
 
   const home=messages.length===0;
   const plan=requirements.proposal?.plan;
+  const showPlan=messages.some(m=>m.task) && !researching && !searchResults.length && searchState!=="loading";
   const workspace=<ContextPanel onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
-    discovery={{results:searchResults,selected:selectedSearchIds,meta:searchMeta,acquired:batchResults.flatMap(item=>
-      item.source && (item.status==="done"||item.status==="extraction-failed") ?
-        [{title:item.title,url:item.url,status:item.status,source:item.source}]:[])}}
+    discovery={discovery}
     onRestoreWorkspace={restoreWorkspaceView}/>;
-  const questionBox=<Composer home={home} value={composer} inputRef={composerRef} onChange={setComposer}
+  const questionBox=<Composer history={project.keepHistory} sharing={project.useForChat} home={home} value={composer} inputRef={composerRef} onChange={setComposer}
     onCampus={campusAvailable?()=>setCampus(composer.trim()):undefined} onSubmit={sendMessage} onRead={()=>readSources()} onSearch={()=>requestSearchConfirmation()} onClarify={openRequirements}
-    busy={requirements.loading||comparison.loading} searching={searchState==="loading"} hasSelection={!!comparison.selected.length}/>;
+    busy={requirements.loading||comparison.loading||researching} searching={searchState==="loading"||researching}/>;
   const showNav=!isMobile && navVisible;
   const showPanel=!isMobile && sourcesVisible;
   // A newly mounted phone drawer must never cover an open reading or assessment dialog.
   const showDrawer=sourcesVisible && !brief.open && !comparison.open && !comparison.opportunities.open &&
-    !selectedSource && !study && campus===null && !searchConfirmOpen && !requirements.details && !sourceDialog;
+    !selectedSource && !study && fileQuery===null && campus===null && !searchConfirmOpen && !requirements.details && !sourceDialog;
 
   return (
     <Box className="app-shell">
       <Drawer variant={isMobile?"temporary":"persistent"} open={isMobile?mobileNavOpen:navVisible}
         onClose={()=>setMobileNavOpen(false)} className="left-drawer"
         sx={{width:showNav?256:0,flexShrink:0,"& .MuiDrawer-paper":{width:isMobile?288:256}}}>
-        <Sidebar brief={brief} onNew={newConversation} onNavigate={navigate}
+        <Sidebar files={canImport} projects={projects} onProject={()=>{setMobileNavOpen(false);setEditingProject(true);}} onTask={openTask} brief={brief} onNew={newConversation} onNavigate={navigate}
           onCollapse={()=>isMobile?setMobileNavOpen(false):setNavVisible(false)}/>
       </Drawer>
       <Box component="main" className={showPanel?"main-shell with-context":"main-shell"}>
@@ -421,8 +470,10 @@ export default function App() {
         </Box>
         <Box className={showPanel?"workspace-content":"workspace-content no-sources"}>
           <Box className="center-column">
+            {projects.warning && <Alert severity="warning">{projects.warning}</Alert>}
             {home ? (
-              <ResearchHome brief={brief} onExample={fillPrompt}>{questionBox}</ResearchHome>
+              <ResearchHome brief={brief} onExample={fillPrompt}
+                feed={campusAvailable&&project.interests.length?<InterestFeed topics={project.interests} open={setCampus} edit={()=>setEditingProject(true)}/>:null}>{questionBox}</ResearchHome>
             ) : (
               <Box className="conversation-area">
                 <Stack spacing={2.2}>
@@ -443,24 +494,27 @@ export default function App() {
                     </Stack>
                   ))}
                 </Stack>
+                <Box ref={taskActions}/>
                 {searchState==="loading" && <Button sx={{alignSelf:"flex-start"}} onClick={stopSearch}>停止搜索</Button>}
-                {messages.some(m=>m.task) && !searchResults.length && searchState!=="loading" && <Stack spacing={1.75} className="focus-preview">
+                {showPlan && <Stack spacing={1.5} className="focus-preview">
                   {requirements.loading && <Stack direction="row" sx={{alignItems:"center",gap:1}}>
                     <CircularProgress size={16}/><Typography role="status">正在梳理你的问题…</Typography>
                     <Button size="small" onClick={requirements.cancel}>停止分析</Button>
                   </Stack>}
                   {requirements.proposal && <Box>
-                    {(!showPanel || contextTab!=="requirements" || !plan) && <Typography variant="h3" component="h1">{requirements.proposal.goal}</Typography>}
-                    {plan && <Typography sx={{mt:1.5}}>{plan.approach}</Typography>}
+                    {(!showPanel || contextTab!=="requirements" || !plan) && <Typography variant="h4" component="h1">{requirements.proposal.goal}</Typography>}
+                    {plan && <Typography variant="body2" sx={{mt:0.75,color:"text.secondary"}}>{plan.approach}</Typography>}
                   </Box>}
                   {requirements.error && <Alert severity="info">{requirements.error}</Alert>}
                   {!!requirements.pending.length && (!showPanel || contextTab!=="requirements") &&
                     <Button sx={{textAlign:"left",alignSelf:"flex-start",p:0}} onClick={()=>requirements.showDetails()}>
                       {requirements.pending[0]}　补充回答
                     </Button>}
-                  <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
-                    <Button variant="contained" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
-                      onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>搜索网页</Button>
+                </Stack>}
+                <Stack className="task-options" direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
+                  {showPlan && <>
+                    <Button variant="outlined" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
+                      onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>核对检索词</Button>
                     <Button size="small" color="inherit" onClick={()=>readSources()} disabled={comparison.refreshing}>
                       {comparison.refreshing?"读取资料库…":"公开资料："+comparison.sources.length+" 份"}
                     </Button>
@@ -469,8 +523,16 @@ export default function App() {
                     </Button>}
                     {(requirements.confirmed.some(r=>r.importance!=="unresolved")||plan?.format==="comparison") &&
                       <Button size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
-                  </Stack>
-                </Stack>}
+                  </>}
+                  {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
+                    requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
+                    profile={project.useForChat?profileText(project):""}
+                    onReady={b=>{
+                      const ids=briefSources(b).map(m=>m.member.source.versionId);
+                      void comparison.refresh(ids);
+                      brief.show(b,true);
+                    }} onPreview={s=>setSelectedSource({kind:"local",preview:true,source:{...s,kind:"research-web",characters:0}})}/>}
+                </Stack>
                 {searchResults.length>0 && <DiscoveryResults results={searchResults} meta={searchMeta} checked={selectedSearchIds}
                   batch={batchResults} busy={batchLoading} error={batchError}
                   onToggle={toggleSearchResult} onCapture={analyzeSelectedSources}
@@ -501,7 +563,11 @@ export default function App() {
         {workspace}
       </Drawer>}
       <RequirementDetails workspace={requirements}/>
+      {editingProject && <ProjectDialog projects={projects} requirements={requirements} onClose={()=>setEditingProject(false)}/>}
 
+      {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery}
+        onClose={()=>setFileQuery(null)} onPreview={setSelectedSource}
+        onReady={result=>{if(brief.show(result,true)){setFileQuery(null);setComposer("");}}}/>}
       {campus!==null && <CampusDialog initial={campus} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
         onOpen={result=>{if(brief.show(result,true)){setCampus(null);setComposer("");}}}/>}
       {study && <StudyDialog initial={study} sources={comparison.sources} refreshing={comparison.refreshing}
@@ -560,13 +626,19 @@ export default function App() {
         onSearch={query=>{comparison.setOpen(false);comparison.opportunities.setOpen(false);requestSearchConfirmation(query,false);}}
         onAdjust={()=>{
           comparison.setOpen(false);comparison.opportunities.setOpen(false);
-          if(brief.active?.reading?.campus)setCampus(brief.active.goal);
+          if(brief.active?.reading?.files)setFileQuery(brief.active.goal);
+          else if(brief.active?.reading?.campus)setCampus(brief.active.goal);
           else if (brief.active?.reading) readSources(briefSources(brief.active).map(s=>s.member.source.versionId),brief.active.goal,brief.active.reading.format);
           else reveal("requirements");
         }}
-        onOpen={(source,evidence)=>setSelectedSource({kind:"local",preview:true,source:{
-          versionId:source.versionId,title:source.title,url:source.url,kind:brief.active?.reading?.campus?"campus-local":"public-discovery",acquiredAt:source.acquiredAt,characters:0,
-        },...(evidence?{focusEvidence:evidence}:{})})}/>}
+        onOpen={(source,evidence)=>{
+          const files=brief.active?.reading?.files;
+          let fileText:string|undefined;
+          if(files)try{fileText=localFiles(project.id).find(f=>f.versionId===source.versionId)?.text;}catch{}
+          setSelectedSource({kind:"local",preview:true,...(fileText?{fileText}:{}),source:{
+            ...source,kind:files?"project-file":brief.active?.reading?.campus?"campus-local":"public-discovery",characters:0,
+          },...(evidence?{focusEvidence:evidence}:{})});
+        }}/>}
       <SourceAnalysisDialog selected={selectedSource} confirmedRequirements={requirements.confirmed} onClose={() => setSelectedSource(null)} />
       <Dialog open={Boolean(sourceDialog)} onClose={() => setSourceDialog("")} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -577,7 +649,8 @@ export default function App() {
         </DialogTitle>
         <DialogContent dividers>
           {sourceDialog==="最近对话"? <Stack spacing={1.5}>
-            {messages.length>0 && <Button variant="outlined" onClick={()=>setSourceDialog("")} sx={{textAlign:"left",justifyContent:"flex-start"}}>
+            <TaskRows projects={projects} onOpen={openTask} full/>
+            {!projects.tasks.length && messages.length>0 && <Button variant="outlined" onClick={()=>setSourceDialog("")} sx={{textAlign:"left",justifyContent:"flex-start"}}>
               返回当前对话 · {messages[0]?.content.slice(0,70)}
             </Button>}
             {recent ? <>
@@ -589,22 +662,22 @@ export default function App() {
                 requirements.restore(recent.requirement);comparison.restore(recent.comparison);
                 restoreWorkspaceView(recent.requirement.text,recent.discovery,!!recent.comparison.results.length||!!recent.comparison.opportunity);
               }}>继续上次保存的任务</Button>
-            </> : <Typography>当前浏览器还没有可恢复的任务。在工作区选择「保存工作区」，下次就能从这里继续。</Typography>}
+            </> : !projects.tasks.length && <Typography>这个项目还没有保存的对话。</Typography>}
             <Button onClick={()=>{setSourceDialog("");reveal("artifacts");}}>查看已保存的成果</Button>
           </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
-            <Typography variant="body2">AI 查询扩展默认关闭。你可以在搜索前修改文字，决定是否附上已确认的条件。</Typography>
-            <Typography variant="body2">勾选后，硬性条件和偏好会作为相关性上下文发送给 Exa。未确认的条件不会发送。</Typography>
+            <Typography variant="body2">AI 查询扩展默认关闭。搜索前可修改检索词，选择是否附上已确认的条件。</Typography>
+            <Typography variant="body2">勾选后，已确认的硬性条件和偏好会作为相关性上下文发送给 Exa。未确认的条件不会发送。</Typography>
             <Typography variant="body2">同一任务的检索结果按网址合并。获取的公开快照保存在本机，笔记和成果只保存在当前浏览器。</Typography>
             <Box component="details">
               <Typography component="summary" variant="body2" sx={{color:"text.secondary"}}>查询扩展与配置</Typography>
-              <Typography variant="body2" sx={{mt:1}}>此前的检索测试没有证明稳定提升检索质量，因此默认关闭。服务端可通过 CAMPUS_LUMEN_SEARCH_PLANNER 显式开启。</Typography>
+              <Typography variant="body2" sx={{mt:1}}>现有测试没有证明稳定提升检索质量。可通过服务端 CAMPUS_LUMEN_SEARCH_PLANNER 开启。</Typography>
             </Box>
           </Stack> : <Stack spacing={1.5}>
             <>
               <Typography>Campus Lumen 是独立开发的大学生信息工作台，并非学校官方服务。</Typography>
-              <Typography variant="body2">「问已有资料」可生成答复、要点或清单。点引文编号核对原文。</Typography>
+              <Typography variant="body2">「问资料」可生成答复、要点或清单。点引文编号核对原文。</Typography>
               <Typography variant="body2">「搜索网页」会先请你确认检索词。勾选网页获取全文，再研读或比较。</Typography>
-              <Typography variant="body2">按回车梳理需求。在工作区确认比较条件，或把当前进度保存在此浏览器。</Typography>
+              <Typography variant="body2">按回车发送问题，在工作区确认比较条件。</Typography>
               <Typography variant="body2">公开来源无需登录。不会在此处请求或保存你的账号凭据。</Typography>
             </>
           </Stack>}

@@ -24,8 +24,8 @@ test("a question can end in a cited, downloadable checklist without discovery or
   });
   await page.goto("/");
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill(prompt);
-  await page.getByRole("button",{name:"问已有资料",exact:true}).click();
-  const form=page.getByRole("dialog",{name:"问已有资料"});
+  await page.getByRole("button",{name:"问资料",exact:true}).click();
+  const form=page.getByRole("dialog",{name:"问资料"});
   await form.getByRole("checkbox",{name:/校史馆参观指南/}).check();
   await form.getByRole("button",{name:"操作清单"}).click();
   expect(requests).toEqual([]);
@@ -48,7 +48,7 @@ test("a question can end in a cited, downloadable checklist without discovery or
   await page.locator(".source-panel").getByRole("button",{name:prompt,exact:true}).click();
   await expect(reader.getByRole("checkbox",{name:"完成步骤 1"})).toBeChecked();
   await expect(reader.getByRole("textbox",{name:"我的笔记"})).toHaveValue("与同学约时间");
-  await reader.getByRole("button",{name:/补查公开来源/}).click();
+  await reader.getByRole("button",{name:"核对检索词并补查",exact:true}).click();
   const confirm=page.getByRole("dialog",{name:"确认发送检索请求"});
   await expect(confirm.getByText("周末开放吗？",{exact:true})).toBeVisible();
   await expect(confirm.getByText(/与同学约时间/)).toHaveCount(0);
@@ -67,8 +67,8 @@ test("a phone preserves the question on cancellation and refuses a mismatched re
     await route.fulfill({json:current===1?result:{...result,goal:"别的任务"}}).catch(()=>{});
   });
   await page.goto("/");
-  await page.getByRole("button",{name:"问已有资料",exact:true}).click();
-  const form=page.getByRole("dialog",{name:"问已有资料"});
+  await page.getByRole("button",{name:"问资料",exact:true}).click();
+  const form=page.getByRole("dialog",{name:"问资料"});
   await form.getByRole("textbox",{name:"问题",exact:true}).fill(prompt);
   await form.getByRole("checkbox",{name:/校史馆参观指南/}).check();
   await form.getByRole("button",{name:"操作清单"}).click();
@@ -94,7 +94,7 @@ test("reviewing the proposed search never sends a raw profile, a local note or i
   await input.fill(question);
   await input.press("Enter");
   await expect(page.getByText(plan.approach)).toBeVisible();
-  await page.getByRole("button",{name:"搜索网页",exact:true}).click();
+  await page.getByRole("button",{name:"核对检索词",exact:true}).click();
   const consent=page.getByRole("dialog",{name:"确认发送检索请求"});
   await expect(consent.getByText(plan.publicQuery)).toBeVisible();
   await expect(consent.getByText(/自己的行程/)).toHaveCount(0);
@@ -111,7 +111,7 @@ test("home controls fit narrow screens and do not submit during text composition
     await page.setViewportSize({width,height:800});
     const controls=page.getByRole("form",{name:"提问"});
     await expect(controls).toBeInViewport();
-    for (const name of ["问已有资料","搜索公开来源","帮我明确需求","开始研究"]) {
+    for (const name of ["问资料","搜索网页","帮我明确需求","开始研究"]) {
       const b=controls.getByRole("button",{name});
       await expect(b).toBeInViewport();
       expect(await b.evaluate(el=>el.getBoundingClientRect().height)).toBeLessThanOrEqual(44);
