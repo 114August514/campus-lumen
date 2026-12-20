@@ -4,6 +4,15 @@ Campus Lumen 是面向大学生的通用智能信息工作台，帮助用户获�
 
 Campus Lumen is an independent local-development workspace. Its [interaction and brand contract](docs/design/student-journey/design-contract.md) covers the question surface, source selection and cited reader. It is not a multi-user deployment.
 
+## 校外公开网址索引
+
+[分组目录](docs/public-sources.md) · [结构化数据](data/public-sources.json) · [任务 #50](https://github.com/114August514/campus-lumen/issues/50)
+
+运行 `bun run sources` 浏览全部入口，`bun run sources 暑研 瑞士` 用多个关键词缩小范围，
+`bun run sources --json 竞赛 建模` 输出供工具读取的结果。查询只读本地目录，无需账号。
+主题是查找线索。项目是否开放、申请资格和日期应在获得检索授权后阅读原文核实。
+目录不会自动访问站点、进入研究证据库或改变线上检索范围。
+
 ## Continuing a research task
 
 Use the project selector in the rail to create a project, choose local
