@@ -1,0 +1,30 @@
+{
+  "checkedOn": "2026-12-21",
+  "entries": [
+    {"category":"科研","name":"国际科研实习清单","url":"https://github.com/cascade77/research-opportunities","kind":"社区","priority":"优先","access":"直接","topics":["暑研","本科","国际学生"],"note":"跨国家和学科，有项目官网链接。南洋理工条目年份落后于官网。"},
+    {"category":"科研","name":"伊利诺伊大学 本科暑研数据库","url":"https://researchops.web.illinois.edu/","kind":"机构","priority":"补充","access":"检索页","topics":["本科","暑研","国际学生"],"note":"网页检索可见国际学生筛选和东京大学 UTRIP 条目。本机直接连接失败，保留作人工查漏。"},
+    {"category":"科研","name":"GreenyNg 研究机会日历","url":"https://github.com/GreenyNg/research-opportunities","kind":"社区","priority":"补充","access":"直接","topics":["人工智能","暑研","研究资助"],"note":"可见项目链接、JSON 数据和日历文件。仅核对目录，未验证日历同步。"},
+    {"category":"科研","name":"Mitacs 2027 项目清单","url":"https://github.com/HusnainKhushid/mitacs-projects-2027","kind":"社区","priority":"补充","access":"直接","topics":["加拿大","暑研","本科"],"note":"按学科、省份和大学组织。单年度非官方清单，先查当届申请资格与窗口。"},
+    {"category":"科研","name":"EURAXESS 职位与资助检索","url":"https://euraxess.ec.europa.eu/jobs/search","kind":"机构","priority":"优先","access":"直接","topics":["欧洲","科研","岗位","资助"],"note":"能看到具体职位及研究阶段筛选。区分博士后和本科生可参与的项目。"},
+    {"category":"科研","name":"jobs.ac.uk 学术岗位","url":"https://www.jobs.ac.uk/search/","kind":"平台","priority":"补充","access":"直接","topics":["英国","科研助理","高校"],"note":"看到研究助理和研究员职位，核对用人单位的学历和工作许可要求。"},
+    {"category":"科研","name":"Nature Careers 科学岗位","url":"https://www.nature.com/naturecareers/jobs/","kind":"平台","priority":"补充","access":"直接","topics":["博士","科研助理","招聘"],"note":"可见博士及研究岗位，主要适合进阶研究需求。"},
+    {"category":"升学","name":"保研信息通知网","url":"https://www.baoyannews.com/","kind":"平台","priority":"优先","access":"直接","topics":["推免","夏令营","院校"],"note":"多校通知包含原文跳转。抽查浙江师范大学一条，校方页面可达。"},
+    {"category":"升学","name":"保研站 夏令营通知","url":"https://baoyanzhan.com/notices/summer-camp","kind":"平台","priority":"补充","access":"直接","topics":["保研","夏令营","开放日"],"note":"列表显示学院与已截止状态。抽查一条详情未能打开，按标题回校方查。"},
+    {"category":"升学","name":"寻鹿 Seekoffer","url":"https://www.seekoffer.com.cn/","kind":"平台","priority":"补充","access":"浏览器","topics":["保研","推免","夏令营"],"note":"浏览器可见学校和材料提示。只用于交叉查漏，未核实登录后的功能。"},
+    {"category":"升学","name":"研招网 硕士专业目录","url":"https://yz.chsi.com.cn/zsml/","kind":"机构","priority":"优先","access":"浏览器","topics":["考研","院校","专业","考试科目"],"note":"可见 2027 年目录及查询条件。未提交查询，院系要求另查当年简章。"},
+    {"category":"交流","name":"欧盟 Erasmus Mundus 项目目录","url":"https://www.eacea.ec.europa.eu/scholarships/erasmus-mundus-catalogue_en","kind":"机构","priority":"优先","access":"直接","topics":["欧洲","联合硕士","奖学金"],"note":"项目名称直接链接到项目站点。抽查 DCMAPS 官网可达，奖学金需单独确认。"},
+    {"category":"交流","name":"Scholars4Dev 奖学金清单","url":"https://www.scholars4dev.com/","kind":"平台","priority":"补充","access":"直接","topics":["留学","奖学金","国际学生"],"note":"可见多个国家的奖项。核对奖学金主办方的国籍与学段限制。"},
+    {"category":"交流","name":"Opportunity Desk","url":"https://opportunitydesk.org/","kind":"平台","priority":"补充","access":"直接","topics":["国际","资助","竞赛","奖学金"],"note":"可见跨机构的竞赛和资助公告。先核实地区限制与费用。"},
+    {"category":"实习","name":"国家大学生就业服务平台 职位信息","url":"https://www.ncss.cn/student/jobs/index.html","kind":"机构","priority":"优先","access":"浏览器","topics":["就业","招聘","实习"],"note":"浏览器可见招聘单位、人数和发布日期。要求及投递状态回招聘单位核对。"},
+    {"category":"实习","name":"Picrew 国内大模型实习清单","url":"https://github.com/Picrew/Campus2027","kind":"社区","priority":"补充","access":"直接","topics":["人工智能","校招","2027届"],"note":"有多个企业来源和申请链接。页面标注 2026-09-03 更新，不能据此判断在招。"},
+    {"category":"实习","name":"高校人才网","url":"https://www.gaoxiaojob.com/","kind":"平台","priority":"补充","access":"直接","topics":["高校","招聘","科研助理"],"note":"可见高校与科研机构岗位。许多面向硕博，先核对学历要求。"},
+    {"category":"竞赛","name":"赛氪 竞赛广场","url":"https://www.saikr.com/contests","kind":"平台","priority":"优先","access":"浏览器","topics":["大学生","竞赛","报名"],"note":"可见具体赛事、报名及比赛时间。赛事等级、收费和校内认可度需分别核实。"},
+    {"category":"竞赛","name":"指南者 竞赛库","url":"https://m.compassedu.hk/competition","kind":"平台","priority":"补充","access":"浏览器","topics":["竞赛","专业","设计"],"note":"浏览器可见专业分类和具体赛事。倒计时仅作提示，回主办方查截止时间。"},
+    {"category":"竞赛","name":"竞观","url":"https://www.jingrace.com/","kind":"平台","priority":"补充","access":"浏览器","topics":["大学生","竞赛","白名单"],"note":"可见跨学科竞赛名录，页面标注 2026 春季。不能替代本校认定目录。"},
+    {"category":"竞赛","name":"Kaggle 竞赛目录","url":"https://www.kaggle.com/competitions","kind":"平台","priority":"补充","access":"浏览器","topics":["人工智能","数据科学","机器学习"],"note":"公开页面可浏览竞赛栏目。参赛条件和数据许可逐赛核实。"},
+    {"category":"科研","name":"CCFDDL 会议截稿目录","url":"https://ccfddl.com/","kind":"社区","priority":"优先","access":"浏览器","topics":["计算机","学术会议","投稿"],"note":"可见 2027 年会议和时区。逐项回会议官网核对摘要、全文及延期日期。"},
+    {"category":"文献","name":"ChinaXiv 中国科学院科技论文预发布平台","url":"https://www.chinaxiv.org/","kind":"机构","priority":"优先","access":"直接","topics":["预印本","中文","论文"],"note":"可见带日期和版本的论文列表。预印本需与正式发表版本区分。"},
+    {"category":"文献","name":"PubMed 生物医学文献","url":"https://pubmed.ncbi.nlm.nih.gov/","kind":"机构","priority":"优先","access":"直接","topics":["医学","生物","论文"],"note":"可见文献条目与检索入口。摘要可读不代表全文开放。"},
+    {"category":"文献","name":"OpenReview 会议与论文","url":"https://openreview.net/","kind":"平台","priority":"优先","access":"直接","topics":["人工智能","论文","评审"],"note":"可见会议和研讨会入口。区分投稿、公开评审与最终录用。"}
+  ]
+}
