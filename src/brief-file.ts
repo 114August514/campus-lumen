@@ -39,7 +39,12 @@ export function briefMarkdown(brief:Brief) {
   const lines=["# "+briefType(brief),"",plain(brief.goal)||"我的选择",""];
   if (brief.reading) {
     const {answer,format,campus}=brief.reading;
-    if(brief.investigation)lines.push("## 研究范围","",...brief.investigation.queries.map(q=>"- "+plain(q)),"","## 综合结论","");
+    if(brief.investigation){
+      const plan=brief.investigation;
+      lines.push("## 研究范围","");
+      if(plan.startUrl)lines.push("- 指定起点 "+plain(plan.startUrl));
+      lines.push(...plan.queries.map((q,i)=>"- "+(i===2&&plan.literature?"Crossref 题录":"Exa")+" · "+plain(q)),"","## 综合结论","");
+    }
     if(campus)lines.push("USTC-Know V2 快照 · "+campus.snapshot,"");
     lines.push(readingProcessingLabel(brief,sources.length),"");
     for (const [i,p] of answer.passages.entries()) {

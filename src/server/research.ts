@@ -8,7 +8,7 @@ import { candidateSource } from "./comparison";
 import type { Evidence } from "../domain";
 
 export async function researchSources(request:ReadingRequest,read:(id:string)=>Promise<Capture|null|undefined>,
-  researcher:Researcher,signal?:AbortSignal) {
+  researcher:Researcher,signal?:AbortSignal,investigation?:Brief['investigation']) {
   signal?.throwIfAborted();
   const loaded=await Promise.allSettled(request.versionIds.map(read));
   const citations:Evidence[][]=loaded.map(()=>[]);
@@ -43,6 +43,7 @@ export async function researchSources(request:ReadingRequest,read:(id:string)=>P
   });
   const result=Brief.parse({
     id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:request.question,
+    ...(investigation?{investigation}:{}),
     reading:{format:request.format,processing:"model-assisted",answer:{passages,unanswered:draft.unanswered}},requirements:[],
     choices:available.map(({capture,document,excerpts})=>({
       name:document.title,members:[{source:candidateSource(capture),excerpts,findings:[],

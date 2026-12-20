@@ -22,12 +22,17 @@ Campus Lumen is an independent local-development workspace. Its [interaction and
 Use the project selector in the rail to create a project, choose local
 history settings, confirm reusable context or save local interest topics.
 The recent list reopens a task without reissuing external calls. Enter
-continues the conversation. Use 深度研究 to review the model context, two
-public queries and the per-round page budget before running web research.
+continues the conversation. Use 深度研究 to review the model context, optional
+catalog starting point, one to three public queries and the reading budget.
+A reviewed starting point uses one of the first two slots. The third query
+can instead request publication metadata from Crossref. Only the research
+brief can span six documents. Ordinary comparison stays limited to four.
 The resulting brief reuses the original reader and export. 项目文件 is
 available when the local USTC-Know parser environment is configured.
 
-[Review scope and operator results](docs/experiments/continuous-research.md).
+[Research examples and limitations](docs/experiments/guided-research.md) ·
+[Personal retrieval feasibility](docs/experiments/personal-discovery.md) ·
+[Continuity checks](docs/experiments/continuous-research.md).
 
 ## Development
 

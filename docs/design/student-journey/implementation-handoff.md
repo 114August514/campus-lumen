@@ -47,3 +47,8 @@ existing project styles. Check new, ongoing, interrupted and reopened states
 in Chromium. Use real public topics and synthetic private files. Confirm no
 campus documents or private files leave their intended context and no
 external request starts on refresh.
+
+Reuse the research plan dialog for #52. Keep the existing desktop width and
+full-screen phone layout, a searchable optional starting page, editable public
+queries, and one review action. Show the recipient beside each new scope.
+Check the original citations after saving and reopening a six-source report.

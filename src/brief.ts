@@ -64,7 +64,8 @@ export const BriefTurn=z.object({
 export const Brief=z.object({
   id:z.uuid(),createdAt:z.iso.datetime(),mode:z.enum(["source","opportunity","reading"]),
   investigation:z.object({
-    queries:z.array(z.string().max(300)).min(1).max(2),gaps:z.array(z.string()).max(5),
+    queries:z.array(z.string().max(300)).min(1).max(3),startUrl:z.string().url().optional(),
+    literature:z.boolean().optional(),gaps:z.array(z.string()).max(5),
   }).strict().optional(),
   reading:z.object({
     format:ReadingFormat,
@@ -75,10 +76,11 @@ export const Brief=z.object({
   }).optional(),
   synthesis:Synthesis.optional(),
   goal:z.string().max(8000),requirements:z.array(confirmed).max(12),
-  choices:z.array(Choice).min(1).max(4),
+  choices:z.array(Choice).min(1).max(6),
   openQuestions:z.array(z.string()).default([]),completed:z.array(z.int().nonnegative()).default([]),
   note:z.string().max(4000),turns:z.array(BriefTurn).max(30),
-}).refine(b=>(b.mode==="reading" ? !!b.reading && (!b.reading.campus || b.reading.campus.documents.length===b.choices.length) && !b.requirements.length && !b.synthesis &&
+}).refine(b=>b.choices.length<=4 || (b.mode==="reading" && !!b.investigation && !b.reading?.campus && !b.reading?.files))
+.refine(b=>(b.mode==="reading" ? !!b.reading && (!b.reading.campus || b.reading.campus.documents.length===b.choices.length) && !b.requirements.length && !b.synthesis &&
     b.choices.every(c=>c.members.length===1) &&
     new Set(b.choices.map(c=>c.members[0]!.source.versionId)).size===b.choices.length :
   !b.reading && b.requirements.length>0) && b.choices.every(choice=>choice.members.every(m=>
