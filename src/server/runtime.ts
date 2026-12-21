@@ -1,3 +1,4 @@
+import type {PublicReader} from "../public-link";
 import {guide} from "../ai/guide";
 import type {LanguageModel} from "ai";
 import type {SearchProvider} from "../search/types";
@@ -14,14 +15,13 @@ import { proposeOpportunities, type OpportunityAnalyzer } from "../ai/opportunit
 import { assessCandidate, type CandidateAnalyzer } from "../ai/comparison";
 import { proposeIntent } from "../ai/requirements";
 import { planSearchQueries } from "../ai/search-planning";
-import type { IntentProposal } from "../requirements";
 import type { SearchPlanner } from "./search-discovery";
 import { extractClaimProposals } from "../ai/extraction";
 import type { SourceAnalyzer } from "./source-analysis";
 
 
 export function workspaceServices(model:LanguageModel|undefined,searchProvider:SearchProvider|undefined,
-  contentProvider:ContentProvider|undefined,sourceStore:FileSourceStore,receiptDir:string):AppDependencies{
+  contentProvider:ContentProvider|undefined,sourceStore:FileSourceStore,receiptDir:string,reader?:PublicReader):AppDependencies{
 let researcher:Researcher|undefined;
 let investigate:Investigate|undefined;
 let briefAuthor:BriefAuthor|undefined;
@@ -30,19 +30,19 @@ let candidateAnalyzer: CandidateAnalyzer | undefined;
 let opportunityAssessor: OpportunityAssessor | undefined;
 let opportunityAnalyzer: OpportunityAnalyzer | undefined;
 let sourceAnalyzer: SourceAnalyzer | undefined;
-let intentAnalyzer: ((text: string, signal?: AbortSignal) => Promise<IntentProposal>) | undefined;
+let intentAnalyzer: AppDependencies["intentAnalyzer"];
 let searchPlanner: SearchPlanner | undefined;
 if(model){
   researcher=(input,signal)=>readDocuments(model,input,signal);
   if(searchProvider && contentProvider) investigate=investigator({
-    model,search:searchProvider,content:contentProvider,store:sourceStore,read:researcher,
+    model,reader,search:searchProvider,content:contentProvider,store:sourceStore,read:researcher,
   });
   briefAuthor=(input,signal)=>authorBrief(model,input,signal);
   briefResponder=(input,signal)=>answerBrief(model,input,signal);
   candidateAnalyzer = (source, requirements, signal) => assessCandidate(model, source, requirements, signal);
   opportunityAssessor = (input,signal) => proposeScopedMatches(model,input,signal);
   opportunityAnalyzer = (source,signal) => proposeOpportunities(model,source,signal);
-  intentAnalyzer = (text, signal) => proposeIntent(model, text, signal);
+  intentAnalyzer = (text, signal, direct) => proposeIntent(model, text, signal, direct);
   if (process.env.CAMPUS_LUMEN_SEARCH_PLANNER === "1")
     searchPlanner = (input, signal) => planSearchQueries(model, input, signal);
   sourceAnalyzer = (source, subjectId, signal, confirmedRequirements) =>

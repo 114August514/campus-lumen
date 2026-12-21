@@ -1,3 +1,4 @@
+import { discoveryLimit } from "./search/types";
 import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import { AssessmentWorkspace, interruptRun, reconcileWorkspace, validWorkspace } from "./opportunity-assessment";
 import { z } from "zod";
@@ -9,6 +10,7 @@ import { OpportunityCheckpoint, reconcileStoredOpportunity, StoredOpportunityChe
 const confirmedRequirement = Requirement.refine(r => r.origin === "user");
 export const RequirementCheckpoint = z.object({
   text: z.string().max(8000),
+  direct:z.boolean().optional(),
   background:z.string().max(2000).optional(),
   information:z.array(z.string().trim().min(1).max(500)).max(100).optional(),
   clarifications:z.array(z.object({question:z.string().max(300),answer:z.string().max(8000)})).max(50).optional(),
@@ -56,6 +58,7 @@ export const DiscoveryCheckpoint=z.object({
   })),
   selected:z.array(z.string()).max(5),
   meta:z.object({
+    lastSearch:z.object({query:z.string().min(2).max(4000),limit:discoveryLimit}).optional(),
     provider:z.string(),searchTimeMs:z.number(),warnings:z.array(z.string()),notices:z.array(z.string()),
     strategy:z.enum(["model-expanded","direct","direct-fallback"]),
     queries:z.array(z.object({query:z.string(),purpose:z.string()})),costUsd:z.number().nullable(),

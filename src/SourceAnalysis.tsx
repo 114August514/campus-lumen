@@ -40,15 +40,16 @@ export function SourceRows({workspace:w,sources,onSelect,onRead,maxHeight}:{
           title={title}
           meta={new URL(source.url).hostname}
           date={source.acquiredAt.slice(0,10)}
+          onPreview={onSelect?()=>open(source,true):undefined}
           actions={onSelect && <IconButton size="small" aria-haspopup="menu" aria-expanded={menu?.source===source}
             aria-label={"更多操作 "+title} onClick={e=>setMenu({anchor:e.currentTarget,source})}><MoreHorizRounded/></IconButton>}
         />;
       })}
     </SelectableDocumentList>}
     {menu && <Menu open anchorEl={menu.anchor} onClose={close}>
-      <MenuItem onClick={()=>open(menu.source,true)}>预览原文快照</MenuItem>
+      <MenuItem onClick={()=>open(menu.source,true)}>预览原文</MenuItem>
       <MenuItem onClick={()=>{close();onRead?.(menu.source.versionId);}}>只问这份资料</MenuItem>
-      <MenuItem onClick={()=>open(menu.source,false)}>查看快照与分析</MenuItem>
+      <MenuItem onClick={()=>open(menu.source,false)}>查看原文与分析</MenuItem>
       <MenuItem component="a" href={menu.source.url} target="_blank" rel="noopener noreferrer" onClick={close}>访问原站</MenuItem>
     </Menu>}
   </Box>;
@@ -115,7 +116,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
           const data = await response.json() as { content: string };
           if (typeof data.content !== "string") throw new Error();
           if (!controller.signal.aborted) setSnapshot(data.content);
-        }).catch(() => { if (!controller.signal.aborted) setSnapshotError("快照读取失败。"); });
+        }).catch(() => { if (!controller.signal.aborted) setSnapshotError("无法打开原文，请稍后重试。"); });
     }
     return () => { controller.abort(); active.current?.abort(); };
   }, [selected,inspect]);
@@ -143,7 +144,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
       });
       if (!response.ok) throw new Error(response.status === 503
         ? "模型或资料服务尚未配置。"
-        : "分析未完成，可以重试。已保存的快照不会因此删除。");
+        : "分析未完成，请重试。");
       const data = await response.json() as SourceAnalysisResponse;
       if (!data.source || !Array.isArray(data.extraction?.proposals)) throw new Error("分析结果格式异常。");
       if (!controller.signal.aborted) setResult(data);
@@ -173,13 +174,13 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
             </>}
           </Stack>}
         </Box>
-        {inspect && snapshot===null && !snapshotError && <Typography role="status">正在打开快照…</Typography>}
+        {inspect && snapshot===null && !snapshotError && <Typography role="status">正在打开原文…</Typography>}
         {snapshotError && <Alert severity="warning">{snapshotError}</Alert>}
         {activeEvidence && snapshot !== null && snapshot.slice(activeEvidence.start,activeEvidence.end)!==activeEvidence.quote &&
-          <Alert severity="warning">引文与快照不符，请查看原文。</Alert>}
+          <Alert severity="warning">引文与原文不符，请核对。</Alert>}
         {snapshot !== null && <Box>
           {!inspect && <Button size="small" onClick={()=>setSnapshotExpanded(value=>!value)}>
-            {snapshotExpanded ? "收起原文快照" : "查看保存的原文快照"}
+            {snapshotExpanded ? "收起原文" : "查看原文"}
           </Button>}
           {snapshotExpanded && <Box tabIndex={0} aria-label="快照原文" className="snapshot-page" sx={{maxHeight:inspect?"58dvh":320}}>
             <Box component="pre" sx={{m:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"var(--source-type)",fontSize:"1rem",lineHeight:1.85}}>
@@ -201,7 +202,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
           {result.extraction.textCoverage==="partial"&&<Typography variant="body2" sx={{color:"warning.main"}}>已读前 {result.extraction.processedCharacters} 字符，共 {result.source.contentCharacters} 字符。</Typography>}
 
           <Typography variant="subtitle1">模型提取（{result.extraction.proposals.length}）</Typography>
-          {result.extraction.proposals.length === 0 && <Typography>未提取到事实，可查看原文。</Typography>}
+          {result.extraction.proposals.length === 0 && <Typography>未找到可引用的内容。</Typography>}
           {result.extraction.proposals.map(proposal => <Box key={proposal.id} sx={{pt:2,borderTop:1,borderColor:"divider"}}>
             <Typography variant="body1">{proposal.statement}</Typography>
             <Typography variant="caption" color="text.secondary">{proposal.temporalHint??"未注明时间"}</Typography>
@@ -209,11 +210,11 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
               <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{e.quote}</Typography>
               <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
                 <Button size="small" disabled={snapshot===null} onClick={()=>{
-                  if(snapshot?.slice(e.start,e.end)!==e.quote){setSnapshotError("引用位置与已保存快照不匹配，请以原始快照为准。");return;}
+                  if(snapshot?.slice(e.start,e.end)!==e.quote){setSnapshotError("未找到对应原文，请核对。");return;}
                   setActiveEvidence({start:e.start,end:e.end,quote:e.quote});setSnapshotExpanded(true);
                 }}>定位原文</Button>
               </Stack>
-            </Box>) : <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>未定位到精确原文</Typography>}
+            </Box>) : <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>未找到对应原文</Typography>}
           </Box>)}
         </>}
       </Stack>

@@ -53,6 +53,7 @@ import { RequirementDetails, useRequirementWorkspace } from "./RequirementWorksp
 import { SourceAnalysisDialog, type SelectedSource } from "./SourceAnalysis";
 import type { SearchDiscoveryResponse, DiscoverySearchResult } from "./server/search-discovery";
 import type { SourceAnalysisBatchResponse } from "./server/source-analysis-batch";
+import { WEB_FIRST_LIMIT, WEB_EXPANSIONS } from "./search/types";
 import { canonicalSearchResultKey, mergeDiscoveryResults } from "./search/merge-results";
 
 type SearchState = "idle" | "loading" | "success" | "error";
@@ -130,15 +131,15 @@ function Workspace({projects}: {projects:Projects}) {
   const [campusAvailable,setCampusAvailable]=useState(false);
   const [modelAvailable,setModelAvailable]=useState(false);
   const [campus,setCampus]=useState<string|null>(null);
-  const [lookup,setLookup]=useState(false);
-  const [access,setAccess]=useState({sources:false,personal:false,render:false});
+  const [lookup,setLookup]=useState<boolean|string>(false);
+  const [access,setAccess]=useState({sources:false,personal:false,browser:false,render:false,links:false});
   const [canImport,setCanImport]=useState(false);
   const [fileQuery,setFileQuery]=useState<string|null>(null);
   useEffect(()=>{
     const ctl=new AbortController();
     void apiFetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
       if(ctl.signal.aborted)return;
-      setAccess({sources:data.sourceAccess===true,personal:data.personalAccess===true,render:data.renderAvailable===true});
+      setAccess({browser:data.browserAccess===true,links:data.linkAvailable===true,sources:data.sourceAccess===true,personal:data.personalAccess===true,render:data.renderAvailable===true});
       setCampusAvailable(data.campusAvailable===true);
       setCanImport(data.fileImport===true);
       setModelAvailable(data.modelConfigured===true);
@@ -177,6 +178,7 @@ function Workspace({projects}: {projects:Projects}) {
   const [selectedSource, setSelectedSource] = useState<SelectedSource | null>(null);
   const [searchConfirmOpen, setSearchConfirmOpen] = useState(false);
   const [pendingSearchQuery, setPendingSearchQuery] = useState("");
+  const [pendingLimit,setPendingLimit]=useState(WEB_FIRST_LIMIT);
   const [editingSearch,setEditingSearch]=useState(false);
   const composerRef = useRef<HTMLInputElement | null>(null);
   const activeSearch = useRef<AbortController | null>(null);
@@ -291,17 +293,28 @@ function Workspace({projects}: {projects:Projects}) {
   useEffect(()=>{
     if((messages.length>1||researching) && !searchResults.length && !brief.open)taskActions.current?.scrollIntoView({block:"nearest"});
   },[messages.length,requirements.loading,researching]);
-  async function converse(goal:string,previous:Message[]) {
+  async function converse(goal:string,previous:Message[],skip=false,resume=false) {
     const now=Date.now();
     const turn:Message={id:now,role:"user",task:true,content:goal,conversational:true};
-    setComposer("");
-    setMessages([...previous,turn]);setContextTab("requirements");
+    if(!resume){
+      setComposer("");
+      setMessages([...previous,turn]);
+    }
+    setContextTab("requirements");
     const history=chatContext(previous,goal,{...project,useForChat:shareProfile},requirements.confirmed.filter(r=>r.importance!=="unresolved").map(r=>r.description),
       previous.length?requirements.text:"");
     const reviewed=workflow?JSON.stringify({latest:goal,workflow:instructions(workflow),rounds:workflow.rounds,
       format:workflow.format,context:history}):history;
-    const response=await requirements.generate(previous.length? [requirements.text,goal].filter(Boolean).join("\n").slice(-8000):goal,reviewed);
-    if(response?.reply)setMessages(old=>[...old,{id:now+1,role:"assistant",content:response.reply!,conversational:true}]);
+    const next=resume?requirements.text:previous.length?[requirements.text,goal].filter(Boolean).join("\n").slice(-8000):goal;
+    const direct=skip||requirements.direct;
+    const response=await requirements.generate(next,reviewed,direct);
+    if(response&&(response.reply||(!direct&&response.questions[0])))setMessages(old=>[...old,{id:now+1,role:"assistant",content:response.reply??"",conversational:true,
+      ...(!direct&&response.questions[0]?{clarification:response.questions[0]}:{})}]);
+  }
+  function directAnswer(){
+    setSourcesVisible(false);
+    const last=[...messages].reverse().find(m=>m.role==="user"&&m.conversational);
+    void converse(last?.content||requirements.context,messages,true,!!last);
   }
   const startInformationTask = (input?: string) => {
     const goal = (input ?? composer).trim();
@@ -320,14 +333,21 @@ function Workspace({projects}: {projects:Projects}) {
     requirements.showDetails(composer.trim() || undefined);
   };
 
-  const requestSearchConfirmation = (input?: string,withCriteria=true) => {
+  const requestSearchConfirmation = (input?: string,withCriteria=true,limit=WEB_FIRST_LIMIT) => {
     const query = (input ?? composer).trim();
     if (searchState==="loading") return;
+    setPendingLimit(limit);
     setIncludeCriteria(withCriteria);
     setEditingSearch(query.length<2 || query.length>4000);
     setPendingSearchQuery(query);
     setSearchConfirmOpen(true);
   };
+
+  function continueSearch(){
+    const last=searchMeta?.lastSearch;
+    const limit=WEB_EXPANSIONS.find(n=>n>(last?.limit??WEB_FIRST_LIMIT));
+    requestSearchConfirmation(limit?(last?.query??searchMeta?.queries[0]?.query??""):"",false,limit);
+  }
 
   const sendMessage = () => {
     const content = composer.trim();
@@ -365,12 +385,12 @@ function Workspace({projects}: {projects:Projects}) {
         body: JSON.stringify({
           query,
           confirmedRequirements: activeCriteria,
-          limit: 8,
+          limit: pendingLimit,
         }),
       });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        const message = response.status === 503
+        const message = response.status===429 ? "联网额度不足或有请求正在处理，已保留原结果。" : response.status === 503
           ? "搜索服务尚未配置。可以先问资料库里已有的内容。"
           : response.status === 502
             ? "搜索服务暂时不可用，请稍后重试。"
@@ -385,8 +405,9 @@ function Workspace({projects}: {projects:Projects}) {
       const mergedResults = mergeDiscoveryResults(searchResults, result.results);
       const addedCount = mergedResults.length - searchResults.length;
       setSearchResults(mergedResults);
+      const lastSearch={query,limit:pendingLimit};
       setSearchMeta(previous => previous ? ({
-        provider: result.provider,
+        lastSearch, provider:result.provider,
         searchTimeMs: previous.searchTimeMs + result.searchTimeMs,
         warnings: [...new Set([...previous.warnings, ...result.warnings])],
         notices: [...new Set([...previous.notices, ...result.notices])],
@@ -395,7 +416,7 @@ function Workspace({projects}: {projects:Projects}) {
         queries: [...new Map([...previous.queries, ...result.queries].map(item => [item.query, item])).values()],
         costUsd: previous.costUsd === null || result.costUsd === null ? null : previous.costUsd + result.costUsd,
       }) : ({
-        provider: result.provider,
+        lastSearch, provider:result.provider,
         searchTimeMs: result.searchTimeMs,
         warnings: result.warnings,
         notices: result.notices,
@@ -453,7 +474,7 @@ function Workspace({projects}: {projects:Projects}) {
         })),confirmedRequirements:requirements.confirmed.filter(r=>r.importance!=="unresolved")}),
       });
       if (!response.ok) throw new Error(response.status === 503
-        ? "全文获取、快照存储或模型服务尚未配置。"
+        ? "暂时无法获取或分析网页。"
         : "批量获取未完成，请检查来源或稍后重试。");
       const payload = await response.json() as SourceAnalysisBatchResponse;
       const statuses = new Set(["done","not-returned","retrieval-failed","persistence-failed","extraction-failed","cancelled"]);
@@ -490,7 +511,7 @@ function Workspace({projects}: {projects:Projects}) {
   const home=messages.length===0;
   const plan=requirements.proposal?.plan;
   const showPlan=messages.some(m=>m.task) && !researching && !searchResults.length && searchState!=="loading";
-  const workspace=<ContextPanel onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
+  const workspace=<ContextPanel onDirect={directAnswer} onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
     discovery={discovery}
@@ -546,7 +567,7 @@ function Workspace({projects}: {projects:Projects}) {
             ) : (
               <Box className="conversation-area">
                 <Stack spacing={2.2}>
-                  {messages.map((message) => (
+                  {messages.filter(m=>m.content||m!==messages.at(-1)).map((message) => (
                     <Stack key={message.id} direction="row" spacing={1.2} sx={{ justifyContent: message.role === "user" ? "flex-end" : "flex-start", alignItems: "flex-start" }}>
                       {message.role === "assistant" && <BrandMark />}
                       <Paper
@@ -558,6 +579,8 @@ function Workspace({projects}: {projects:Projects}) {
                             <Typography component="summary" variant="body2">查看原始问题</Typography>
                             <Typography sx={{mt:1}}>{message.content}</Typography>
                           </Box>:<Typography>{message.content}</Typography>}
+                        {message.clarification && messages.at(-1)!==message && message.clarification!==requirements.pending[0] &&
+                          <Typography>{message.clarification}</Typography>}
 
                       </Paper>
                     </Stack>
@@ -581,16 +604,16 @@ function Workspace({projects}: {projects:Projects}) {
                       {plan&&<Typography variant="body2" sx={{mt:0.5,color:"text.secondary"}}>{plan.approach}</Typography>}
                     </Box>)}
                   {requirements.error && <Alert severity="info">{requirements.error}</Alert>}
-                  {!!requirements.pending.length && (!showPanel || contextTab!=="requirements") &&
-                    <Stack direction="row" useFlexGap sx={{alignItems:"baseline",flexWrap:"wrap",gap:1}}>
-                      <Typography variant="body2" color="text.secondary">{requirements.pending[0]}</Typography>
-                      <Button size="small" sx={{minHeight:26,minWidth:0,px:0.75,py:0}} onClick={()=>requirements.showDetails()}>补充回答</Button>
-                    </Stack>}
                 </Stack>}
+                {!!requirements.pending.length&&!requirements.loading&&(!sourcesVisible||contextTab!=="requirements")&&
+                  <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap",gap:1}}>
+                    <Typography variant="body2">{requirements.pending[0]}</Typography>
+                    <Button size="small" onClick={directAnswer}>直接回答</Button>
+                  </Stack>}
                 <Stack className="task-options" direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
                   {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
                     key={restoreEpoch}
-                    requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
+                    links={access.links} onAccess={setLookup} requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
                     workflow={workflow} profile={shareProfile?profileText(project):""}
                     onReady={b=>{
                       const ids=briefSources(b).map(m=>m.member.source.versionId);
@@ -612,8 +635,9 @@ function Workspace({projects}: {projects:Projects}) {
                 </Stack>
                 {searchResults.length>0 && <DiscoveryResults results={searchResults} meta={searchMeta} checked={selectedSearchIds}
                   batch={batchResults} busy={batchLoading} error={batchError}
+                  onMore={continueSearch} searching={searchState==="loading"}
                   onToggle={toggleSearchResult} onCapture={analyzeSelectedSources}
-                  onCancel={()=>{activeBatch.current?.abort();setBatchLoading(false);setBatchError("已取消。已保存的快照会保留。");}}
+                  onCancel={()=>{activeBatch.current?.abort();setBatchLoading(false);setBatchError("已取消，已保存的网页仍在资料库。");}}
                   onSelect={setSelectedSource}
                   onRead={()=>readSources([...new Set(batchResults.flatMap(r=>r.source?[r.source.sourceVersionId]:[]))])}
                   onCompare={()=>reveal("comparison")}/>}
@@ -642,6 +666,7 @@ function Workspace({projects}: {projects:Projects}) {
         {workspace}
       </Drawer>}
       {guide!==null&&<GuidedQuestions context={guide}
+        direct={text=>{setGuide(null);setSourcesVisible(false);void converse(text,messages,true);}}
         close={()=>setGuide(null)} save={method=>setMethods({method})}
         apply={text=>{
           setGuide(null);requirements.setDetails(null);
@@ -657,7 +682,7 @@ function Workspace({projects}: {projects:Projects}) {
       }} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
       {editingProject && <ProjectDialog fresh={editingProject==="create"} projects={projects} requirements={requirements} onClose={()=>setEditingProject(null)}/>}
 
-      {lookup&&<SourceLookup render={access.render} personal={access.personal} onClose={()=>setLookup(false)}
+      {lookup&&<SourceLookup browser={access.browser} links={access.links} waiting={typeof lookup==="string"?lookup:null} render={access.render} personal={access.personal} onClose={()=>setLookup(false)}
         onOpen={source=>{setLookup(false);setSelectedSource(source);void comparison.refresh()}}/>}
       {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery} modelAvailable={modelAvailable}
         onClose={()=>setFileQuery(null)} onPreview={setSelectedSource}
@@ -689,7 +714,10 @@ function Workspace({projects}: {projects:Projects}) {
         <DialogTitle>确认发送检索请求</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={1.5}>
-            <Typography variant="body2">将发送至 Exa</Typography>
+            <Typography variant="body2">将发送至 Exa{inTrial?" · 消耗 1 次联网额度":""}</Typography>
+            {pendingLimit>WEB_FIRST_LIMIT && <Typography variant="body2">
+              重新检索最多 {pendingLimit} 个网页，重复网址会合并。{!inTrial&&"本次请求可能产生额外费用。"}
+            </Typography>}
             {editingSearch ?
               <TextField autoFocus multiline label="本次检索描述" value={pendingSearchQuery}
                 onChange={e=>setPendingSearchQuery(e.target.value)} slotProps={{htmlInput:{maxLength:4000}}}
@@ -758,7 +786,7 @@ function Workspace({projects}: {projects:Projects}) {
           </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
             <Typography variant="body2">搜索前可编辑检索词，选择是否附上已确认的条件。</Typography>
             <Typography variant="body2">勾选后，Exa 会收到已确认的硬性条件和偏好。</Typography>
-            <Typography variant="body2">公开快照存入资料库。笔记和成果仅存此浏览器。</Typography>
+            <Typography variant="body2">保存的网页可在资料库查看。笔记和成果仅存此浏览器。</Typography>
             <Typography variant="body2">未确认的条件和笔记不会随检索词发送。</Typography>
           </Stack> : <Stack spacing={1.5}>
             <>
@@ -766,7 +794,7 @@ function Workspace({projects}: {projects:Projects}) {
               <Typography variant="body2">「问资料」可生成答复、要点或清单。点引文编号核对原文。</Typography>
               <Typography variant="body2">「搜索网页」会先请你确认检索词。勾选网页获取全文，再研读或比较。</Typography>
               <Typography variant="body2">按回车发送问题，在工作区确认比较条件。</Typography>
-              <Typography variant="body2">公开来源无需登录。不会在此处请求或保存你的账号凭据。</Typography>
+              <Typography variant="body2">需要登录时，请在原站完成。不会在此处请求或保存你的账号凭据。</Typography>
             </>
           </Stack>}
         </DialogContent>

@@ -9,7 +9,7 @@ import type { Capture } from "../src/acquisition";
 const query="办理方式";
 const snapshot="4".repeat(64);
 const quote="办理方式见办事窗口。";
-const body="📝 校园示例\n"+quote;
+const body=" 📝 校园示例\r\n"+quote+"\n";
 const url="https://example.ustc.edu.cn/fixture.html";
 const item={document_id:"f".repeat(16),canonical_url:url,title:"测试说明",source_name:"合成资料",
   collected_at:"2026-12-18T09:00:00+00:00",published_date:"2026-09-01",format:"html",
@@ -48,7 +48,10 @@ test("campus reads pin the corpus, translate code-point offsets and stay out of 
   expect(ref.start).toBe(body.indexOf(quote));
   expect(body.slice(ref.start,ref.end)).toBe(quote);
   expect(versions.size).toBe(1);
-  expect(briefMarkdown(result)).toContain(snapshot);
+  expect(result.reading!.campus!.snapshot).toBe(snapshot);
+  const md=briefMarkdown(result);
+  for(const v of [snapshot,item.document_id,ref.sourceVersionId,"原文 "+ref.start+"–"+ref.end])expect(md).not.toContain(v);
+  for(const v of [url,item.source_name,"[1.1]",quote])expect(md).toContain(v);
   expect(briefMarkdown(result)).toContain("2026-09-01");
   expect(await (await app.request("/api/campus/versions/"+ref.sourceVersionId)).json()).toEqual({versionId:ref.sourceVersionId,content:body});
   expect((await app.request("/api/sources/local/"+ref.sourceVersionId)).status).toBe(404);
@@ -86,7 +89,7 @@ test("a missing campus provider does not trigger a web fallback, and a silent do
   const partial=fixture({coverage:"partial"});
   const pb=Brief.parse(await (await partial.post("campus/read",selection)).json());
   expect(pb.reading!.answer.passages).toHaveLength(1);
-  expect(pb.reading!.answer.unanswered[0]).toContain("部分相关原句");
+  expect(pb.reading!.answer.unanswered[0]).toContain("部分相关原文");
 });
 
 test("campus corpus with allowExternalModel=false never invokes external model even if useModel=true is sent",async()=>{
@@ -113,7 +116,7 @@ test("campus corpus with allowExternalModel=false never invokes external model e
   expect(modelCalls).toBe(0);
   expect(brief.reading!.format).toBe("digest");
   expect(brief.reading!.processing).toBe("local-only");
-  expect(briefMarkdown(brief)).toContain("仅在本机处理，未调用外部模型");
+  expect(briefMarkdown(brief)).toContain("原文摘录，未发送给模型");
 });
 
 test("campus read uses configured model only when both corpus and user authorize it, and records fallback/timeout truthfully",async()=>{
@@ -137,8 +140,8 @@ test("campus read uses configured model only when both corpus and user authorize
   expect(brief.reading!.format).toBe("answer");
   expect(brief.reading!.processing).toBe("model-assisted");
   expect(brief.reading!.answer.passages[0]!.text).toContain("办事窗口");
-  expect(briefMarkdown(brief)).toContain("已授权并由模型依据");
-  expect(briefMarkdown(brief)).not.toContain("未调用外部模型");
+  expect(briefMarkdown(brief)).toContain("模型整理");
+  expect(briefMarkdown(brief)).not.toContain("原文摘录，未发送给模型");
 
   const failing=createApp({campus,researcher:async()=>{throw new Error("model down");}});
   const r2=await failing.request("/api/campus/read",{method:"POST",headers:{"content-type":"application/json"},
@@ -148,8 +151,8 @@ test("campus read uses configured model only when both corpus and user authorize
   expect(fallback.reading!.format).toBe("digest");
   expect(fallback.reading!.processing).toBe("model-fallback-local");
   expect(fallback.reading!.answer.passages[0]!.text).toBe(quote);
-  expect(briefMarkdown(fallback)).toContain("失败后已回退至本机原文摘录");
-  expect(briefMarkdown(fallback)).not.toContain("仅在本机处理");
+  expect(briefMarkdown(fallback)).toContain("模型分析失败，以下为原文摘录");
+  expect(briefMarkdown(fallback)).not.toContain("未发送给模型");
 
   const timeoutErr=new Error("timed out");
   timeoutErr.name="TimeoutError";
@@ -159,12 +162,12 @@ test("campus read uses configured model only when both corpus and user authorize
   expect(r3.status).toBe(200);
   const timeoutBrief=Brief.parse(await r3.json());
   expect(timeoutBrief.reading!.processing).toBe("model-timeout-fallback-local");
-  expect(briefMarkdown(timeoutBrief)).toContain("无法确认上游是否已接收");
+  expect(briefMarkdown(timeoutBrief)).toContain("无法确认模型是否收到资料");
 });
 
 test("four campus sources preserve all twelve local excerpts and citations after a model fallback",async()=>{
   const rows=Array.from({length:4},(_,i)=>{
-    const quotes=["开放时间","预约方式","入馆要求"].map(t=>t+"见第"+(i+1)+"份说明。");
+    const quotes=["开放时间","预约方式","入馆要求"].map(t=>t+"见第"+(i+1)+"份说明。 ");
     const body=quotes.join("\n");
     const document_id=(i+1).toString().repeat(16);
     const body_sha256=createHash("sha256").update(body).digest("hex");
@@ -189,6 +192,10 @@ test("four campus sources preserve all twelve local excerpts and citations after
     saveBrief(Brief.parse(await response.json()),storage);
     const saved=loadBriefs(storage)[0]!;
     expect(saved.reading?.processing).toBe(count===4?"model-timeout-fallback-local":"local-only");
+    if(count===4){
+      expect(briefMarkdown(saved).match(/分析超时/g)).toHaveLength(1);
+      expect(saved.reading!.answer.unanswered).toHaveLength(0);
+    }
     const answer=saved.reading!.answer;
     expect(answer.passages).toHaveLength(count*3);
     expect(Answer.safeParse(answer).success).toBe(false);
@@ -200,4 +207,22 @@ test("four campus sources preserve all twelve local excerpts and citations after
       expect(versions.get(evidence.sourceVersionId)!.version.content.slice(evidence.start,evidence.end)).toBe(p.text);
     }
   }
+});
+
+test("campus continuation pins the snapshot and a denied member prevents external reading of the batch",async()=>{
+  const other={...item,canonical_url:url+"2",allowExternalModel:false,evidence:[evidence]};
+  let calls=0;
+  const campus=new CampusProvider(async job=>({
+    snapshot,count:2,total:2,allowExternalModel:true,
+    items:job.action==="read"?[{...item,evidence:[evidence]},other]:job.offset?[other]:[item],
+  }),{get:async()=>null,save:async()=>({created:true})});
+  const app=createApp({campus,researcher:async()=>{calls++;throw Error("forbidden");}});
+  const post=(path:string,body:unknown)=>app.request("/api/campus/"+path,{method:"POST",body:JSON.stringify(body)});
+  expect((await post("search",{query,offset:1})).status).toBe(400);
+  expect((await post("search",{query,offset:1,snapshot:"b".repeat(64)})).status).toBe(409);
+  const page=await (await post("search",{query,offset:1,snapshot})).json();
+  expect(page.results[0]).toMatchObject({url:other.canonical_url,allowExternalModel:false});
+  const response=await post("read",{...selection,urls:[url,other.canonical_url],useModel:true});
+  expect(Brief.parse(await response.json()).reading?.processing).toBe("local-only");
+  expect(calls).toBe(0);
 });

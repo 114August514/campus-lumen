@@ -9,6 +9,7 @@ The product needs semantic information discovery, source diversity, freshness co
 ## Decision
 
 - Define a provider-neutral `SearchProvider` contract.
+- 实验预算、样本规模和临时验证限制，不应未经评估直接成为正式产品的能力上限。分别评估平台能力、单次读取范围、界面分页和模型输入预算。内容未覆盖时说明实际范围，并保留继续查看的入口。
 - Implement the first adapter with the official `exa-js` SDK (MIT).
 - Start with Exa `auto` search and `highlights: true`; request only concise discovery context. Fetch full content only for selected sources in a later step.
 - Preserve provider request IDs, search time, cost, resolved search type, warnings/notices, result rank and provider score for inspection.

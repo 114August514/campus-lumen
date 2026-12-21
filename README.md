@@ -38,11 +38,13 @@ Basic campus searches and local excerpts do not use the external budget.
 
 ## 本机查找来源
 
-侧栏「查找来源」可以把选定公开页保存成可核查的本机快照。静态页面直接读取，少量已核对的动态页使用隔离的 Chromium。已有 Exa 研究流程保持独立。
+开启 Vlab 匿名读取后，「查找来源」和深度研究的首轮入口支持粘贴公开 HTTPS 网址。Exa 仍负责搜索。自填和检索发现的网页共用匿名读取路径，账号资料单独授权。
 
-配置本机 Agent Reach 后，另可逐次授权查询个人渠道。结果只在当前窗口显示，不自动进入资料库、历史、研究或外部模型。[配置、渠道、试验范围与限制](docs/experiments/source-lookup.md)。
+本机「个人渠道」可使用 Agent Reach 逐次授权查询，也可在平台菜单选择「添加网站」，自行登录后读取指定页面。结果只在当前窗口显示。来源允许外发时，可单独确认分析所选摘录。[配置、渠道、试验范围与限制](docs/experiments/source-lookup.md)。
 
 ## 工作流与引导追问
+
+普通聊天按需提出一个关键问题。「直接回答」在当前任务内跳过后续追问，联网检索和资料外发仍需确认。
 
 「研究工作流」按当前账号、浏览器和项目保存方法、来源偏好、轮次和成果形式。可以直接写方法，或在已有成果底部选择「保存为工作流」。从成果提炼时仅在确认后发送编辑框中的示例，请先删除不需要的个人信息。复用会打开空白对话，不继承旧对话、结论或上一次的外发授权。确认研究前仍可调整计划。
 
@@ -279,7 +281,7 @@ cases. Normal test runs do not contact the live provider.
 prepared selection of public pages and the installed USTC-Know V2 retrieval
 tools. When configured on loopback, use 校内资料 for on-device, cited
 excerpts. 搜索网页 is the separate Internet search with explicit review.
-The campus store is outside the model-enabled library.
+Campus browsing and pagination never call a model. With an approved public snapshot, selected documents can be analyzed after per-request confirmation. See [campus access](docs/experiments/campus-local.md). Web search uses a reviewed first query and lets the student request wider results (16, then 32) or change the query. Each trial search uses one unit.
 
 ## Questions about saved sources
 

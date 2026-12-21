@@ -64,19 +64,19 @@ export type AppDependencies = {
   localSources?: Pick<FileSourceStore, "list" | "get">;
   sourceAnalyzer?: SourceAnalyzer;
   guide?:(input:GuideRequest,signal:AbortSignal)=>Promise<Guide>;
-  intentAnalyzer?: (text: string, signal?: AbortSignal) => Promise<IntentProposalValue>;
+  intentAnalyzer?: (text: string, signal?: AbortSignal, direct?:boolean) => Promise<IntentProposalValue>;
 };
 
 export function createApp(dependencies: AppDependencies = {}) {
   const app = new Hono();
-  if(dependencies.channels)app.route("/api/channels",channelRoutes(dependencies.channels,dependencies.sourceStore));
+  if(dependencies.channels)app.route("/api/channels",channelRoutes(dependencies.channels,dependencies.sourceStore,dependencies.researcher));
   app.route("/api/files",localFileRoutes(dependencies.fileProject,dependencies.researcher));
   app.route("/api/campus",campusRoutes(dependencies.campus,dependencies.researcher));
   const receipts = dependencies.scopeReceipts ?? scopeReceipts();
 
   app.get("/api/health", (context) => context.json({
     status: "ok" as const,
-    ...(dependencies.channels?{sourceAccess:true,renderAvailable:!!dependencies.channels.render,personalAccess:!!dependencies.channels.reach}:{}),
+    ...(dependencies.channels?{sourceAccess:true,browserAccess:!!dependencies.channels.browser,linkAvailable:!!dependencies.channels.reader,renderAvailable:!!(dependencies.channels.render||dependencies.channels.reader),personalAccess:!!dependencies.channels.reach}:{}),
     ...(dependencies.fileProject?{fileImport:true}:{}),
     ...(dependencies.campus?{campusAvailable:true}:{}),
     searchProvider: dependencies.searchProvider?.name ?? null,
@@ -223,11 +223,11 @@ export function createApp(dependencies: AppDependencies = {}) {
     if (!parsed.success) return context.json({ error: "Invalid intent request" }, 400);
     if (!dependencies.intentAnalyzer) return context.json({ error: "Model provider is not configured" }, 503);
     try {
-      const proposal = IntentProposal.parse(await dependencies.intentAnalyzer(parsed.data.text, context.req.raw.signal));
+      const proposal = IntentProposal.parse(await dependencies.intentAnalyzer(parsed.data.text, context.req.raw.signal,parsed.data.direct));
       // An injected analyzer must not promote any suggestion to a confirmed constraint.
       if (proposal.suggestions.some(s => s.requirement.importance !== "unresolved" || s.requirement.origin !== "inferred"))
         throw new Error("Unconfirmed requirement invariant");
-      return context.json(proposal);
+      return context.json(parsed.data.direct?{...proposal,questions:[]}:proposal);
     } catch { return context.json({ error: "Intent proposal failed" }, 502); }
   });
 

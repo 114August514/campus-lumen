@@ -38,7 +38,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
   function upload(file:File){
     if(!files)return;
     if(file.size>10*1024*1024){setError("文件超过 10 MB。");return;}
-    void run("正在本机解析文件",async signal=>{
+    void run("正在导入文件",async signal=>{
       const body=new FormData();body.set("file",file);
       const r=await apiFetch("/api/files/parse",{method:"POST",signal,body});
       if(!r.ok)throw new Error();
@@ -56,7 +56,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
     if(!files||!ids.length||!question.trim())return;
     const selected=files.filter(f=>ids.includes(f.versionId));
     const useModel=modelAvailable && allowModel;
-    void run(useModel?"正在用模型解读所选文件":"正在本机查找所选文件",async signal=>{
+    void run(useModel?"正在分析文件":"正在查找原文",async signal=>{
       const r=await apiFetch("/api/files/read",{method:"POST",signal,headers:{"content-type":"application/json"},
         body:JSON.stringify({files:selected,question,...(useModel?{useModel:true}:{})})});
       if(!r.ok)throw new Error();
@@ -71,7 +71,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
     <DialogContent dividers>
       <Stack spacing={2}>
         <Box>
-          <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>文件在本机解析，文字保存在当前浏览器。默认不外发。</Typography>
+          <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>文件内容仅保存在此浏览器，默认不外发。</Typography>
           <input ref={input} type="file" hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx" aria-label="选择项目文件"
             onChange={event=>{const file=event.target.files?.[0];if(file)upload(file);event.target.value="";}}/>
           <Stack direction="row" sx={{gap:1,alignItems:"center",flexWrap:"wrap",mt:1.25}}>
@@ -94,7 +94,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
                 disabled={!!busy||(!checked&&ids.length>=SOURCE_BATCH_LIMIT)}
                 onToggle={()=>setIds(old=>old.includes(file.versionId)?old.filter(v=>v!==file.versionId):[...old,file.versionId])}
                 title={file.title}
-                meta={`${file.text.length} 字符 · ${file.status==="partial"?"部分解析":"已解析"}`}
+                meta={file.status==="partial"?"仅部分内容可读":undefined}
                 date={`${file.acquiredAt.slice(0,10)} 导入`}
                 onPreview={()=>onPreview({kind:"local",preview:true,fileText:file.text,
                   source:{...file,url:fileOrigin(file.versionId),kind:"project-file",characters:file.text.length}})}

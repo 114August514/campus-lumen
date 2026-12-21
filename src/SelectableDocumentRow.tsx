@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Box, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
+import { Box, Checkbox, Stack, Typography } from "@mui/material";
 
 export function SelectableDocumentList({
   children,
@@ -26,7 +26,6 @@ export function SelectableDocumentRow({
   meta,
   date,
   onPreview,
-  previewLabel = "预览",
   previewDisabled,
   actions,
 }: {
@@ -37,7 +36,6 @@ export function SelectableDocumentRow({
   meta?: string | undefined;
   date?: string | undefined;
   onPreview?: (() => void) | undefined;
-  previewLabel?: string | undefined;
   previewDisabled?: boolean | undefined;
   actions?: ReactNode | undefined;
 }) {
@@ -46,39 +44,22 @@ export function SelectableDocumentRow({
       direction="row"
       className={checked ? "selectable-row document-row is-selected" : "selectable-row document-row"}
     >
-      <FormControlLabel
-        className="selectable-row-main"
-        disableTypography
-        disabled={Boolean(disabled)}
-        control={<Checkbox checked={checked} onChange={onToggle} />}
-        label={
-          <Box className="selectable-row-text">
-            <Typography component="span" variant="body2" className="clamp-two selectable-row-title" title={title}>
-              {title}
-            </Typography>
-            {(meta || date) && (
-              <span className="row-hint">
-                {meta && <span className="meta-host">{meta}</span>}
-                {date && <span className="meta-date">{date}</span>}
-              </span>
-            )}
-          </Box>
-        }
-      />
-      {(onPreview || actions) && (
-        <Stack direction="row" className="selectable-row-actions">
-          {onPreview && (
-            <Button
-              size="small"
-              color="inherit"
-              className="row-secondary-action"
-              disabled={Boolean(previewDisabled)}
-              aria-label={previewLabel + " " + title}
-              onClick={onPreview}
-            >
-              {previewLabel}
-            </Button>
+      <Box component={onPreview?"div":"label"} className="selectable-row-main" sx={{display:"flex"}}>
+        <Checkbox checked={checked} onChange={onToggle} disabled={disabled} slotProps={{input:{"aria-label":title}}}/>
+        <Box className="selectable-row-text">
+          <Typography component="span" variant="body2" className="clamp-two selectable-row-title" title={title}>
+            {onPreview?<button type="button" className="document-preview" disabled={previewDisabled} onClick={onPreview}>{title}</button>:title}
+          </Typography>
+          {(meta || date) && (
+            <span className="row-hint">
+              {meta && <span className="meta-host">{meta}</span>}
+              {date && <span className="meta-date">{date}</span>}
+            </span>
           )}
+        </Box>
+      </Box>
+      {actions && (
+        <Stack direction="row" className="selectable-row-actions">
           {actions}
         </Stack>
       )}

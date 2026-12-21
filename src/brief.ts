@@ -1,5 +1,4 @@
 import { SOURCE_BATCH_LIMIT, MAX_LOCAL_PASSAGES } from "./source-batch";
-import {inTrial} from "./session";
 import {fileOrigin} from "./project-files";
 import { CampusProvenance } from "./campus";
 import { z } from "zod";
@@ -22,9 +21,9 @@ const Member=z.object({
 export type BriefMember=z.infer<typeof Member>;
 const Choice=z.object({name:z.string(),members:z.array(Member).min(1).max(4)});
 export type Choice=z.infer<typeof Choice>;
-const answerSchema=(maxPassages:number)=>z.object({
+const answerSchema=(maxPassages:number,exact=false)=>z.object({
   passages:z.array(z.object({
-    text:z.string().trim().min(1).max(1000),
+    text:exact?z.string().max(1000).refine(t=>!!t.trim()):z.string().trim().min(1).max(1000),
     references:z.array(z.string().min(1).max(24)).min(1).max(8),
   }).strict()).max(maxPassages),
   unanswered:z.array(z.string().trim().min(1).max(500)).max(5),
@@ -73,7 +72,7 @@ export const Brief=z.object({
   }).strict().optional(),
   reading:z.object({
     format:ReadingFormat,
-    answer:answerSchema(MAX_LOCAL_PASSAGES),
+    answer:answerSchema(MAX_LOCAL_PASSAGES,true),
     files:z.literal(true).optional(),
     campus:CampusProvenance.optional(),
     processing:ReadingProcessing.optional(),
@@ -105,19 +104,18 @@ export function briefType(b:Brief) {
 export function readingProcessingLabel(brief:Brief,sourceCount:number) {
   const reading=brief.reading;
   if (!reading) return "";
-  const scopeName=reading.files?"项目文件":reading.campus?"校内公开快照":"公开快照";
+  const summary=brief.createdAt.slice(0,10)+" · "+sourceCount+" 份"+(reading.files?"项目文件":reading.campus?"校内资料":"资料");
   switch (reading.processing) {
     case "local-only":
-      return `按问题摘录 ${sourceCount} 份${scopeName}，仅在${reading.campus&&inTrial?"校内资料库":"本机"}处理，未调用外部模型。`;
+      return summary+" · 原文摘录，未发送给模型";
     case "model-assisted":
-      return `${brief.createdAt.slice(0,10)}　已授权并由模型依据 ${sourceCount} 份${scopeName}整理`;
+      return summary+" · 模型整理";
     case "model-fallback-local":
-      return `${brief.createdAt.slice(0,10)}　已尝试外部模型处理，失败后已回退至${reading.campus&&inTrial?"校内资料库":"本机"}原文摘录（${sourceCount} 份${scopeName}）`;
+      return summary+" · 模型分析失败，以下为原文摘录";
     case "model-timeout-fallback-local":
-      return `${brief.createdAt.slice(0,10)}　外部模型请求超时（无法确认上游是否已接收），已回退至${reading.campus&&inTrial?"校内资料库":"本机"}原文摘录（${sourceCount} 份${scopeName}）`;
+      return summary+" · 分析超时，无法确认模型是否收到资料。以下为原文摘录。";
     default:
-      // Legacy records lack explicit processing metadata; never infer that no external call occurred.
-      return `${brief.createdAt.slice(0,10)}　历史记录未标注处理链路，无法确认是否曾调用外部模型（${sourceCount} 份${scopeName}）`;
+      return summary+" · 无法确认是否曾发送给模型";
   }
 }
 

@@ -2,7 +2,8 @@
 import Exa from "exa-js";
 import { providerEndpoint } from "../server/provider-endpoint";
 import type { SearchProviderResponse, SearchRequest, SearchProvider } from "./types";
-import { SearchRequestSchema } from "./types";
+import { discoveryLimit, SearchRequestSchema } from "./types";
+const ExaRequest=SearchRequestSchema.extend({limit:discoveryLimit});
 
 type ExaSearchOptions = {
   type: "auto";
@@ -51,7 +52,7 @@ export class ExaSearchProvider implements SearchProvider {
 
   async search(request: SearchRequest): Promise<SearchProviderResponse> {
     const { signal, ...input } = request;
-    const parsed = SearchRequestSchema.parse(input);
+    const parsed = ExaRequest.parse(input);
     const options: ExaSearchOptions = {
       type: "auto",
       numResults: parsed.limit,

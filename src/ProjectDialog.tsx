@@ -50,10 +50,10 @@ export function ProjectDialog({fresh,projects:p,requirements:w,onClose}:{
         {!fresh&&<>
           <Stack spacing={1.5}>
             <TextField label="我的背景" size="small" multiline minRows={2} value={draft.background}
-              placeholder="例如，中科大计算机专业大二学生" onChange={e=>setDraft({...draft,background:e.target.value})}
+              onChange={e=>setDraft({...draft,background:e.target.value})}
               slotProps={{htmlInput:{maxLength:1500}}}/>
             <TextField size="small" label="长期偏好" multiline minRows={2} value={draft.preferences}
-              placeholder="例如，优先看学校官网，比较时列出时间和经费" onChange={e=>setDraft({...draft,preferences:e.target.value})}
+              onChange={e=>setDraft({...draft,preferences:e.target.value})}
               slotProps={{htmlInput:{maxLength:1500}}}/>
             {(canFill||draft.background||draft.preferences) && <Stack direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap"}}>
               {canFill && <Button size="small" variant="outlined"
@@ -69,7 +69,7 @@ export function ProjectDialog({fresh,projects:p,requirements:w,onClose}:{
           </Stack>
           <Divider/>
           <TextField label="关注主题" size="small" multiline minRows={2} value={interests}
-              placeholder={"大学生研究计划\n暑期学校"} onChange={e=>setInterests(e.target.value)}
+              onChange={e=>setInterests(e.target.value)}
               helperText="每行一个，最多 5 个。首页仅匹配校内资料。"/>
         </>}
         <Box>

@@ -26,7 +26,7 @@ export function mergeDiscoveryResults(
       title: item.title ?? existing.title,
       publishedAt: item.publishedAt ?? existing.publishedAt,
       author: item.author ?? existing.author,
-      highlights: [...new Set([...existing.highlights, ...item.highlights])].slice(0,4),
+      highlights: [...new Set([...existing.highlights, ...item.highlights])],
       matchedQueries: [...new Set([...existing.matchedQueries, ...item.matchedQueries])],
       providerRanks: [...existing.providerRanks, ...item.providerRanks],
     });

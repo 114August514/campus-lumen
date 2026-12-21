@@ -27,6 +27,7 @@ export function createSourceVersionFromText(
   rawContent: string,
   options: {
     acquiredAt?: string;
+    preserveText?: boolean;
     publishedAt?: string | null;
     captureMethod?: "direct-http" | "provider-extracted" | "browser-rendered";
   } = {},
@@ -36,8 +37,8 @@ export function createSourceVersionFromText(
     throw new Error("Source URL must be public HTTPS");
   url.hash = "";
   const origin = url.href;
-  const content = rawContent.replace(/\r\n?/gu, "\n").trim();
-  if (!content) throw new Error("Source text is empty");
+  const content = options.preserveText ? rawContent : rawContent.replace(/\r\n?/gu, "\n").trim();
+  if (!content.trim()) throw new Error("Source text is empty");
   const contentHash = digest(content);
   const sourceId = digest(origin);
   const version = SourceVersion.parse({
