@@ -1,3 +1,4 @@
+import {inTrial} from "./session";
 import {fileOrigin} from "./project-files";
 import { CampusProvenance } from "./campus";
 import { z } from "zod";
@@ -103,13 +104,13 @@ export function readingProcessingLabel(brief:Brief,sourceCount:number) {
   const scopeName=reading.files?"项目文件":reading.campus?"校内公开快照":"公开快照";
   switch (reading.processing) {
     case "local-only":
-      return `按问题摘录 ${sourceCount} 份${scopeName}，仅在本机处理，未调用外部模型。`;
+      return `按问题摘录 ${sourceCount} 份${scopeName}，仅在${reading.campus&&inTrial?"校内资料库":"本机"}处理，未调用外部模型。`;
     case "model-assisted":
       return `${brief.createdAt.slice(0,10)}　已授权并由模型依据 ${sourceCount} 份${scopeName}整理`;
     case "model-fallback-local":
-      return `${brief.createdAt.slice(0,10)}　已尝试外部模型处理，失败后已回退至本机原文摘录（${sourceCount} 份${scopeName}）`;
+      return `${brief.createdAt.slice(0,10)}　已尝试外部模型处理，失败后已回退至${reading.campus&&inTrial?"校内资料库":"本机"}原文摘录（${sourceCount} 份${scopeName}）`;
     case "model-timeout-fallback-local":
-      return `${brief.createdAt.slice(0,10)}　外部模型请求超时（无法确认上游是否已接收），已回退至本机原文摘录（${sourceCount} 份${scopeName}）`;
+      return `${brief.createdAt.slice(0,10)}　外部模型请求超时（无法确认上游是否已接收），已回退至${reading.campus&&inTrial?"校内资料库":"本机"}原文摘录（${sourceCount} 份${scopeName}）`;
     default:
       // Legacy records lack explicit processing metadata; never infer that no external call occurred.
       return `${brief.createdAt.slice(0,10)}　历史记录未标注处理链路，无法确认是否曾调用外部模型（${sourceCount} 份${scopeName}）`;

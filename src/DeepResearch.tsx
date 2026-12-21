@@ -1,3 +1,4 @@
+import {apiFetch,inTrial} from "./session";
 import {catalogSource,researchCatalog} from "./search/research-catalog";
 import {useEffect,useRef,useState} from "react";
 import {Alert,Autocomplete,Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,LinearProgress,MenuItem,
@@ -8,8 +9,9 @@ import type {RequirementWorkspace} from "./useRequirementWorkspace";
 import type {CandidateSource} from "./comparison";
 
 export async function runInvestigation(input:Investigation,signal:AbortSignal,onUpdate:(v:ResearchUpdate)=>void) {
-  const response=await fetch("/api/research/run",{method:"POST",signal,headers:{"content-type":"application/json"},
+  const response=await apiFetch("/api/research/run",{method:"POST",signal,headers:{"content-type":"application/json"},
     body:JSON.stringify(AuthorizedInvestigation.parse({...input,approved:true}))});
+  if(response.status===429)throw new Error((await response.json()).error||"额度不足或有任务正在运行。");
   if (!response.ok||!response.body)throw new Error(response.status===503?"需要配置网页搜索和模型服务。":"请核对问题和检索范围。");
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
   let pending="";
@@ -166,7 +168,7 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
           </Typography>}
           <Stack spacing={0.75}>
             <Typography variant="caption" sx={{color:"text.secondary"}}>
-              每份公开资料最多发给模型 16,000 字符，快照保存在本机。不读取校内库、项目文件或个人笔记。
+              每份公开资料最多发给模型 16,000 字符，快照保存在当前资料库。不读取校内库、项目文件或个人笔记。
             </Typography>
             <Typography variant="caption" sx={{color:"text.secondary"}}>暂停无法撤回已发出的请求。继续时可能重试未完成的步骤。</Typography>
           </Stack>
@@ -175,7 +177,7 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
       </DialogContent>
       <DialogActions sx={{alignItems:"center"}}>
         <Typography variant="body2" sx={{flex:{xs:"1 1 100%",sm:"1 1 260px"},color:"text.secondary"}} aria-live="polite">
-          最多检索 {remaining} 次，读取 {(remaining-papers)*draft.plan.pages} 个网页{papers?"和 "+draft.plan.pages+" 条题录":""}，调用模型 {remaining+1} 次。
+          {inTrial?"扣 "+Math.max(1,remaining)+" 次额度。":""}最多检索 {remaining} 次，读取 {(remaining-papers)*draft.plan.pages} 个网页{papers?"和 "+draft.plan.pages+" 条题录":""}，调用模型 {remaining+1} 次。
         </Typography>
         <Button color="inherit" onClick={()=>setDraft(undefined)}>返回</Button>
         <Button variant="contained" disabled={!valid} onClick={()=>void start(draft)}>{state?"确认并继续":"确认并开始研究"}</Button>

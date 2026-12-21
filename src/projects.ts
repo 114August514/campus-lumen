@@ -1,3 +1,4 @@
+import {accountKey} from "./session";
 import { Investigation } from "./investigation";
 import { z } from "zod";
 import { restoreCheckpoint, type WorkspaceCheckpoint } from "./workspace-checkpoint";
@@ -9,7 +10,7 @@ export const Project=z.object({
 });
 export type Project=z.infer<typeof Project>;
 export const DEFAULT_PROJECT="383e2d17-441d-4481-be20-b02728b8da93";
-export const projectKey="campus-lumen.projects.v1";
+export const projectKey=accountKey("campus-lumen.projects.v1");
 export const makeProject=(name="我的研究",id=crypto.randomUUID() as string):Project=>
   ({name,id,background:"",preferences:"",useForChat:false,keepHistory:true,interests:[]});
 export function profileText(p:Project) {
@@ -29,7 +30,7 @@ const saved=z.object({
   artifactId:z.uuid().optional(),draft:Brief.optional(),investigation:Investigation.optional(),
 });
 export type Task=Omit<z.infer<typeof saved>,"checkpoint">&{checkpoint:WorkspaceCheckpoint};
-export const taskKey=(id:string)=>"campus-lumen.task.v1."+id;
+export const taskKey=(id:string)=>accountKey("campus-lumen.task.v1")+"."+id;
 export function loadTasks(store:Storage,projectId:string) {
   const tasks:Task[]=[];
   for (let i=0;i<store.length;i++) {
@@ -61,5 +62,5 @@ export function chatContext(messages:Turn[],input:string,project:Project,conditi
 }
 
 export function localKey(key:string,project:string) {
-  return project===DEFAULT_PROJECT?key:key+"."+project;
+  return accountKey(project===DEFAULT_PROJECT?key:key+"."+project);
 }

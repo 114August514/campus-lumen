@@ -1,3 +1,5 @@
+import {TrialControls} from "./TrialControls";
+import {inTrial,apiFetch} from "./session";
 import {SourceLookup} from "./SourceLookup";
 import {InterestFeed} from "./InterestFeed";
 import {ProjectFiles} from "./ProjectFiles";
@@ -127,7 +129,7 @@ function Workspace({projects}: {projects:Projects}) {
   const [fileQuery,setFileQuery]=useState<string|null>(null);
   useEffect(()=>{
     const ctl=new AbortController();
-    void fetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
+    void apiFetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
       if(ctl.signal.aborted)return;
       setAccess({sources:data.sourceAccess===true,personal:data.personalAccess===true,render:data.renderAvailable===true});
       setCampusAvailable(data.campusAvailable===true);
@@ -346,7 +348,7 @@ function Workspace({projects}: {projects:Projects}) {
     setSourcesVisible(false);
 
     try {
-      const response = await fetch("/api/search/discover", {
+      const response = await apiFetch("/api/search/discover", {
         method: "POST", signal: controller.signal,
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -432,7 +434,7 @@ function Workspace({projects}: {projects:Projects}) {
     activeBatch.current = controller;
     setBatchLoading(true); setBatchError("");
     try {
-      const response = await fetch("/api/sources/analyze-batch", {
+      const response = await apiFetch("/api/sources/analyze-batch", {
         method:"POST", signal:controller.signal,
         headers:{"content-type":"application/json"},
         body:JSON.stringify({sources:selected.map(source=>({
@@ -506,9 +508,10 @@ function Workspace({projects}: {projects:Projects}) {
               <MenuRounded fontSize="small"/>
             </IconButton>
             <BrandMark size={20}/>
-            <Typography component="span" sx={{fontWeight:600,fontSize:15}}>Campus Lumen</Typography>
+            <Typography component="span" sx={{fontWeight:600,fontSize:15,display:inTrial?{xs:"none",sm:"inline"}:"inline"}}>Campus Lumen</Typography>
           </>}
           <Box sx={{flex:1}}/>
+          {inTrial&&<TrialControls query={composer}/>}
           {!showPanel && <Button color="inherit" ref={trigger} aria-label="打开工作区" aria-expanded={sourcesVisible}
             size="small" onClick={()=>reveal(contextTab)} endIcon={<ViewSidebarOutlined/>}>工作区</Button>}
         </Box>
@@ -712,7 +715,7 @@ function Workspace({projects}: {projects:Projects}) {
           </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
             <Typography variant="body2">AI 查询扩展默认关闭。搜索前可修改检索词，选择是否附上已确认的条件。</Typography>
             <Typography variant="body2">勾选后，已确认的硬性条件和偏好会作为相关性上下文发送给 Exa。未确认的条件不会发送。</Typography>
-            <Typography variant="body2">同一任务的检索结果按网址合并。获取的公开快照保存在本机，笔记和成果只保存在当前浏览器。</Typography>
+            <Typography variant="body2">同一任务的检索结果按网址合并。获取的公开快照保存在当前资料库，笔记和成果只保存在当前浏览器。</Typography>
             <Box component="details">
               <Typography component="summary" variant="body2" sx={{color:"text.secondary"}}>查询扩展与配置</Typography>
               <Typography variant="body2" sx={{mt:1}}>现有测试没有证明稳定提升检索质量。可通过服务端 CAMPUS_LUMEN_SEARCH_PLANNER 开启。</Typography>

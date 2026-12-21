@@ -1,3 +1,4 @@
+import {apiFetch} from "./session";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography, useMediaQuery, IconButton, Tooltip, Menu, MenuItem } from "@mui/material";
 import type { SourceAnalysisResponse } from "./server/source-analysis";
@@ -107,7 +108,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
       if(selected.fileText)setSnapshot(selected.fileText);
       else setSnapshotError("此项目中已找不到原文件。已保存的摘录仍可阅读。");
     }else if (selected?.kind === "local") {
-      void fetch((selected.source.kind==="campus-local"?"/api/campus/versions/":"/api/sources/local/") + encodeURIComponent(selected.source.versionId), { signal: controller.signal })
+      void apiFetch((selected.source.kind==="campus-local"?"/api/campus/versions/":"/api/sources/local/") + encodeURIComponent(selected.source.versionId), { signal: controller.signal })
         .then(async response => {
           if (!response.ok) throw new Error();
           const data = await response.json() as { content: string };
@@ -131,7 +132,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
       const url = selected.kind === "local"
         ? "/api/sources/local/" + encodeURIComponent(selected.source.versionId) + "/analyze"
         : "/api/sources/analyze";
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         method: "POST", signal: controller.signal,
         headers: { "content-type": "application/json" },
         body: JSON.stringify(selected.kind === "search" ? {

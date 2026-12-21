@@ -1,3 +1,4 @@
+import {apiFetch,inTrial} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Alert,Autocomplete,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,Divider,
   FormControlLabel,LinearProgress,MenuItem,Stack,Tab,Tabs,TextField,Typography,useMediaQuery} from "@mui/material";
@@ -43,7 +44,7 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
     clear();setBusy(true);
     const ctl=new AbortController();active.current=ctl;
     try{
-      const res=await fetch("/api/channels/"+(privateMode?"personal":"public"),{
+      const res=await apiFetch("/api/channels/"+(privateMode?"personal":"public"),{
         method:"POST",signal:ctl.signal,cache:"no-store",credentials:"omit",
         headers:{"Content-Type":"application/json","X-Lumen-Intent":"reviewed"},
         body:JSON.stringify(privateMode?{approved:true,site:site.id,query:query.trim(),detail}:{approved:true,url:source!.url}),
@@ -90,9 +91,10 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
         </>}
         <Typography variant="body2" sx={{color:"text.secondary"}}>
           {privateMode?"使用本机工具，向"+site.name+"发起一次查询，最多显示 3 条。结果不入库、不发给模型，关闭后清空。平台可能要求登录或保留访问记录。":
-            source?.render?"用无登录浏览器读取本页可见正文，保存到本机资料库，不调用模型。":
-            "仅访问所选网页，正文快照保存到本机资料库，不调用模型。"}
+            source?.render?"用无登录浏览器读取本页可见正文，保存到当前资料库，不调用模型。":
+            "仅访问所选网页，正文快照保存到当前资料库，不调用模型。"}
         </Typography>
+        {inTrial&&<Typography variant="caption">公开网页的快照保存在当前账号的服务器资料库，每次获取扣 1 次额度。</Typography>}
         {busy&&<><LinearProgress/><Typography role="status" variant="body2">正在读取…</Typography></>}
         {error&&<Alert severity="warning">{error}</Alert>}
         {results&&<Stack spacing={1.5} divider={<Divider/>}>

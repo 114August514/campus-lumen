@@ -66,18 +66,19 @@ export class CampusProvider implements SearchProvider,ContentProvider {
   }
 }
 
-export function localCampus(project:string,root:string) {
-  const helper=fileURLToPath(new URL("../../scripts/know-local.py",import.meta.url));
+export function localCampus(project:string,root:string,storeDir=root+"/read-versions") {
+  const helper=fileURLToPath(new URL(project==="embedded"?"./scripts/know-local.py":"../../scripts/know-local.py",import.meta.url));
   return new CampusProvider(async (job,signal)=>{
     const abort=AbortSignal.any([AbortSignal.timeout(12_000),...(signal?[signal]:[])]);
-    const proc=Bun.spawn(["uv","run","--offline","--no-sync","--project",project,"python","-B",helper,root],{
+    const envArgs=project==="embedded"?["--no-project","--python",process.env.LUMEN_PYTHON??"python3"]:["--no-sync","--project",project];
+    const proc=Bun.spawn(["uv","run","--offline",...envArgs,"python","-B",helper,root],{
       stdin:new Blob([JSON.stringify(job)]),stdout:"pipe",stderr:"ignore",signal:abort,
       env:{PATH:process.env.PATH,HOME:process.env.HOME,PYTHONNOUSERSITE:"1",UV_NO_PROGRESS:"1"},
     });
     const [code,body]=await Promise.all([proc.exited,new Response(proc.stdout).text()]);
     if(code!==0)throw new Error("Local retrieval unavailable");
     return JSON.parse(body);
-  },new FileSourceStore(root+"/read-versions"));
+  },new FileSourceStore(storeDir));
 }
 
 // A deliberately separate snapshot store. No campus version is inserted into
@@ -155,16 +156,16 @@ export function campusRoutes(provider?:CampusProvider,researcher?:Researcher) {
           text:e.quote,references:[(i+1)+"."+(j+1)],
         })));
         const fallbackNote=processing==="model-timeout-fallback-local"
-          ? "外部模型请求超时（无法确认上游是否已接收），已回退至本机关键词摘录，请核对原文。"
+          ? "外部模型请求超时（无法确认上游是否已接收），已回退至关键词摘录，请核对原文。"
           : processing==="model-fallback-local"
-            ? "已尝试外部模型处理，失败后已回退至本机关键词摘录，请核对原文。"
+            ? "已尝试外部模型处理，失败后已回退至关键词摘录，请核对原文。"
             : "";
         result=Brief.parse({
           id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:input.data.query,
           reading:{format:"digest",campus:provenance,processing,answer:{passages,unanswered:documents.flatMap(d=>{
             if(!d.excerpts.length)return ["《"+d.title+"》未找到直接相关的原句，请核对原文。"];
             if(fallbackNote)return ["《"+d.title+"》"+fallbackNote];
-            if(d.coverage==="partial")return ["《"+d.title+"》仅在本机按关键词找到部分相关原句，请核对原文。"];
+            if(d.coverage==="partial")return ["《"+d.title+"》仅按关键词找到部分相关原句，请核对原文。"];
             return [];
           })}},
           requirements:[],note:"",turns:[],choices:documents.map(d=>({name:d.title,members:[{

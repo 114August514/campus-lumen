@@ -1,3 +1,4 @@
+import {apiFetch} from "./session";
 import {useEffect,useState} from "react";
 import {Box,Button,ListItemButton,Stack,Typography} from "@mui/material";
 import {CampusResult} from "./campus";
@@ -11,7 +12,7 @@ export function InterestFeed({topics,open,edit}:{topics:string[];open:(q:string)
       for(const topic of topics){
         if(active.signal.aborted)return;
         try{
-          const r=await fetch("/api/campus/search",{method:"POST",headers:{"content-type":"application/json"},
+          const r=await apiFetch("/api/campus/search",{method:"POST",headers:{"content-type":"application/json"},
             signal:active.signal,body:JSON.stringify({query:topic,limit:3})});
           const data=CampusResult.parse(await r.json());
           if(!active.signal.aborted)setMatches(prev=>[...prev,{topic,data}]);
@@ -39,6 +40,6 @@ export function InterestFeed({topics,open,edit}:{topics:string[];open:(q:string)
       </ListItemButton>;
     })}
     {matches.length<topics.length && <Typography role="status" variant="body2" sx={{mt:1,color:"text.secondary"}}>正在查找校内资料…</Typography>}
-    <Typography variant="caption" component="p" sx={{color:"text.secondary",mt:1}}>来自本机快照，最新安排请核对原站。</Typography>
+    <Typography variant="caption" component="p" sx={{color:"text.secondary",mt:1}}>来自校内快照，最新安排请核对原站。</Typography>
   </Box>;
 }

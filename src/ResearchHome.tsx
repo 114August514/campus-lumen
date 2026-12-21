@@ -1,3 +1,4 @@
+import {inTrial} from "./session";
 import TravelExploreOutlined from "@mui/icons-material/TravelExploreOutlined";
 import { TaskRows } from "./ProjectDialog";
 import type { Projects } from "./useProjects";
@@ -120,7 +121,7 @@ export function Composer({history,sharing,home,value,inputRef,onChange,onSubmit,
       </Stack>
     </Box>
     <Typography variant="caption" color="text.secondary" id="research-disclosure" component="p">
-      回车将问题{home?"":"和当前对话"}{sharing?"及已授权的背景和偏好":""}发给模型。{history?"对话保存在此浏览器。":"对话不自动保存。"}
+      {inTrial?"请勿提交隐私内容。":""}回车将问题{home?"":"和当前对话"}{sharing?"及已授权的背景和偏好":""}发给模型。{history?"对话保存在此浏览器。":"对话不自动保存。"}
     </Typography>
   </Box>;
 }

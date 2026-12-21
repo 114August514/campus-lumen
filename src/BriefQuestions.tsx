@@ -1,3 +1,4 @@
+import {apiFetch} from "./session";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, IconButton, Stack, TextField, Typography } from "@mui/material";
 import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
@@ -16,6 +17,9 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
   const asked=useRef(false);
   const tooLong=briefSize(contexts)>MAX_QUESTION_CHARS;
   const scopedTurns=scopedHistoryTurns(brief.turns,contexts);
+  const initial=brief.reading?.campus&&brief.reading.processing==="model-assisted"&&
+    contexts.length===brief.choices.length&&validAnswer(brief.reading.answer,contexts)
+    ? [{question:brief.goal,answer:brief.reading.answer}]:[];
   useEffect(()=>()=>active.current?.abort(),[]);
   useEffect(()=>{if(asked.current) end.current?.scrollIntoView({block:"nearest"});},[brief.turns.length,busy,error]);
   function cancel() {
@@ -24,7 +28,7 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
     setError("已停止等待回答，问题已保留。");
   }
   async function ask() {
-    const history=scopedTurns.slice(-4).map(t=>({
+    const history=[...initial,...scopedTurns].slice(-4).map(t=>({
       question:t.question,
       answer:(t.answer.passages.map(p=>p.text).join("；") || t.answer.unanswered.join("；")).slice(0,1800),
     })).filter(t=>t.answer);
@@ -36,11 +40,13 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
     setBusy(true);
     setError("");
     try {
-      const response=await fetch("/api/brief/ask",{method:"POST",headers:{"content-type":"application/json"},
-        signal:controller.signal,body:JSON.stringify(request.data)});
+      const payload=brief.reading?.campus?{briefId:brief.id,question:request.data.question,selected:contexts.map(c=>c.number),
+        useModel:true,history:history.slice(-2).map(t=>({question:t.question.slice(0,480),answer:t.answer.slice(0,720)}))}:request.data;
+      const response=await apiFetch(brief.reading?.campus?"/api/campus-question":"/api/brief/ask",{method:"POST",headers:{"content-type":"application/json"},
+        signal:controller.signal,body:JSON.stringify(payload)});
       if (!response.ok) {
-        const problem=await response.json().catch(()=>({})) as {code?:string};
-        throw new Error(response.status===422?"所选引文已无法核对，请重新获取资料或取消勾选该来源。":
+        const problem=await response.json().catch(()=>({})) as {code?:string;error?:string};
+        throw new Error(response.status===429?(problem.error||"请稍后重试。"):response.status===422?"所选引文已无法核对，请重新获取资料或取消勾选该来源。":
           response.status===503?"模型暂不可用。仍可阅读简报、查看原文和下载。":
           problem.code==="uncited"?"回答引用了未选资料，已拦截。请缩小问题范围后重试。":
           problem.code==="invalid-answer"?"回答结构不完整，请重试本次提问。":
@@ -81,7 +87,7 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
             disabled={!question.trim()||blocked}><ArrowUpwardRounded fontSize="small"/></IconButton></Box>}
       </Stack>
       <Typography variant="caption" component="p" sx={{color:"text.secondary",mt:1,textAlign:"center"}}>
-        发送本次问题{scopedTurns.length?"、同范围最近追问上下文":""}和 {contexts.length} 份资料的标题与引文，不发送笔记。
+        {brief.reading?.campus?"向 Qoder 发送":"发送"}本次问题{initial.length||scopedTurns.length?"、同范围最近对话":""}和 {contexts.length} 份资料的标题与引文，不发送笔记。
       </Typography>
     </Box>
   </>;

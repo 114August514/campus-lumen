@@ -1,3 +1,4 @@
+import {apiFetch} from "./session";
 import { useEffect, useRef, useState } from "react";
 import { IntentProposal, IntentRequest } from "./requirements";
 import type { RequirementCheckpoint } from "./workspace-checkpoint";
@@ -58,10 +59,11 @@ export function useRequirementWorkspace() {
     active.current=controller;
     setLoading(true);setError("");
     try {
-      const response=await fetch("/api/requirements/propose",{
+      const response=await apiFetch("/api/requirements/propose",{
         method:"POST",headers:{"content-type":"application/json"},
         body:JSON.stringify(parsed.data),signal:controller.signal,
       });
+      if(response.status===429)throw new Error((await response.json()).error||"额度不足或有任务正在运行。");
       if (!response.ok) throw new Error(response.status===503?"模型服务尚未配置，可手动添加条件。":"整理失败，请重试或手动添加。");
       const next=IntentProposal.parse(await response.json());
       if (next.suggestions.some(s=>s.requirement.origin!=="inferred"||s.requirement.importance!=="unresolved"))

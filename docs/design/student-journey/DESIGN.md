@@ -70,6 +70,8 @@ Keep manual sources in the rail. In the existing full-width small dialog,
 use a flat tab pair to separate public capture from ephemeral personal results.
 Use plain text for progress and reading scope.
 
+Use the rail for saved methods. Keep guided questions in the existing needs dialog. Show only the current question group and the editable summary.
+
 ## 7. Motion & Interaction
 
 Use a visible focus ring and respect reduced motion. Keep focus in modal

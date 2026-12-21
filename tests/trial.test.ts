@@ -1,0 +1,59 @@
+import {expect,test} from "bun:test";
+import {mkdtemp,writeFile,rm,mkdir} from "node:fs/promises";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {createHash} from "node:crypto";
+import {FileSourceStore} from "../src/server/source-store";
+import {createSourceVersionFromText} from "../src/acquisition";
+
+const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
+test("invited trial preserves account boundaries, shared budgets and free campus routes",async()=>{
+  const dir=await mkdtemp(join(tmpdir(),"lumen-test-"));
+  const server=Bun.serve({port:0,hostname:"127.0.0.1",fetch:()=>new Response("test")});
+  const port=server.port!;
+  await server.stop(true);
+  const fake=Bun.serve({port:0,hostname:"127.0.0.1",fetch:()=>Response.json({requestId:"fixture",results:[]})});
+  const url="http://127.0.0.1:"+port;
+  const base=new URL("../src/server/trial.ts",import.meta.url).pathname;
+  const creds=join(dir,"test");
+  await mkdir(creds);
+  await mkdir(join(dir,"web","assets"),{recursive:true});
+  for(const f of ["login.html","index.html"])await writeFile(join(dir,"web",f),"<html lang=\"zh-CN\"></html>");
+  const accounts=["a","b"];
+  await writeFile(join(creds,"members"),JSON.stringify(Object.fromEntries(accounts.map(u=>[u,hash(u+":fixture")]))));
+  await writeFile(join(creds,"search"),"fixture");
+  await writeFile(join(dir,"end"),String(Math.floor(Date.now()/1000)+600));
+  const proc=Bun.spawn([process.execPath,"--no-env-file",base],{cwd:dir,stderr:"inherit",stdout:"ignore",
+    env:{PATH:process.env.PATH,PORT:String(port),CREDENTIALS_DIRECTORY:creds,TRIAL_STOP_FILE:join(dir,"end"),
+      LUMEN_WEB_URL:fake.url.origin,CAMPUS_LUMEN_CAMPUS_STORE:dir,TRIAL_ASSETS:join(dir,"web")}});
+  const request=(path:string,cookie="",account="",body?:object)=>fetch(url+path,{headers:{
+    Origin:"https://127.0.0.1:"+port,"X-Forwarded-Proto":"https","X-Lumen-Shelf":"trial-"+account,Cookie:cookie,
+    "Content-Type":"application/json"},...(body?{method:"POST",body:JSON.stringify(body)}:{})});
+  try{
+    for(let i=0;i<80;i++){if(proc.exitCode!==null||await request("/api/health").catch(()=>null))break;await Bun.sleep(50)}
+    expect((await request("/api/health")).status).toBe(401);
+    const [a,b]=await Promise.all(accounts.map(async user=>{
+      const response=await request("/api/login","","",{username:user,password:"fixture"});
+      expect(response.status).toBe(200);
+      return response.headers.get("set-cookie")!.split(";")[0]!;
+    }));
+    expect((await request("/api/health",b,"a")).status).toBe(409);
+    expect((await request("/api/channels/personal",a,"a",{})).status).toBe(404);
+    const snap=createSourceVersionFromText({title:"fixture",url:"https://example.org/",kind:"public-discovery"},"sample");
+    await new FileSourceStore(join(dir,"workspace",hash("a"),"sources")).save(snap);
+    const path="/api/sources/local/"+snap.version.id;
+    expect((await request(path,a,"a")).status).toBe(200);
+    expect((await request(path,b,"b")).status).toBe(404);
+    for(let i=0;i<10;i++){
+      const response=await request("/api/web",a,"a",{query:"example",mode:"search"});
+      expect(response.status).toBe(200);
+    }
+    expect((await request("/api/web",a,"a",{query:"example",mode:"search"})).status).toBe(429);
+    expect((await (await request("/api/health",b,"b")).json()).remaining).toBe(10);
+    expect((await request("/api/campus/search",a,"a",{query:"a".repeat(302)})).status).toBe(400);
+    await request("/api/logout",a,"a",{});
+    expect((await request("/api/health",a,"a")).status).toBe(401);
+  }finally{
+    proc.kill();await proc.exited;await fake.stop(true);await rm(dir,{recursive:true,force:true});
+  }
+},15000);
