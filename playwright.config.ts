@@ -25,7 +25,7 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
-      command: "bun run dev -- --host 127.0.0.1",
+      command: "bunx --no-install vite build && bunx --no-install vite preview --host 127.0.0.1 --port 5173 --strictPort",
       url: "http://127.0.0.1:5173",
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,

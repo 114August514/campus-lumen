@@ -1,3 +1,4 @@
+import {apiFetch} from "./session";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Checkbox, LinearProgress, Stack, TextField, Typography } from "@mui/material";
 import SearchRounded from "@mui/icons-material/SearchRounded";
@@ -19,7 +20,7 @@ export function AuthorControls({brief,update}:{brief:Brief;update:BriefWorkspace
     active.current=controller;
     setBusy(true);setError("");
     try {
-      const response=await fetch("/api/brief/synthesize",{method:"POST",headers:{"content-type":"application/json"},
+      const response=await apiFetch("/api/brief/synthesize",{method:"POST",headers:{"content-type":"application/json"},
         body:JSON.stringify(request.data),signal:controller.signal});
       if (!response.ok) {
         const problem=await response.json().catch(()=>({})) as {code?:string};

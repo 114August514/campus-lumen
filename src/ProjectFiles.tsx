@@ -1,3 +1,4 @@
+import {apiFetch} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,IconButton,LinearProgress,
   Stack,TextField,Tooltip,Typography,useMediaQuery} from "@mui/material";
@@ -38,7 +39,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
     if(file.size>10*1024*1024){setError("文件超过 10 MB。");return;}
     void run("正在本机解析文件",async signal=>{
       const body=new FormData();body.set("file",file);
-      const r=await fetch("/api/files/parse",{method:"POST",signal,body});
+      const r=await apiFetch("/api/files/parse",{method:"POST",signal,body});
       if(!r.ok)throw new Error();
       const item=ProjectFile.parse(await r.json());
       signal.throwIfAborted();
@@ -55,7 +56,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
     const selected=files.filter(f=>ids.includes(f.versionId));
     const useModel=modelAvailable && allowModel;
     void run(useModel?"正在用模型解读所选文件":"正在本机查找所选文件",async signal=>{
-      const r=await fetch("/api/files/read",{method:"POST",signal,headers:{"content-type":"application/json"},
+      const r=await apiFetch("/api/files/read",{method:"POST",signal,headers:{"content-type":"application/json"},
         body:JSON.stringify({files:selected,question,...(useModel?{useModel:true}:{})})});
       if(!r.ok)throw new Error();
       const result=Brief.parse(await r.json());

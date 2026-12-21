@@ -1,3 +1,4 @@
+import {apiFetch} from "./session";
 import { SourceRows } from "./SourceAnalysis";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery } from "@mui/material";
@@ -38,7 +39,7 @@ export function useComparison() {
     const controller = new AbortController(); listRequest.current = controller;
     setRefreshing(true); setError("");
     try {
-      const response = await fetch("/api/comparison/sources", {signal: controller.signal});
+      const response = await apiFetch("/api/comparison/sources", {signal: controller.signal});
       if (!response.ok) throw new Error();
       const data = ComparisonSources.parse(await response.json());
       if (!controller.signal.aborted) {
@@ -75,7 +76,7 @@ export function useComparison() {
       while (!controller.signal.aborted && queue.length) {
         const source = queue.shift()!;
         try {
-          const response = await fetch("/api/comparison/assess", {
+          const response = await apiFetch("/api/comparison/assess", {
             method: "POST", headers: {"content-type":"application/json"}, signal: controller.signal,
             body: JSON.stringify({ versionId: source.versionId, requirements }),
           });

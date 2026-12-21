@@ -245,3 +245,16 @@ Use the existing Material dialog shell and list spacing. Keep the recipient, rea
 scope and save behavior beside the action. Keyboard and touch tests must verify
 no retrieval on opening, no stale personal result after closing and no clipping.
 These are official walkthroughs and current local components, not signed-in Google captures.
+
+## Integrated trial and reusable methods
+
+| Reference | Evidence | Keep | Adapt | Exclude |
+| --- | --- | --- | --- | --- |
+| Existing deployed login and verification screens | Observed in the trial build | Google Account style, separate invitation and code steps | Return to the shared V2 workspace and isolate account storage | Any Google identity claim |
+| [Gemini Gems](https://support.google.com/gemini/answer/15146780) | Official help | Named, editable instructions | A project method with a fresh problem each time | Sharing, automatic access to old files |
+| [Guided learning](https://support.google.com/gemini/answer/16448384) | Official help | Progressive questioning | Optional questions with skip and editable review | Lessons, grading and required interviews |
+| [Research plans](https://support.google.com/gemini/answer/15719111) | Official help | Review before running | New query and budget approval on every use | Reusing prior grants |
+
+Reuse the measured sidebar, compact Material dialog and full-screen phone variant.
+Check sign-out, an empty account, a reused method with a new topic, skipped
+questions, and an independently preserved first result.

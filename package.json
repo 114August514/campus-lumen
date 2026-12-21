@@ -12,6 +12,7 @@
     "experiment:model-runtime": "bun experiments/model-runtime/run.ts",
     "experiment:extract-captures": "bun experiments/model-runtime/extract-captures.ts",
     "dev": "vite",
+    "build:trial": "bun run typecheck && vite build --outDir data/private/trial-build/public && bun build src/server/trial.ts --target=bun --outfile=data/private/trial-build/guest.js",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:e2e": "playwright test",

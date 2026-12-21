@@ -1,3 +1,4 @@
+import {apiFetch,inTrial} from "./session";
 import {useEffect, useRef, useState} from "react";
 import {Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControlLabel, LinearProgress, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
@@ -15,7 +16,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
   const [results,setResults]=useState<CampusResult>();
   const [searched,setSearched]=useState("");
   const [selected,setSelected]=useState<string[]>([]);
-  const [allowModel,setAllowModel]=useState(()=>{try{return localStorage.getItem(CAMPUS_MODEL_KEY)==="1";}catch{return false;}});
+  const [allowModel,setAllowModel]=useState(()=>{if(inTrial)return false;try{return localStorage.getItem(CAMPUS_MODEL_KEY)==="1";}catch{return false;}});
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(false);
   const active=useRef<AbortController|null>(null);
@@ -26,8 +27,9 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
     active.current=ctl;
     setLoading(true);setError("");
     try {
-      const r=await fetch("/api/campus/"+endpoint,{method:"POST",headers:{"content-type":"application/json"},
+      const r=await apiFetch("/api/campus/"+endpoint,{method:"POST",headers:{"content-type":"application/json"},
         body:JSON.stringify(body),signal:ctl.signal});
+      if(r.status===429)throw new Error("已达到请求或额度上限，仍可使用校内摘录。");
       if(!r.ok)throw new Error(r.status===409?"公开资料版本已变化，请重新搜索。":"暂时无法读取校内资料，请重试。");
       const raw=await r.json();
       if (!ctl.signal.aborted) success(raw);
@@ -48,6 +50,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
   },[initial]);
   function toggleModel(checked:boolean) {
     setAllowModel(checked);
+    if(inTrial)return;
     try{if(checked)localStorage.setItem(CAMPUS_MODEL_KEY,"1");else localStorage.removeItem(CAMPUS_MODEL_KEY);}catch{}
   }
   function read(urls:string[],preview=false) {
@@ -79,16 +82,16 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
         </Box>
         <Typography component="p" variant="caption" sx={{color:"text.secondary"}}>
           {results && results.allowExternalModel!==true
-            ? `USTC-Know 本机快照 · ${results.count} 份公开资料。当前历史校内语料仅获本机检索授权，检索与原文摘录均在本机完成，不发给外部模型。`
+            ? `USTC-Know 校内快照 · ${results.count} 份公开资料。${inTrial?'服务器检索与摘录':'当前历史校内语料仅获本机检索授权'}，不发给外部模型。`
             : modelAvailable && results?.allowExternalModel===true
-              ? `USTC-Know 本机快照 · ${results.count} 份公开资料。检索与默认摘录均在本机完成；勾选下方授权后，可用已配置模型整理回答并定位原文。`
-              : `USTC-Know 本机快照${results?" · "+results.count+" 份公开资料":""}。检索与原文摘录均在本机完成，不发给外部模型。`}
+              ? `USTC-Know 校内快照 · ${results.count} 份公开资料。检索与默认摘录均在资料库内完成；勾选下方授权后，可用已配置模型整理回答并定位原文。`
+              : `USTC-Know 校内快照${results?" · "+results.count+" 份公开资料":""}。检索与原文摘录均在资料库内完成，不发给外部模型。`}
         </Typography>
         {modelAvailable && results?.allowExternalModel===true && <FormControlLabel sx={{m:0,alignItems:"flex-start"}}
           control={<Checkbox size="small" sx={{p:0.5,mt:"-2px"}} checked={allowModel} disabled={loading}
             onChange={e=>toggleModel(e.target.checked)}/>}
           label={<Typography variant="caption" color="text.secondary" sx={{display:"block"}}>
-            允许将所选校内公开快照（每份前 16,000 字）发给已配置模型整理回答，并记住偏好
+            {inTrial?"允许将问题和所选校内公开资料（每份前 16,000 字符）发给 Qoder 解读":"允许将所选校内公开快照（每份前 16,000 字）发给已配置模型整理回答，并记住偏好"}
           </Typography>}/>}
         {error && <Alert severity="warning">{error}</Alert>}
         {loading && <LinearProgress aria-label="正在读取本机索引"/>}
@@ -100,7 +103,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
             </Typography>
             <Typography variant="caption" color="text.secondary">已选 {selected.length} / 4</Typography>
           </Stack>
-          {!results.total && <Typography variant="body2">本机快照中没有匹配项。可缩短关键词，或到学校官网核对。</Typography>}
+          {!results.total && <Typography variant="body2">校内快照中没有匹配项。可缩短关键词，或到学校官网核对。</Typography>}
           {results.results.length>0 && <SelectableDocumentList maxHeight={mobile?"none":"min(48vh,420px)"}>
             {results.results.map(r=>{
               const checked=selected.includes(r.url);

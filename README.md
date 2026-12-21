@@ -2,7 +2,26 @@
 
 Campus Lumen 是面向大学生的通用智能信息工作台，帮助用户获取、整理、筛选、研究和比较资料，核对证据并自主决策。中科大学生是最初的服务对象。暑研、实习、竞赛、交流和政策查询均是验证场景。项目独立开发，与学校官方服务无隶属关系。
 
-Campus Lumen is an independent local-development workspace. Its [interaction and brand contract](docs/design/student-journey/design-contract.md) covers the question surface, source selection and cited reader. It is not a multi-user deployment.
+Campus Lumen is an independent local-development workspace. Its [interaction and brand contract](docs/design/student-journey/design-contract.md) covers the question surface, source selection and cited reader. The local server is single-user. The separate invited trial uses the same workspace with its own authentication boundary.
+
+## Invited trial build
+
+`bun run build:trial` creates the application entry and browser assets under
+`data/private/trial-build`. The supervised trial also needs the approved campus
+catalog, its existing reader dependencies and scripts/trial-mail.py in the release
+scripts directory. Keep the registration and quota databases in the separate
+private state directory. Never serve the build directory as a static root.
+The reverse proxy must enforce the approved host and HTTPS, replace forwarded
+headers, and allow up to 256 KiB for research checkpoints. The application binds
+to loopback only. Configure TRIAL_STOP_FILE, CAMPUS_LUMEN_CAMPUS_STORE and
+service-managed credentials (members, search, optional trial-model and outbound).
+LUMEN_RENDER_SOCKET optionally enables two fixed public Vlab pages. Personal
+channels, local documents and local account tools stay off the public server.
+Each account has its own public captures and browser namespace. Browser storage
+is not a secure vault on shared devices. Use a private window and download important
+results before leaving. Search, question and analysis actions share 10 daily and
+70 trial units. Research consumes the approved remaining rounds, minimum one.
+Basic campus searches and local excerpts do not use the external budget.
 
 ## 校外公开网址索引
 

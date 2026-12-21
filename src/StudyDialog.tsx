@@ -1,3 +1,4 @@
+import {apiFetch} from "./session";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, LinearProgress, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery } from "@mui/material";
@@ -40,7 +41,7 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
     setBusy(true);
     setError("");
     try {
-      const response=await fetch("/api/brief/read",{method:"POST",headers:{"content-type":"application/json"},
+      const response=await apiFetch("/api/brief/read",{method:"POST",headers:{"content-type":"application/json"},
         body:JSON.stringify(request.data),signal:controller.signal});
       if (!response.ok) {
         const problem=await response.json().catch(()=>({})) as {code?:string};

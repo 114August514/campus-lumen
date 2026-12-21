@@ -1,3 +1,4 @@
+import {apiFetch} from "./session";
 import { useEffect, useRef, useState } from "react";
 import type { Requirement } from "./domain";
 import { mentionKey, type OpportunityCheckpoint } from "./opportunities";
@@ -84,7 +85,7 @@ export function useOpportunityAssessment(value?: OpportunityCheckpoint) {
         try {
           const request=OpportunityAssessmentRequest.parse({target:targetFor(member,checkpoint),
             requirements:prior ? retryConditions(prior) : requirements});
-          const response=await fetch("/api/opportunities/assess",{
+          const response=await apiFetch("/api/opportunities/assess",{
             method:"POST",headers:{"content-type":"application/json"},signal:controller.signal,body:JSON.stringify(request),
           });
           if (!response.ok) {

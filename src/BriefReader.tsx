@@ -1,3 +1,4 @@
+import {inTrial} from "./session";
 import { Citations, DecisionTable } from "./DecisionTable";
 import { AuthorControls, DecisionContent } from "./BriefAuthor";
 import { useMemo, useState } from "react";
@@ -219,8 +220,9 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
     }
   }
   const close=()=>w.setOpen(false);
+  const localOnly=!!brief.reading?.files||!!brief.reading?.campus&&!(inTrial&&brief.reading.processing==="model-assisted");
   return <Dialog fullScreen open onClose={close} aria-labelledby="brief-heading">
-    <BriefLayout local={!!(brief.reading?.campus||brief.reading?.files)} reading={!!brief.reading} wide={wide} pane={pane} setPane={setPane} toolbar={<>
+    <BriefLayout local={localOnly} reading={!!brief.reading} wide={wide} pane={pane} setPane={setPane} toolbar={<>
       <Stack direction="row" sx={{alignItems:"center",gap:{xs:0.25,sm:1}}}>
         <Tooltip title="返回任务"><IconButton aria-label="返回任务" onClick={close}><ArrowBackRounded fontSize="small"/></IconButton></Tooltip>
         <Typography id="brief-heading" variant="subtitle1" component="h2" sx={{flex:1}}>{briefType(brief)}</Typography>
@@ -235,12 +237,12 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
       </Stack>
       {w.error && <Alert severity="warning">{w.error}</Alert>}
     </>} panels={{
-      sources:<Sources local={!!(brief.reading?.campus||brief.reading?.files)} sources={sources} selected={selected} onOpen={onOpen}
+      sources:<Sources local={localOnly} sources={sources} selected={selected} onOpen={onOpen}
         toggle={n=>setSelected(old=>old.includes(n)?old.filter(i=>i!==n):[...old,n])}/>,
       brief:<Reading brief={brief} sources={sources} update={w.update} onOpen={onOpen} wide={wide}
         toggle={()=>{setPane("brief");setWide(!wide);}} locate={locate}
         search={query=>{close();onSearch(query);}}/>,
-      questions:(brief.reading?.campus||brief.reading?.files)?<Box sx={{pt:2,pb:4}}>
+      questions:localOnly?<Box sx={{pt:2,pb:4}}>
         <Button variant="outlined" color="inherit" onClick={()=>{close();onAdjust();}}>{brief.reading?.files?"继续查找项目文件":"继续检索校内资料"}</Button>
       </Box>:<BriefQuestions brief={brief} contexts={contexts} onQuote={locate}
         onAppend={w.appendTurn}/>,

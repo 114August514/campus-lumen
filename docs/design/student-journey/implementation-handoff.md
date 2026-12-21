@@ -56,3 +56,7 @@ Check the original citations after saving and reopening a six-source report.
 For #54 retain the CampusDialog/ProjectFiles geometry, mobile full-screen mode,
 fixed footer and keyboard focus return. Verify the public and personal actions
 use different labels and that neither pre-fills personal content.
+
+For #58 and #57 keep the trial login standalone and the workspace shared. Verify
+account switches, mobile quota controls, a method run from a fresh conversation,
+and a route back to direct study without answering follow-up questions.

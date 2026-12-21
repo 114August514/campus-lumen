@@ -1,3 +1,4 @@
+import {apiFetch} from "./session";
 import { useOpportunityAssessment } from "./useOpportunityAssessment";
 import type { AssessmentWorkspace } from "./opportunity-assessment";
 import { useEffect, useRef, useState } from "react";
@@ -45,7 +46,7 @@ export function useOpportunityResolution() {
     setError("");
     setOpen(true);
     try {
-      const response = await fetch("/api/opportunities/resolve",{
+      const response = await apiFetch("/api/opportunities/resolve",{
         method:"POST", headers:{"content-type":"application/json"}, signal:controller.signal,
         body:JSON.stringify({versionIds, cursor}),
       });
