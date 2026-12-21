@@ -140,7 +140,7 @@ export function DeepResearch({links,onAccess,requirements:w,initial,save,onReady
       </>}
     </Stack>
     {draft && <Dialog open fullScreen={compact} fullWidth maxWidth="sm" onClose={()=>setDraft(undefined)} aria-labelledby="deep-heading">
-      <DialogTitle id="deep-heading">{state?"继续深度研究":"核对研究计划"}</DialogTitle>
+      <DialogTitle id="deep-heading">{state?"继续深度研究":"确认调研方案"}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2} sx={{pt:1}}>
           <TextField label="研究目标与背景（发给模型）" size="small" value={draft.plan.goal} multiline maxRows={5}
