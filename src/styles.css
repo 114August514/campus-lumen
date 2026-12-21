@@ -42,9 +42,6 @@ img.brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
 .rail .project-name { margin-bottom: 8px; }
 .rail-history { margin-top: 12px; border-top: 1px solid var(--rule); padding-top: 12px; }
 .rail-history .MuiStack-root .MuiListItemButton-root { margin-block: 0; min-height: 36px; padding-block: 6px; }
-.rail .rail-footer { display: flex; gap: 4px; }
-.rail .rail-footer .MuiListItemButton-root { gap: 8px; color: var(--secondary); }
-.rail-footer .MuiListItemButton-root:last-child { justify-content: flex-end; }
 .rail .project-name svg { color: var(--secondary); }
 .rail .MuiListItemButton-root {
   min-width: 0;

@@ -75,7 +75,7 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
       </List>
     </Box>}
     <Box sx={{flex:1,minHeight:24}}/>
-    <List disablePadding className="rail-footer">
+    <List disablePadding>
       <ListItemButton onClick={()=>onNavigate("help")}><ListItemIcon><HelpOutlineRounded/></ListItemIcon>使用帮助</ListItemButton>
       <ListItemButton onClick={()=>onNavigate("settings")}><ListItemIcon><SettingsOutlined/></ListItemIcon>设置</ListItemButton>
     </List>
