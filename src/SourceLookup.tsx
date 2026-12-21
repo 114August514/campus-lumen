@@ -3,13 +3,14 @@ import {apiFetch,inTrial} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Alert,Autocomplete,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,Divider,
   FormControlLabel,LinearProgress,MenuItem,Stack,Tab,Tabs,TextField,Typography,useMediaQuery} from "@mui/material";
-import {directPages,personalResults,personalSiteFor,personalSites,type PersonalResults} from "./channels";
+import {directPages,PERSONAL_MODEL_LIMIT,personalResults,personalSiteFor,personalSites,type PersonalResults} from "./channels";
 import type {SelectedSource} from "./SourceAnalysis";
 import {ReadingDraft} from "./research";
 import {CandidateSource} from "./comparison";
 
 function message(code:string){
   switch(code){
+    case "EXPIRED":return "查询已过期，请重新搜索。";
     case "NEED_LOGIN":return "请先在本机 Agent Reach 登录该平台，再自行发起查询。";
     case "NEED_SETUP":return "本机工具尚未就绪，请检查 Agent Reach 专用浏览器。";
     case "RATE_LIMITED":case "PLATFORM_BLOCKED":return "平台限制了这次访问，已停止。";
@@ -17,6 +18,29 @@ function message(code:string){
     case "TIMEOUT":return "本次查询超时，已停止等待。";
     default:return "未读到内容，请检查登录和访问权限。";
   }
+}
+
+const headers={"Content-Type":"application/json","X-Lumen-Intent":"reviewed"};
+
+function ranges(text:string){
+  const parts:string[]=[];
+  for(let start=0;start<text.length;){
+    let end=Math.min(start+PERSONAL_MODEL_LIMIT,text.length);
+    if(end<text.length && /[\uDC00-\uDFFF]/.test(text[end]!))end--;
+    parts.push(text.slice(start,end));
+    start=end;
+  }
+  return parts;
+}
+
+function PersonalText({text}:{text:string}){
+  const [expanded,setExpanded]=useState(false);
+  const long=text.length>360||text.split("\n").length>6;
+  return <>
+    <Typography variant="body2" sx={{whiteSpace:"pre-wrap",mt:1,overflowWrap:"anywhere",
+      ...(!expanded&&long?{display:"-webkit-box",WebkitLineClamp:6,WebkitBoxOrient:"vertical",overflow:"hidden"}:{})}}>{text}</Typography>
+    {long&&<Button size="small" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?"收起":"展开全部"}</Button>}
+  </>;
 }
 
 export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
@@ -30,22 +54,32 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
   const [source,setSource]=useState<typeof directPages[number]|null>(null);
   const [site,setSite]=useState(personalSites[0]!);
   const [query,setQuery]=useState("");
-  const [detail,setDetail]=useState(false);
+  const session=useRef<{site:string;session:string}|null>(null);
+  function release(){
+    const scope=session.current;
+    session.current=null;
+    if(scope)void apiFetch("/api/channels/personal/close",{method:"POST",headers,keepalive:true,
+      credentials:"omit",body:JSON.stringify(scope)}).catch(()=>{});
+  }
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const [review,setReview]=useState<{id:string;original:string}>();
+  const [review,setReview]=useState<{id:string;original:string;parts:string[];part:number}>();
   const [excerpt,setExcerpt]=useState("");
   const [question,setQuestion]=useState("");
   const [permitted,setPermitted]=useState(false);
-  const [answer,setAnswer]=useState<ReturnType<typeof ReadingDraft.parse>>();
+  const [answers,setAnswers]=useState<Record<string,ReturnType<typeof ReadingDraft.parse>>>({});
   const [results,setResults]=useState<PersonalResults>();
   const active=useRef<AbortController|null>(null);
-  useEffect(()=>()=>active.current?.abort(),[]);
+  useEffect(()=>{
+    const dispose=()=>{active.current?.abort();release();};
+    window.addEventListener("pagehide",dispose);
+    return ()=>{window.removeEventListener("pagehide",dispose);dispose();};
+  },[]);
   function clear(){
-    setGated(null);setLogin("check");setResults(undefined);setError("");setAnswer(undefined);setReview(undefined);setQuestion("");setExcerpt("");setPermitted(false);
+    release();setGated(null);setLogin("check");setResults(undefined);setError("");setAnswers({});setReview(undefined);setQuestion("");setExcerpt("");setPermitted(false);
   }
   function reset(){
-    clear();setAddress("");setDetail(false);setQuery("");setSource(null);
+    clear();setAddress("");setQuery("");setSource(null);
   }
   function close(){active.current?.abort();onClose()}
   const url=source?.url??(links?publicLink(address):undefined);
@@ -57,7 +91,7 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
     setBusy(true);setError("");
     try{
       const r=await apiFetch("/api/channels/personal",{method:"POST",signal:ctl.signal,credentials:"omit",cache:"no-store",
-        headers:{"Content-Type":"application/json","X-Lumen-Intent":"reviewed"},
+        headers,
         body:JSON.stringify({site:adapter.id,approved:true,url:gated,detail:true,login:login==="required"})});
       const data=await r.json();
       if(ctl.signal.aborted)return;
@@ -66,7 +100,7 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
       if(data.opened){setLogin("opened");return;}
       const output=personalResults.parse(data);
       if(output.site!==adapter.id||output.items[0]?.url!==gated)throw Error();
-      setSite(adapter);setDetail(true);setResults(output);setGated(null);
+      setSite(adapter);setResults(output);setGated(null);
     }catch{if(!ctl.signal.aborted){setLogin("check");setError("当前渠道未能读取此链接。");}}
     finally{if(!ctl.signal.aborted)setBusy(false);}
   }
@@ -76,15 +110,20 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
     window.addEventListener("focus",resumeOnReturn,{once:true});
     return ()=>window.removeEventListener("focus",resumeOnReturn);
   },[login,busy,gated]);
-  async function run(){
+  async function run(action?:"more"|"read",itemId?:string){
     if(!valid||busy)return;
-    clear();setBusy(true);
+    if(!action){
+      clear();
+      if(privateMode)session.current={session:crypto.randomUUID(),site:site.id};
+    }
+    if(privateMode&&!session.current)return;
+    setBusy(true);setError("");
     const ctl=new AbortController();active.current=ctl;
     try{
       const res=await apiFetch("/api/channels/"+(privateMode?"personal":"public"),{
         method:"POST",signal:ctl.signal,cache:"no-store",credentials:"omit",
-        headers:{"Content-Type":"application/json","X-Lumen-Intent":"reviewed"},
-        body:JSON.stringify(privateMode?{approved:true,site:site.id,query:query.trim(),detail}:{approved:true,url}),
+        headers,
+        body:JSON.stringify(privateMode?{approved:true,...session.current,...(action?{action,itemId}:{query:query.trim()})}:{approved:true,url}),
       });
       const data=await res.json();
       if(ctl.signal.aborted)return;
@@ -93,7 +132,15 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
       if(privateMode){
         const output=personalResults.parse(data);
         if(output.site!==site.id)throw new Error();
-        setResults(output);
+        if(action==="more"&&results){
+          setResults({...output,items:[...results.items,...output.items]});
+        }else if(action==="read"&&results){
+          const item=output.items[0];
+          if(!item||item.itemId!==itemId||!results.items.some(r=>r.itemId===itemId&&r.url===item.url))throw Error();
+          setResults({...results,items:results.items.map(r=>r.itemId===itemId?
+            {...r,...item,title:r.title,date:item.date||r.date}:r)});
+          if(!item.excerpt)setError("未读到更多内容，可访问原站。");
+        }else setResults(output);
       }else{
         const saved=CandidateSource.parse(data);
         if(saved.url!==url)throw new Error();
@@ -109,12 +156,15 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
     try{
       const response=await apiFetch("/api/channels/personal/analyze",{
         method:"POST",signal:ctl.signal,cache:"no-store",credentials:"omit",
-        headers:{"Content-Type":"application/json","X-Lumen-Intent":"reviewed"},
+        headers,
         body:JSON.stringify({reviewId:review.id,original:review.original,excerpt,question,useModel:true,permissionConfirmed:true}),
       });
       if(!response.ok)throw new Error();
-      const value=ReadingDraft.parse(await response.json());
-      if(!ctl.signal.aborted)setAnswer(value);
+      const {reviewId,...draft}=await response.json();
+      const value=ReadingDraft.parse(draft);
+      if(ctl.signal.aborted)return;
+      setAnswers(old=>({...old,[reviewId??review.id]:value}));
+      if(reviewId)setResults(old=>old&&({...old,items:old.items.map(i=>i.reviewId===review.id?{...i,reviewId}:i)}));
     }catch{if(!ctl.signal.aborted)setError("未获得可核对的回答。请重新查询后再授权。");}
     finally{if(!ctl.signal.aborted)setBusy(false);}
   }
@@ -140,8 +190,6 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
           </TextField>
           <TextField size="small" label="站内检索词" value={query} disabled={busy} autoComplete="off"
             slotProps={{htmlInput:{maxLength:120}}} onChange={e=>{clear();setQuery(e.target.value)}}/>
-          {site.detail&&<FormControlLabel label={"同时读取首条"+site.detail+"（最多 2,400 字符）"}
-            control={<Checkbox checked={detail} disabled={busy} onChange={e=>{clear();setDetail(e.target.checked)}}/>}/>}
         </>}
         {gated&&<Box>
           <Typography variant="body2">{adapter?login==="check"?"此页需要账号，可授权本机工具读取这一页。":login==="required"?"请先登录该平台。":"登录后回到这里继续。":"此页需要登录，请到原站查看。"}</Typography>
@@ -150,7 +198,7 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
           <Button onClick={close}>跳过此来源</Button>
         </Box>}
         {privateMode&&!gated&&!results&&<Typography variant="body2" sx={{color:"text.secondary"}}>
-          最多显示 3 条，关闭后清空。发送给模型前会请你确认。
+          {site.detail?`先查看列表，点选后读取${site.detail}。发送给模型前会另行确认。`:"仅查询列表，详情请到原站查看。"}关闭后清空。
         </Typography>}
         {busy&&<><LinearProgress/><Typography role="status" variant="body2">正在读取…</Typography></>}
         {error&&<Alert severity="warning">{error}</Alert>}
@@ -158,16 +206,25 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
           <Typography variant="caption" sx={{color:"text.secondary"}} role="status">
             {results.items.length?site.name+" · "+new Date(results.checkedAt).toLocaleString("zh-CN")+" 查询 · 线索待核实":"未取得可展示的结果。"}
           </Typography>
-          {results.items.map((item,i)=><Box key={i}>
+          {results.items.map((item,i)=>{
+            const answer=item.reviewId?answers[item.reviewId]:undefined;
+            return <Box key={item.itemId??i} sx={{overflowWrap:"anywhere"}}>
             <Typography variant="subtitle2">{item.title}</Typography>
             <Typography variant="caption" sx={{color:"text.secondary"}}>
-              {item.date||"发布时间未知"} · {item.excerpt?site.detail+"摘录":"仅列表"}
+              {item.date||"发布时间未知"}{item.excerpt?" · "+site.detail:item.itemId?"":" · 仅列表"}
             </Typography>
-            {item.excerpt&&<Typography variant="body2" sx={{whiteSpace:"pre-wrap",mt:1}}>{item.excerpt}</Typography>}
-            {i===0&&detail&&!item.excerpt&&<Typography variant="body2">{item.error?message(item.error):"未取得首条详情。"}</Typography>}
+            {item.summary&&!item.excerpt&&<Box component="details">
+              <Typography component="summary" variant="body2">查看列表摘要</Typography>
+              <Typography variant="body2" sx={{whiteSpace:"pre-wrap"}}>{item.summary}</Typography>
+            </Box>}
+            {item.excerpt&&<PersonalText text={item.excerpt}/>}
+            {item.itemId&&!item.excerpt&&<Button size="small" disabled={busy} onClick={()=>run("read",item.itemId)}>
+              读取{site.detail}
+            </Button>}
             {item.url&&<Button size="small" href={item.url} target="_blank" rel="noreferrer noopener">访问原站</Button>}
-            {item.reviewId&&item.excerpt&&!answer&&!error&&<Button size="small" disabled={busy} onClick={()=>{
-              setReview({id:item.reviewId!,original:item.excerpt!});setExcerpt(item.excerpt!);setQuestion("");setPermitted(false);
+            {item.reviewId&&item.excerpt&&<Button size="small" disabled={busy} onClick={()=>{
+              const parts=ranges(item.excerpt!);
+              setReview({id:item.reviewId!,original:item.excerpt!,parts,part:0});setExcerpt(parts[0]!);setQuestion("");setPermitted(false);
             }}>分析这段摘录</Button>}
             {item.reviewId&&answer&&<Stack spacing={1}>
               {answer.passages.map((p,j)=><Box key={j}>
@@ -176,7 +233,10 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
               </Box>)}
               {answer.unanswered.map((q,j)=><Typography variant="body2" key={j}>{q}</Typography>)}
             </Stack>}
-          </Box>)}
+          </Box>})}
+          {privateMode&&(results.more==="page"||results.more==="expand"?
+            <Button disabled={busy} onClick={()=>run("more")}>{results.more==="page"?"加载更多":"扩大检索范围"}</Button>:
+            <Typography variant="caption" color="text.secondary">{results.more==="end"?"当前可读取的结果已显示。":"此平台暂不支持续查，可到原站继续查看。"}</Typography>)}
         </Stack>}
       </Stack>
     </DialogContent>
@@ -194,16 +254,21 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
       <Stack spacing={2} sx={{pt:1}}>
         <TextField label="问题" value={question} onChange={e=>{setQuestion(e.target.value);setPermitted(false);}}
           size="small" slotProps={{htmlInput:{maxLength:300}}}/>
+        {review.parts.length>1&&<TextField select size="small" label="选择分析范围"
+          value={review.part}
+          onChange={e=>{const part=Number(e.target.value);setReview({...review,part});setExcerpt(review.parts[part]!);setPermitted(false);}}>
+          {review.parts.map((part,i)=><MenuItem key={i} value={i}>第 {i+1} 段 · {part.length} 字符</MenuItem>)}
+        </TextField>}
         <TextField label="发给外部模型的摘录" multiline minRows={2} maxRows={6} value={excerpt}
-          onChange={e=>{setExcerpt(e.target.value);setPermitted(false);}} error={!review.original.includes(excerpt.trim())}
-          helperText="可删去首尾内容，只保留一段连续原文。模型只收到问题和这段文字。"/>
+          onChange={e=>{setExcerpt(e.target.value);setPermitted(false);}} error={!review.original.includes(excerpt.trim())||excerpt.trim().length>PERSONAL_MODEL_LIMIT}
+          helperText={excerpt.trim().length>PERSONAL_MODEL_LIMIT?`本次最多发送 ${PERSONAL_MODEL_LIMIT} 个字符，请缩短摘录。`:!review.original.includes(excerpt.trim())?"请保留一段连续原文。":`仅发送问题和所选 ${excerpt.trim().length} 个字符。${review.original.length>excerpt.trim().length?"其余内容不发送。":""}` }/>
         <FormControlLabel control={<Checkbox checked={permitted} onChange={e=>setPermitted(e.target.checked)}/>}
           label="我有权阅读和外发这段内容，且不含第三方隐私或登录信息"/>
       </Stack>
     </DialogContent>
     <DialogActions>
       <Button color="inherit" onClick={()=>setReview(undefined)}>取消</Button>
-      <Button variant="contained" disabled={!permitted||!excerpt.trim()||!review.original.includes(excerpt.trim())||question.trim().length<2}
+      <Button variant="contained" disabled={!permitted||excerpt.trim().length>PERSONAL_MODEL_LIMIT||!excerpt.trim()||!review.original.includes(excerpt.trim())||question.trim().length<2}
         onClick={analyze}>确认发送</Button>
     </DialogActions>
   </Dialog>}</>;

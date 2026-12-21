@@ -1,3 +1,5 @@
+import {spawn} from "node:child_process";
+import {createInterface} from "node:readline";
 import {readLinks,readViaVlab} from "./link-reader";
 import {PublicLink,type PublicReader} from "../public-link";
 import {createHash} from "node:crypto";
@@ -8,12 +10,12 @@ import {existsSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {capturePublicSource,createSourceVersionFromText,type FetchPage} from "../acquisition";
-import {directPages,personalAnalysis,personalLink,personalQuery,personalResults,personalSites,type PersonalQuery} from "../channels";
+import {directPages,personalAnalysis,personalLink,personalAction,closePersonal,personalResults,personalSites,type PersonalQuery} from "../channels";
 import {candidateSource} from "./comparison";
 import type {SourceStore} from "./source-store";
 
 type Reach=(request:PersonalQuery|z.infer<typeof personalLink>,signal:AbortSignal)=>Promise<unknown>;
-export type ChannelAccess={origin:string;reader?:PublicReader;reach?:Reach;fetchPage?:FetchPage;render?:(url:string,signal:AbortSignal)=>Promise<string>};
+export type ChannelAccess={origin:string;reader?:PublicReader;reach?:Reach;closeSearch?:(id:string)=>void;fetchPage?:FetchPage;render?:(url:string,signal:AbortSignal)=>Promise<string>};
 
 async function render(url:string,signal:AbortSignal){
   const script=fileURLToPath(new URL("../../scripts/render-public.mjs",import.meta.url));
@@ -34,30 +36,71 @@ export function localChannels(home:string|undefined,origin:string|undefined):Cha
   const web={origin,...(process.env.CAMPUS_LUMEN_VLAB_READER==="1"?{reader:readViaVlab}:{}),...(process.env.CAMPUS_LUMEN_CHROMIUM?{render}:{})};
   if(!home || !existsSync(join(home,".venv/bin/agent-reach")))return web;
   const script=fileURLToPath(new URL("../../scripts/personal-query.py",import.meta.url));
-  return {...web,reach:async(request,signal)=>{
+  const startWorker=()=>{
     // No model keys, inherited profile settings, user content in shell commands or stderr logs.
     const env:Record<string,string>={HOME:home,PATH:join(home,".venv/bin")+":"+join(home,".agent-reach/tools/npm-global/bin")+":/usr/local/bin:/usr/bin:/bin",
       UV_CACHE_DIR:join(home,"cache"),LANG:"C.UTF-8"};
     for(const key of ["DISPLAY","WAYLAND_DISPLAY","XDG_RUNTIME_DIR","DBUS_SESSION_BUS_ADDRESS","XAUTHORITY"]){
       if(process.env[key])env[key]=process.env[key]!;
     }
-    const proc=Bun.spawn(["uv","run","--offline","--no-project","--python",join(home,".venv/bin/python"),"python","-B",script],
-      {cwd:home,env,stdin:new Blob([JSON.stringify(request)]),stdout:"pipe",stderr:"ignore",
-        signal:AbortSignal.any([signal,AbortSignal.timeout(120000)])});
-    const body=await new Response(proc.stdout).text();
-    if(await proc.exited!==0)throw new Error("Local tool unavailable");
-    return JSON.parse(body);
+    const proc=spawn("uv",["run","--offline","--no-project","--python",join(home,".venv/bin/python"),"python","-B",script],
+      {cwd:home,env,stdio:["pipe","pipe","ignore"]});
+    const lines=createInterface({input:proc.stdout})[Symbol.asyncIterator]();
+    proc.on("error",()=>proc.stdout.destroy());
+    proc.stdin.on("error",()=>proc.kill());
+    return {proc,lines,busy:false,expiry:undefined as ReturnType<typeof setTimeout>|undefined};
+  }
+  // Each dialog owns one short-lived adapter. Signed result URLs never leave Python.
+  const workers=new Map<string,ReturnType<typeof startWorker>>();
+  function closeSearch(id:string){
+    const worker=workers.get(id);
+    if(!worker)return;
+    workers.delete(id);
+    clearTimeout(worker.expiry);
+    worker.proc.kill();
+  }
+  return {...web,closeSearch,reach:async(request,signal)=>{
+    const id="session" in request?request.session:crypto.randomUUID();
+    if("action" in request && !workers.has(id))return {error:"EXPIRED"};
+    if(workers.get(id)?.busy)return {error:"BUSY"};
+    if("query" in request)closeSearch(id);
+    const worker=workers.get(id)??startWorker();
+    workers.set(id,worker);
+    worker.busy=true;
+    clearTimeout(worker.expiry);
+    const stop=()=>{if(workers.get(id)===worker)closeSearch(id);};
+    const deadline=AbortSignal.any([signal,AbortSignal.timeout(120000)]);
+    deadline.addEventListener("abort",stop,{once:true});
+    try{
+      deadline.throwIfAborted();
+      worker.proc.stdin.write(JSON.stringify(request)+"\n");
+      const line=await worker.lines.next();
+      if(line.done)throw Error("Local tool unavailable");
+      return JSON.parse(line.value);
+    }catch{stop();throw Error("Local tool unavailable");}
+    finally{
+      deadline.removeEventListener("abort",stop);
+      worker.busy=false;
+      if("url" in request)stop();
+      else if(workers.get(id)===worker)worker.expiry=setTimeout(stop,600_000).unref();
+    }
   }};
 }
 
-const errors=["NEED_LOGIN","NEED_SETUP","TIMEOUT","RATE_LIMITED","PLATFORM_BLOCKED","NOT_FOUND","BUSY"];
+const errors=["NEED_LOGIN","NEED_SETUP","TIMEOUT","RATE_LIMITED","PLATFORM_BLOCKED","NOT_FOUND","BUSY","EXPIRED"];
 const code=(error:unknown)=>typeof error==="string"&&errors.includes(error)?error:"UNAVAILABLE";
 const directRequest=z.strictObject({approved:z.literal(true),url:PublicLink});
 const allowed=new Set(directPages.filter(s=>!s.render).map(s=>s.url));
 const fingerprint=(text:string)=>createHash("sha256").update(text).digest("hex");
 export function channelRoutes(access:ChannelAccess,store?:SourceStore,researcher?:Researcher){
   // Loopback only. Keep a short-lived single-use fingerprint, never account text or cookies.
-  const reviews=new Map<string,{digest:string;checkedAt:string}>();
+  const reviews=new Map<string,{digest:string;checkedAt:string;session?:string}>();
+  function issueReview(review:{digest:string;checkedAt:string;session?:string}){
+    const id=crypto.randomUUID();
+    reviews.set(id,review);
+    setTimeout(()=>reviews.delete(id),600_000).unref();
+    return id;
+  }
   const loginRequests=new Set<string>();
   const app=new Hono();
   app.use("*",async(c,next)=>{
@@ -95,14 +138,21 @@ export function channelRoutes(access:ChannelAccess,store?:SourceStore,researcher
       return c.json({...candidateSource(saved),kind:saved.source.kind,characters:saved.version.content.length});
     }catch{return c.json({error:"UNAVAILABLE"},502)}
   });
+  app.post("/personal/close",async c=>{
+    const req=closePersonal.safeParse(await c.req.json().catch(()=>null));
+    if(!req.success)return c.json({error:"INVALID"},400);
+    access.closeSearch?.(req.data.session);
+    for(const [id,review] of reviews)if(review.session===req.data.session)reviews.delete(id);
+    return c.json({closed:true});
+  });
   app.post("/personal",async c=>{
-    const req=z.union([personalQuery,personalLink]).safeParse(await c.req.json().catch(()=>null));
+    const req=z.union([personalAction,personalLink]).safeParse(await c.req.json().catch(()=>null));
     if(!req.success)return c.json({error:"INVALID"},400);
     if(!access.reach)return c.json({error:"NEED_SETUP"},503);
     const site=personalSites.find(s=>s.id===req.data.site)!;
     if("login" in req.data && req.data.login && !loginRequests.delete(req.data.url))return c.json({error:"DENIED"},403);
     try{
-      const response=z.object({opened:z.boolean().optional(),items:personalResults.shape.items.optional(),error:z.string().optional()})
+      const response=z.object({opened:z.boolean().optional(),more:personalResults.shape.more,items:personalResults.shape.items.optional(),error:z.string().optional()})
         .parse(await access.reach(req.data,c.req.raw.signal));
       if(response.opened&&"login" in req.data&&req.data.login)return c.json({opened:true});
       if("url" in req.data){
@@ -114,21 +164,22 @@ export function channelRoutes(access:ChannelAccess,store?:SourceStore,researcher
       }
       if(!response.items)return c.json({error:code(response.error)},502);
       const checkedAt=new Date().toISOString();
-      const items=response.items.map((item,i)=>{
+      const input=req.data;
+      const reading="url" in input||("action" in input&&input.action==="read");
+      if(reading&&(response.items.length!==1||("itemId" in input&&response.items[0]?.itemId!==input.itemId)))
+        return c.json({error:"INVALID_SCOPE"},403);
+      const items=response.items.map(item=>{
         const u=item.url && URL.canParse(item.url)?new URL(item.url):null;
         const url=u&&u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&
           site.domains.some(domain=>u.hostname===domain||u.hostname.endsWith("."+domain))?u.origin+u.pathname:null;
         let reviewId:string|undefined;
-        if(i===0 && req.data.detail && researcher && url && item.excerpt && item.allowExternalModel!==false && !item.error){
-          const id=crypto.randomUUID();
-          reviews.set(id,{digest:fingerprint(item.excerpt),checkedAt});
-          setTimeout(()=>reviews.delete(id),600_000).unref();
-          reviewId=id;
+        if(reading && researcher && url && item.excerpt && item.allowExternalModel!==false && !item.error){
+          reviewId=issueReview({digest:fingerprint(item.excerpt),checkedAt,...("session" in input?{session:input.session}:{})});
         }
-        return {title:item.title,date:item.date,url,reviewId,...(req.data.detail&&i===0?
+        return {title:item.title,date:item.date,url,reviewId,summary:item.summary,itemId:url&&site.detail?item.itemId:undefined,...(reading&&url?
           {excerpt:item.excerpt,error:item.error?code(item.error):undefined}:{})};
       });
-      return c.json({items,site:site.id,checkedAt});
+      return c.json({items,site:site.id,checkedAt,more:response.more});
     }catch{return c.json({error:"UNAVAILABLE"},502)}
   });
   app.post("/personal/analyze",async c=>{
@@ -147,7 +198,7 @@ export function channelRoutes(access:ChannelAccess,store?:SourceStore,researcher
         if(ref.document!=="D1"||start<0||!excerpt.startsWith(ref.quote,start))throw new Error("Invalid quote");
       }
       if(!answer.passages.length&&!answer.unanswered.length)throw new Error("Empty response");
-      return c.json(answer);
+      return c.json({...answer,reviewId:issueReview(review)});
     }catch{return c.json({error:"UNAVAILABLE"},502);}
   });
   return app;

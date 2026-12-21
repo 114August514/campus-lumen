@@ -4,7 +4,8 @@ import { assessmentPolicy, generation } from "./semantic-assessment";
 import { AssessmentDrafts, type ComparisonRequest } from "../comparison";
 import type { SourceVersion } from "../domain";
 
-export const COMPARISON_TEXT_LIMIT = 16000;
+import {COMPARISON_TEXT_LIMIT} from "../source-batch";
+export {COMPARISON_TEXT_LIMIT};
 export type CandidateAnalyzer = (source: SourceVersion, requirements: ComparisonRequest["requirements"], signal?: AbortSignal) => Promise<unknown>;
 
 export async function assessCandidate(model: LanguageModel, source: SourceVersion, requirements: ComparisonRequest["requirements"], signal?: AbortSignal) {
