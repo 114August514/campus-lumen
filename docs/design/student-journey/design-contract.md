@@ -284,6 +284,6 @@ matters. Omit pipeline narration, unconditional caveats and redundant acknowledg
 
 ### Project picker
 
-In the official [Linear workspace switcher image](https://linear.app/docs/workspaces) the popup sits immediately below the trigger with the rail undimmed. Keep that geometry in our Material menu, without a nested submenu. The [Notion switcher preview](https://www.notion.com/help/create-delete-and-switch-workspaces) marks the current entry with a trailing check. Use that single indicator, with distinct keyboard focus. The phone drawer can dim the page behind it, never the rail itself.
+Use only the [Linear workspace switcher](https://linear.app/docs/workspaces) for this control. In the official image the trigger fits its name and chevron, retains a tinted surface while open, and sits about 4 px above a left-aligned popup. Rehearse the 232 px menu, 34 px text rows, subtle edge and right-opening workspace list before adapting. Leave the rail undimmed.
 
-Campus Lumen order: 新建项目 first, 项目设置 last. Show the intervening project list and its separators only when another project is available. Keep the existing sidebar position. A new project needs only a name and the browser history choice. Editing the current project must never switch it. Check Escape, long names, phone navigation and independent sharing choices.
+Use our light palette and a narrower primary menu for short Chinese actions without shortcuts. Keep 新建项目 first and 项目设置 last. Only show 切换项目 when another project exists. On narrow screens show its list in place with a way back. Retain 44 px touch targets. Verify focus return, long names, project isolation and switching with mouse, touch and keyboard.

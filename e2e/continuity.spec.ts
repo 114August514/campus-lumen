@@ -135,13 +135,17 @@ test("project picker separates switching, creation and private settings",async({
   await page.getByRole("button",{name:"创建并使用"}).click();
   await expect(picker).toHaveText(name);
   await picker.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["新建项目","我的研究",name,"项目设置"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["新建项目","切换项目","项目设置"]);
+  await item("切换项目").focus();
+  await page.keyboard.press("ArrowRight");
   await expect(item(name)).toHaveAttribute("aria-current","true");
+  await page.keyboard.press("ArrowLeft");
   await item("项目设置").click();
   await expect(page.getByLabel("我的背景")).toHaveValue("");
   await expect(page.getByRole("checkbox",{name:/发给模型/})).not.toBeChecked();
   await page.getByRole("button",{name:"取消",exact:true}).click();
   await picker.click();
+  await item("切换项目").hover();
   await item("我的研究").click();
   await page.reload();
   await expect(picker).toHaveText("我的研究");

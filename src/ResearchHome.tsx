@@ -3,10 +3,12 @@ import TravelExploreOutlined from "@mui/icons-material/TravelExploreOutlined";
 import { TaskRows } from "./ProjectDialog";
 import type { Projects } from "./useProjects";
 import type { Task } from "./projects";
-import UnfoldMoreRounded from "@mui/icons-material/UnfoldMoreRounded";
+import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
+import ArrowRightRounded from "@mui/icons-material/ArrowRightRounded";
+import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import CheckRounded from "@mui/icons-material/CheckRounded";
 import { useState, type ReactNode, type RefObject } from "react";
-import { Box, Button, IconButton, List, ListItemButton, ListItemIcon, Menu, MenuItem, Divider, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { Box, Button, IconButton, List, ListItemButton, ListItemIcon, Menu, MenuItem, useMediaQuery, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import AddRounded from "@mui/icons-material/AddRounded";
 import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
 import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
@@ -44,8 +46,14 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
 }) {
   const canSwitch=projects.items.length>1;
   const [anchor,setAnchor]=useState<HTMLElement|null>(null);
-  function selectProject(value:"create"|"edit"|Projects["current"]){
+  const [switcher,setSwitcher]=useState<HTMLElement|null>(null);
+  const narrow=useMediaQuery("(max-width:499px)");
+  function closeMenu(){
+    setSwitcher(null);
     setAnchor(null);
+  }
+  function selectProject(value:"create"|"edit"|Projects["current"]){
+    closeMenu();
     if(typeof value==="string"||value.id!==projects.current.id)onProject(value);
   }
   const recent=(brief.library??[]).filter(item=>!(brief.dirty && brief.active?.id===item.id)).slice(0,5);
@@ -60,19 +68,31 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
     <List disablePadding>
       <ListItemButton onClick={e=>setAnchor(e.currentTarget)} aria-label={"项目菜单，当前为"+projects.current.name}
         aria-haspopup="menu" aria-expanded={!!anchor} className="project-name">
-        <Typography variant="body2" noWrap sx={{flex:1,fontWeight:600}}>{projects.current.name}</Typography><UnfoldMoreRounded fontSize="small"/>
+        <Typography variant="body2" noWrap sx={{fontWeight:600}}>{projects.current.name}</Typography><ExpandMoreRounded/>
       </ListItemButton>
-      <Menu marginThreshold={12} anchorEl={anchor} open={!!anchor} onClose={()=>setAnchor(null)}
-        anchorOrigin={{vertical:"bottom",horizontal:"left"}} slotProps={{paper:{sx:{width:anchor?.offsetWidth,maxHeight:"65dvh"}},list:{"aria-label":"项目",sx:{"& .MuiMenuItem-root .MuiListItemIcon-root":{minWidth:28},"& .MuiMenuItem-root + .MuiDivider-root":{my:0.5}}}}}>
-        <MenuItem onClick={()=>selectProject("create")}><ListItemIcon><AddRounded fontSize="small"/></ListItemIcon>新建项目</MenuItem>
-        {canSwitch&&<Divider/>}
-        {canSwitch&&projects.items.map(item=><MenuItem key={item.id}
-          aria-current={item.id===projects.current.id} onClick={()=>selectProject(item)}>
-          <Typography variant="body2" sx={{flex:1,whiteSpace:"normal",overflowWrap:"anywhere"}}>{item.name}</Typography>
-          {item.id===projects.current.id&&<CheckRounded sx={{fontSize:18,ml:1}}/>}
+      <Menu marginThreshold={12} anchorEl={anchor} open={!!anchor} onClose={closeMenu}
+        anchorOrigin={{vertical:"bottom",horizontal:"left"}}
+        slotProps={{paper:{className:"project-menu"},list:{"aria-label":"项目"}}}>
+        <MenuItem onMouseEnter={()=>setSwitcher(null)} onClick={()=>selectProject("create")}>新建项目</MenuItem>
+        {canSwitch&&<MenuItem aria-haspopup="menu" aria-expanded={!!switcher}
+          onPointerEnter={e=>{if(e.pointerType==="mouse"&&!narrow)setSwitcher(e.currentTarget);}}
+          onKeyDown={e=>{if(e.key==="ArrowRight"){e.preventDefault();setSwitcher(e.currentTarget);}}}
+          onClick={e=>setSwitcher(e.currentTarget)}>
+          切换项目<ArrowRightRounded sx={{ml:"auto",color:"text.secondary"}}/>
+        </MenuItem>}
+        <MenuItem onMouseEnter={()=>setSwitcher(null)} onClick={()=>selectProject("edit")}>项目设置</MenuItem>
+      </Menu>
+      <Menu open={!!switcher} anchorEl={narrow?anchor:switcher} marginThreshold={12}
+        onClose={()=>setSwitcher(null)} transitionDuration={100}
+        anchorOrigin={narrow?{vertical:"bottom",horizontal:"left"}:{vertical:"top",horizontal:"right"}}
+        sx={{pointerEvents:"none"}}
+        slotProps={{paper:{className:"project-menu project-choices",sx:{pointerEvents:"auto"}},
+          list:{"aria-label":"切换项目",onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="ArrowLeft")setSwitcher(null);}}}}>
+        {narrow&&<MenuItem onClick={()=>setSwitcher(null)}><ArrowBackRounded sx={{fontSize:16,mr:1}}/>返回</MenuItem>}
+        {projects.items.map(item=><MenuItem key={item.id} aria-current={item.id===projects.current.id} onClick={()=>selectProject(item)}>
+          <Typography variant="body2" sx={{flex:1,overflowWrap:"anywhere"}}>{item.name}</Typography>
+          {item.id===projects.current.id&&<CheckRounded sx={{fontSize:16,ml:1}}/>}
         </MenuItem>)}
-        {canSwitch&&<Divider/>}
-        <MenuItem onClick={()=>selectProject("edit")}><ListItemIcon><SettingsOutlined fontSize="small"/></ListItemIcon>项目设置</MenuItem>
       </Menu>
       <ListItemButton className="rail-new" onClick={onNew}><ListItemIcon><AddRounded/></ListItemIcon>新建对话</ListItemButton>
       {shortcuts.filter(s=>(s.id!=="files"||files)&&(s.id!=="lookup"||lookup)).map(s=><ListItemButton key={s.id} onClick={()=>onNavigate(s.id)}>
