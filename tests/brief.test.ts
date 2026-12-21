@@ -46,7 +46,9 @@ test("an opportunity brief can be saved, reopened and downloaded with exact prov
   const saved=loadBriefs(store)[0]!;
   expect(saved).toEqual(brief);
   const content=briefMarkdown(saved);
-  for (const text of [source.url,c.version.id,"本科在读","个人备忘","[x]","是否还有年级要求？","追问"]) expect(content).toContain(text);
+  expect(briefSources(saved)[0]?.member.source.versionId).toBe(c.version.id);
+  expect(content).not.toContain(c.version.id);
+  for (const text of [source.url,"[1.3]","本科在读","个人备忘","[x]","是否还有年级要求？","追问"]) expect(content).toContain(text);
   expect(content).not.toContain("其他岗位的要求");
   expect(removeBrief(brief.id,store)).toHaveLength(0);
   expect(loadBriefs(store)).toEqual([]);

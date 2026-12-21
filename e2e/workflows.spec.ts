@@ -84,3 +84,39 @@ test("guided choices follow earlier answers, clear requests do not require an in
   await btn("取消").click();await start("列出具体的三个步骤");
   await expect(btn("填入对话框")).toBeVisible();expect(calls).toHaveLength(4);
 });
+
+test("ordinary chat clarifies only when needed, skips for this task and asks anew on the next",async({page})=>{
+  const calls:{text:string;direct?:boolean}[]=[];
+  const posts:string[]=[];
+  page.on("request",r=>{if(r.method()==="POST")posts.push(new URL(r.url()).pathname);});
+  await page.route("**/api/requirements/propose",r=>{
+    const body=r.request().postDataJSON();
+    calls.push(body);
+    const clear=body.text==="解释什么是文献综述";
+    return r.fulfill({json:{goal:"文献综述",suggestions:[],reply:clear?"文献综述梳理已有研究。":body.direct?"可先按主题整理观点。":"先确定范围。",
+      questions:clear?[]:["关注什么领域？","需要多少篇？"]}});
+  });
+  const input=page.getByRole("textbox",{name:"你的问题",exact:true});
+  const send=async(q:string)=>{await input.fill(q);await input.press("Enter");};
+  const direct=page.getByRole("button",{name:"直接回答",exact:true});
+  await page.goto("/");
+  await send("解释什么是文献综述");
+  await expect(page.getByText("文献综述梳理已有研究。")).toBeVisible();
+  await expect(direct).toHaveCount(0);
+  await page.getByRole("button",{name:"新建对话"}).click();
+  await send("帮我读论文");
+  await expect(page.getByText("关注什么领域？",{exact:true})).toBeVisible();
+  await expect(page.getByText("需要多少篇？")).toHaveCount(0);
+  await direct.click();
+  await expect(page.getByText("可先按主题整理观点。")).toBeVisible();
+  await expect(direct).toHaveCount(0);
+  expect(calls[2]?.direct).toBe(true);
+  await send("请再详细一点");
+  await expect.poll(()=>calls.length).toBe(4);
+  expect(calls[3]?.direct).toBe(true);
+  await page.getByRole("button",{name:"新建对话"}).click();
+  await send("选个课题");
+  await expect(direct).toBeVisible();
+  expect(calls[4]?.direct).toBeUndefined();
+  expect(posts).toEqual(Array(5).fill("/api/requirements/propose"));
+});

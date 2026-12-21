@@ -20,7 +20,7 @@ export function profileText(p:Project) {
 export const Turn=z.object({
   id:z.number(),role:z.enum(["user","assistant"]),content:z.string(),task:z.boolean().optional(),search:z.boolean().optional(),
   // Only explicit conversation turns, never discovery snippets, source bodies or notes.
-  conversational:z.boolean().optional(),
+  conversational:z.boolean().optional(),clarification:z.string().max(300).optional(),
 });
 export type Turn=z.infer<typeof Turn>;
 const saved=z.object({
@@ -55,7 +55,7 @@ export function loadProjects(store:Storage) {
 
 export function chatContext(messages:Turn[],input:string,project:Project,conditions:string[],goal:string) {
   const history=messages.filter(m=>m.conversational).slice(-6).map(m=>({
-    role:m.role,content:m.content.slice(0,750),
+    role:m.role,content:[m.content.slice(0,750),m.clarification].filter(Boolean).join("\n"),
   }));
   const profile=project.useForChat?profileText(project):"";
   if (!history.length && !profile && !goal && !conditions.length)return input;

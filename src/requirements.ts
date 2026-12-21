@@ -4,6 +4,7 @@ import { Requirement } from "./domain";
 
 export const IntentRequest = z.object({
   text: z.string().trim().min(1).max(8000),
+  direct:z.boolean().optional(),
 }).strict();
 
 const proposedImportance = z.enum(["hard", "soft", "unresolved"]);

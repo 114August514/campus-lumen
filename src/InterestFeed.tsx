@@ -40,6 +40,5 @@ export function InterestFeed({topics,open,edit}:{topics:string[];open:(q:string)
       </ListItemButton>;
     })}
     {matches.length<topics.length && <Typography role="status" variant="body2" sx={{mt:1,color:"text.secondary"}}>正在查找校内资料…</Typography>}
-    <Typography variant="caption" component="p" sx={{color:"text.secondary",mt:1}}>来自校内快照，最新安排请核对原站。</Typography>
   </Box>;
 }

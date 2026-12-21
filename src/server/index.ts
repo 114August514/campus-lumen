@@ -17,10 +17,10 @@ const sourceStore = new FileSourceStore(process.env.CAMPUS_LUMEN_SOURCE_STORE);
 
 let model;
 try{model=configuredModel().model}catch{ /* local mode supports operation without a model */ }
-const services=workspaceServices(model,searchProvider,contentProvider,sourceStore,"data/captures/opportunity-scopes");
 const {CAMPUS_LUMEN_KNOW_PROJECT:project,CAMPUS_LUMEN_CAMPUS_STORE:campusRoot}=process.env;
 const local=["127.0.0.1","localhost","::1"].includes(process.env.HOST??"127.0.0.1");
 const channels=local&&localChannels(process.env.CAMPUS_LUMEN_REACH_HOME,process.env.CAMPUS_LUMEN_LOCAL_ORIGIN);
+const services=workspaceServices(model,searchProvider,contentProvider,sourceStore,"data/captures/opportunity-scopes",channels?channels.reader:undefined);
 const app = createApp({
   ...(channels?{channels}:{}),
   ...(local && project?{fileProject:project}:{}),

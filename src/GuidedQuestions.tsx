@@ -2,8 +2,8 @@ import {useEffect,useRef,useState} from "react";
 import {Alert,Box,Button,LinearProgress,Dialog,DialogActions,DialogContent,DialogTitle,Stack,TextField,Typography,useMediaQuery} from "@mui/material";
 import {type Guide,type GuideRequest,requestGuide} from "./workflows";
 
-export function GuidedQuestions({context,close,apply,save}:{
-  context:string;close:()=>void;apply:(text:string)=>void;save:(method:Guide["method"])=>void;
+export function GuidedQuestions({context,close,apply,save,direct}:{
+  context:string;direct:(text:string)=>void;close:()=>void;apply:(text:string)=>void;save:(method:Guide["method"])=>void;
 }){
   const [topic,setTopic]=useState(context);
   const [turns,setTurns]=useState<GuideRequest["turns"]>([]);
@@ -32,10 +32,13 @@ export function GuidedQuestions({context,close,apply,save}:{
     }catch(e){if(!ctl.signal.aborted)setError(e instanceof Error?e.message:"未能提问，可直接继续。")}
     finally{if(!ctl.signal.aborted)setBusy(false)}
   }
+  function summary(){
+    const extra=round().filter(t=>t.answer).map(t=>t.question+"\n"+t.answer);
+    return [guide?.summary??topic,...extra].join("\n");
+  }
   function finish(){
     ctrl.current?.abort();setBusy(false);
-    const extra=round().filter(t=>t.answer).map(t=>t.question+"\n"+t.answer);
-    setTopic([guide?.summary??topic,...extra].join("\n"));setReview(true);setError("");
+    setTopic(summary());setReview(true);setError("");
   }
   const pending=review&&guide?guide.questions.filter((_,i)=>!answers[i]?.trim()).map(q=>q.text):[];
   return <Dialog open fullWidth maxWidth="sm" fullScreen={mobile} onClose={close} aria-labelledby="guide-heading">
@@ -67,6 +70,7 @@ export function GuidedQuestions({context,close,apply,save}:{
       <Button color="inherit" onClick={close}>取消</Button>
       {!review&&<>
         <Button color="inherit" disabled={!topic.trim()} onClick={finish}>{busy?"停止追问":"结束追问"}</Button>
+        {guide&&<Button disabled={busy} onClick={()=>direct(summary())}>直接回答</Button>}
         {guide&&<Button disabled={busy} onClick={()=>void ask(true)}>跳过本轮</Button>}
         <Button variant="contained" disabled={busy||!topic.trim()||topic.length>8000} onClick={()=>void ask()}>{guide?"继续追问":"开始追问"}</Button>
       </>}

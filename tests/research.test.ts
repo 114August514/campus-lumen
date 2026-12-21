@@ -40,8 +40,8 @@ test("single request produces a portable, cited checklist without requirements o
   result.completed=[1];
   result.note="<b>备忘</b>";
   const text=briefMarkdown(result);
-  for (const item of ["# 操作清单","- [x] 要去展厅","[1.1]","[2.1]","如何预约？",a.version.id,b.version.id]) expect(text).toContain(item);
-  for (const item of ["逐项比较","我的决定","申请清单","<b>"]) expect(text).not.toContain(item);
+  for (const item of ["# 操作清单","- [x] 要去展厅","[1.1]","[2.1]","如何预约？",a.source.url,b.source.url]) expect(text).toContain(item);
+  for (const item of ["逐项比较","我的决定","申请清单","<b>",a.version.id,b.version.id]) expect(text).not.toContain(item);
   let raw="";
   const storage={getItem:()=>raw||null,setItem:(_:string,data:string)=>{raw=data;}};
   saveBrief(result,storage);

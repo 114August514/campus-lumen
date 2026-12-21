@@ -118,15 +118,9 @@ export function localFileRoutes(project?:string,researcher?:Researcher) {
           acquiredAt:file.acquiredAt},excerpts,findings:[],incomplete:file.status==="partial"}]};
       });
       const passages=choices.flatMap((choice,i)=>choice.members[0]!.excerpts.map((e,j)=>({text:e.quote,references:[(i+1)+"."+(j+1)]})));
-      const fallbackNote=processing==="model-timeout-fallback-local"
-        ? "外部模型请求超时（无法确认上游是否已接收），已回退至本机关键词摘录，请核对原文。"
-        : processing==="model-fallback-local"
-          ? "已尝试外部模型处理，失败后已回退至本机关键词摘录，请核对原文。"
-          : "";
       const unanswered=choices.flatMap(choice=>{
-        if(!choice.members[0]!.excerpts.length)return ["《"+choice.name+"》未定位到直接相关原句，请查看原文。"];
-        if(fallbackNote)return ["《"+choice.name+"》"+fallbackNote];
-        if(choice.coverage==="partial")return ["《"+choice.name+"》仅在本机按关键词定位到部分相关原句，请核对原文。"];
+        if(!choice.members[0]!.excerpts.length)return ["《"+choice.name+"》未找到直接相关的原文。"];
+        if(choice.coverage==="partial")return ["《"+choice.name+"》只找到部分相关原文。"];
         return [];
       });
       return c.json(Brief.parse({id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",
