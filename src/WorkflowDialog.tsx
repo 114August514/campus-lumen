@@ -17,6 +17,7 @@ export function WorkflowDialog({project,start,close,use}:{project:string;start:M
     try{return Workflow.array().parse(JSON.parse(localStorage.getItem(key)??"[]"))}catch{return null}
   });
   const [draft,setDraft]=useState<Workflow|undefined>(()=>start.brief||start.method?draftFor(start):start.active);
+  const [showSample,setShowSample]=useState(!!start.brief);
   const [sample,setSample]=useState(start.brief?.goal.split("\n")[0]?.slice(0,1500)??"");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
@@ -27,7 +28,7 @@ export function WorkflowDialog({project,start,close,use}:{project:string;start:M
   const existing=items?.some(w=>w.id===draft?.id);
   function update(next:Workflow[],msg:string){
     if(!items)return;
-    try{localStorage.setItem(key,JSON.stringify(next));setItems(next);setDraft(undefined);setSample("");setError("");setNotice(msg)}
+    try{localStorage.setItem(key,JSON.stringify(next));setItems(next);setDraft(undefined);setSample("");setShowSample(false);setError("");setNotice(msg)}
     catch{setError("未保存，请检查浏览器存储空间。")}
   }
   async function extract(){
@@ -35,7 +36,7 @@ export function WorkflowDialog({project,start,close,use}:{project:string;start:M
     const c=new AbortController();ctl.current=c;setBusy(true);setError("");
     try{
       const result=await requestGuide({text:sample,turns:[],mode:"extract"},c.signal);
-      if(!c.signal.aborted){setDraft({...draft,...result.method});setSample("")}
+      if(!c.signal.aborted){setDraft({...draft,...result.method});setSample("");setShowSample(false)}
     }catch{if(!c.signal.aborted)setError("未能提炼方法，仍可手动填写。")}
     finally{if(!c.signal.aborted)setBusy(false)}
   }
@@ -47,7 +48,7 @@ export function WorkflowDialog({project,start,close,use}:{project:string;start:M
       {error&&<Alert severity="warning">{error}</Alert>}
       {!draft?<Stack spacing={1.5} divider={<Divider/>}>
         {notice&&<Typography role="status" variant="body2">{notice}</Typography>}
-        {items?.length===0&&<Typography variant="body2">写下常用的研究方法，或从已有成果提炼。下次只需换一个问题。</Typography>}
+        {items?.length===0&&<Typography variant="body2">暂无工作流</Typography>}
         {items?.map(w=><Box key={w.id}>
           <Typography variant="subtitle1">{w.name}</Typography>
           <Typography variant="body2" sx={{whiteSpace:"pre-wrap"}}>{w.steps}</Typography>
@@ -59,10 +60,10 @@ export function WorkflowDialog({project,start,close,use}:{project:string;start:M
           </Stack>
         </Box>)}
       </Stack>:<Stack spacing={2} sx={{pt:1}}>
-        {start.brief&&draft&&!existing&&<Box>
+        {showSample&&!existing&&<Box>
           <TextField size="small" fullWidth label="用于提炼的示例（可删改）" value={sample} disabled={busy}
             multiline maxRows={4} onChange={e=>setSample(e.target.value)}/>
-          <Button size="small" disabled={busy||!sample.trim()} onClick={()=>void extract()}>{busy?"正在提炼…":"仅发送示例给模型提炼方法"}</Button>
+          <Button size="small" disabled={busy||!sample.trim()} onClick={()=>void extract()}>{busy?"正在提炼…":"用模型提炼示例"}</Button>
         </Box>}
         <TextField label="工作流名称" size="small" value={draft.name} disabled={busy} onChange={e=>setDraft({...draft,name:e.target.value})} slotProps={{htmlInput:{maxLength:80}}}/>
         <TextField label="研究方法" size="small" placeholder="希望如何查找、核实和整理资料？" multiline minRows={3} value={draft.steps} disabled={busy} onChange={e=>setDraft({...draft,steps:e.target.value})} slotProps={{htmlInput:{maxLength:1200}}}/>
@@ -75,7 +76,7 @@ export function WorkflowDialog({project,start,close,use}:{project:string;start:M
             {Object.entries(readingTitles).map(([v,label])=><MenuItem key={v} value={v}>{label}</MenuItem>)}
           </TextField>
         </Stack>
-        <Typography variant="caption" sx={{color:"text.secondary"}}>只保存名称、方法、来源偏好和默认设置，示例不会保存。请移除个人信息。复用时重新核对问题和授权。</Typography>
+        {showSample&&<Typography variant="caption" sx={{color:"text.secondary"}}>只保存方法和设置，不保存示例。</Typography>}
       </Stack>}
     </DialogContent>
     <DialogActions>

@@ -69,9 +69,9 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
         {answer.passages.map((p,j)=><Typography component="div" key={j}>
           {p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={onQuote}/>
         </Typography>)}
-        {answer.unanswered.map((text,j)=><Typography key={j} variant="body2" color="text.secondary">仍需核实 · {text}</Typography>)}
+        {answer.unanswered.map((text,j)=><Typography key={j} variant="body2" color="text.secondary">{text}</Typography>)}
       </Stack>)}
-      {busy && <Typography role="status" variant="body2">正在核对所选引文…</Typography>}
+      {busy && <Typography role="status" variant="body2">查询中…</Typography>}
       {error && <Alert severity="warning">{error}</Alert>}
       <div ref={end}/>
     </Stack>
@@ -87,7 +87,7 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
             disabled={!question.trim()||blocked}><ArrowUpwardRounded fontSize="small"/></IconButton></Box>}
       </Stack>
       <Typography variant="caption" component="p" sx={{color:"text.secondary",mt:1,textAlign:"center"}}>
-        {brief.reading?.campus?"向 Qoder 发送":"发送"}本次问题{initial.length||scopedTurns.length?"、同范围最近对话":""}和 {contexts.length} 份资料的标题与引文，不发送笔记。
+        {brief.reading?.campus?"向 Qoder 发送":"发送"}本次问题{initial.length||scopedTurns.length?"、同范围最近对话":""}和 {contexts.length} 份资料的标题与引文。
       </Typography>
     </Box>
   </>;

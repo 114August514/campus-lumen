@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import { AssessmentWorkspace, interruptRun, reconcileWorkspace, validWorkspace } from "./opportunity-assessment";
 import { z } from "zod";
 import { Requirement } from "./domain";
@@ -29,8 +30,8 @@ export type ComparisonResult = z.infer<typeof ComparisonResult>;
 
 const StoredComparison = z.object({
   sources: z.array(CandidateSource).max(1000),
-  selected: z.array(z.string()).max(4),
-  results: z.array(ComparisonResult).max(4),
+  selected: z.array(z.string()).max(SOURCE_BATCH_LIMIT),
+  results: z.array(ComparisonResult).max(SOURCE_BATCH_LIMIT),
   evaluatedRequirements: z.array(confirmedRequirement).max(12),
   opportunity: StoredOpportunityCheckpoint.optional(),
   opportunityAssessment: AssessmentWorkspace.optional(),

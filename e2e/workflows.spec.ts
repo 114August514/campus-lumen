@@ -10,10 +10,11 @@ test("workflow reuse starts a separate task without copying a previous question 
   await page.goto("/");
   const btn=(name:string)=>page.getByRole("button",{name,exact:true});
   const box=page.getByRole("textbox",{name:"你的问题",exact:true});
-  await page.getByRole("button",{name:/项目与个人资料/}).click();
+  await page.getByRole("button",{name:/项目菜单/}).click();
+  await page.getByRole("menuitem",{name:"项目设置"}).click();
   await page.getByLabel("我的背景").fill("旧背景");
   await page.getByRole("checkbox",{name:/一并发给模型/}).check();
-  await btn("确认保存").click();
+  await btn("保存").click();
   await box.fill("旧对话");await box.press("Enter");await btn("深度研究").waitFor();
   await btn("研究工作流").click();await btn("新建工作流").click();
   await page.getByLabel("工作流名称").fill("核查步骤");
@@ -52,7 +53,7 @@ test("a skipped suggestion is not an answer and a reviewed draft never triggers 
   await btn("开始追问").click();await btn("跳过本轮").click();
   await expect(page.getByText("待查事实")).toBeVisible();
   await page.getByLabel("本次需求（可修改）").fill("只查公开课程");
-  await btn("使用本次需求").click();await expect(box).toHaveValue("只查公开课程");
+  await btn("填入对话框").click();await expect(box).toHaveValue("只查公开课程");
   expect(calls).toEqual(["/api/guide","/api/guide"]);
 });
 
@@ -81,5 +82,5 @@ test("guided choices follow earlier answers, clear requests do not require an in
   await btn("保存工作流").click();await btn("关闭").click();await btn("取消").click();
   await start("找数据");await expect(page.getByLabel("想研究什么主题？")).toBeVisible();
   await btn("取消").click();await start("列出具体的三个步骤");
-  await expect(btn("使用本次需求")).toBeVisible();expect(calls).toHaveLength(4);
+  await expect(btn("填入对话框")).toBeVisible();expect(calls).toHaveLength(4);
 });

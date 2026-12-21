@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT, addToSelection } from "./source-batch";
 import {apiFetch} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,IconButton,LinearProgress,
@@ -44,7 +45,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
       const item=ProjectFile.parse(await r.json());
       signal.throwIfAborted();
       replace([item,...files.filter(v=>v.versionId!==item.versionId)]);
-      setIds(old=>[...new Set([item.versionId,...old])].slice(0,4));
+      setIds(old=>addToSelection(old,[item.versionId]));
     });
   }
   function toggleModel(checked:boolean){
@@ -70,7 +71,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
     <DialogContent dividers>
       <Stack spacing={2}>
         <Box>
-          <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>文件在本机解析并按项目保存在浏览器中；默认仅在本机摘录原句不外发。勾选下方授权后，可记住本项目偏好并直接用模型解读、定位原文。</Typography>
+          <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>文件在本机解析，文字保存在当前浏览器。默认不外发。</Typography>
           <input ref={input} type="file" hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx" aria-label="选择项目文件"
             onChange={event=>{const file=event.target.files?.[0];if(file)upload(file);event.target.value="";}}/>
           <Stack direction="row" sx={{gap:1,alignItems:"center",flexWrap:"wrap",mt:1.25}}>
@@ -82,7 +83,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
         {files && files.length>0 && <Box>
           <Stack direction="row" sx={{alignItems:"baseline",justifyContent:"space-between",mb:0.75}}>
             <Typography variant="subtitle2" component="h2">选择文件</Typography>
-            <Typography variant="caption" color="text.secondary">已选 {ids.length} / 4</Typography>
+            {ids.length>0 && <Typography variant="caption" color="text.secondary">已选 {ids.length} / {SOURCE_BATCH_LIMIT}</Typography>}
           </Stack>
           <SelectableDocumentList maxHeight={mobile?"none":"min(38vh,340px)"}>
             {files.map(file=>{
@@ -90,7 +91,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
               return <SelectableDocumentRow
                 key={file.versionId}
                 checked={checked}
-                disabled={!!busy||(!checked&&ids.length>=4)}
+                disabled={!!busy||(!checked&&ids.length>=SOURCE_BATCH_LIMIT)}
                 onToggle={()=>setIds(old=>old.includes(file.versionId)?old.filter(v=>v!==file.versionId):[...old,file.versionId])}
                 title={file.title}
                 meta={`${file.text.length} 字符 · ${file.status==="partial"?"部分解析":"已解析"}`}
@@ -110,12 +111,12 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
         {busy && <><LinearProgress/><Typography variant="body2" role="status">{busy}…</Typography></>}
         {error && <Alert severity="warning">{error}</Alert>}
         <TextField label="向所选文件提问或查找" size="small" value={question} onChange={e=>setQuestion(e.target.value)}
-          slotProps={{htmlInput:{maxLength:300}}} placeholder="例如，大二 GPA 3.3 有论文能不能申请？有哪些资助？" helperText="支持自然语言提问或关键词查找，最多选 4 份文件。"/>
+          slotProps={{htmlInput:{maxLength:300}}} placeholder="输入问题或关键词"/>
         {modelAvailable && <FormControlLabel sx={{m:0,alignItems:"flex-start"}}
           control={<Checkbox size="small" sx={{p:0.5,mt:"-2px"}} checked={allowModel} disabled={!!busy}
             onChange={e=>toggleModel(e.target.checked)}/>}
           label={<Typography variant="caption" color="text.secondary" sx={{display:"block"}}>
-            允许将本项目文件正文（每份前 16,000 字）发给已配置模型解读，并记住此项目偏好
+            将问题与所选文件（每份前 16,000 字）发给模型，记住本项目偏好
           </Typography>}/>}
       </Stack>
     </DialogContent>

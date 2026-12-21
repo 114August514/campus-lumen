@@ -112,9 +112,7 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
         const quotes:string[]=[];
         for (const button of await buttons.all()) {
           const box=button.locator("..");
-          const range=await box.getByText(/^原文 \d+–\d+$/u).textContent();
-          const [start,end]=range!.match(/\d+/gu)!.map(Number);
-          const quote=await box.locator("p").textContent();
+          const quote=await box.locator("blockquote").textContent();
           const [response]=await Promise.all([
             page.waitForResponse(r=>r.url().endsWith("/api/sources/local/"+notice.id)),
             button.click(),
@@ -122,9 +120,13 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
           expect(response.ok()).toBe(true);
           const data=await response.json() as {versionId:string;content:string};
           expect(data.versionId).toBe(notice.id);
+          const reader=page.getByRole("dialog",{name:"核对原文"});
+          await reader.getByText("快照版本",{exact:true}).click();
+          const range=await reader.getByText(/^原文位置 \d+–\d+$/u).textContent();
+          const [start,end]=range!.match(/\d+/gu)!.map(Number);
           expect(quote).toBe(data.content.slice(start,end));
           quotes.push(quote!);
-          const reader=page.getByRole("dialog",{name:"核对原文"});
+          await reader.getByText("快照版本",{exact:true}).click();
           await expect(reader.locator("mark")).toHaveText(quote!);
           await expect(reader.locator("mark")).toBeInViewport();
           await reader.getByRole("button",{name:"关闭",exact:true}).click();

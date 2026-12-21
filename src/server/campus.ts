@@ -1,3 +1,4 @@
+import { localExcerptLimit } from "../source-batch";
 import { Hono } from "hono";
 import { z } from "zod";
 import { fileURLToPath } from "node:url";
@@ -50,7 +51,7 @@ export class CampusProvider implements SearchProvider,ContentProvider {
       if(capture.contentHash!==d.body_sha256 || !verifiesCapture(capture)) throw new Error("Changed body");
       // USTC-Know addresses Unicode code points. V2 uses UTF-16 offsets.
       const chars=Array.from(d.body);
-      const excerpts:Evidence[]=d.evidence.slice(0,output.items.length>2?3:4).map(e=>{
+      const excerpts:Evidence[]=d.evidence.slice(0,localExcerptLimit(output.items.length)).map(e=>{
         if(e.document_id!==d.document_id||e.body_sha256!==d.body_sha256||e.end>chars.length||
           chars.slice(e.start,e.end).join("")!==e.quote) throw new Error("Wrong scope");
         const start=chars.slice(0,e.start).join("").length;

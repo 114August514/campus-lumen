@@ -21,11 +21,11 @@ export function Online({initial,answer,close}:{initial:string;answer:boolean;clo
   <DialogContent dividers>
    <Stack spacing={2} sx={{pt:1}}>
     <TextField label={answer?"你的问题":"检索词"} autoFocus multiline minRows={2} maxRows={5} value={text} disabled={loading} onChange={e=>{set(e.target.value);show(undefined)}} slotProps={{htmlInput:{maxLength:700}}}/>
-    <Typography variant="body2" color="text.secondary">确认后仅将框内文字发给 Exa。请勿输入个人隐私或非公开材料。试用额度每天 10 次，累计 70 次，与模型分析和研究共用。</Typography>
+    <Typography variant="body2" color="text.secondary">仅发送框内文字给 Exa，扣 1 次额度。</Typography>
     {loading&&<LinearProgress/>}
     {error&&<Alert severity="warning">{error}</Alert>}
     {result&&<>
-     {result.answer&&<Box><Typography variant="subtitle2">Exa 综合回答 · 请对照来源核实</Typography><Typography sx={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.8,mt:1}}>{result.answer}</Typography></Box>}
+     {result.answer&&<Box><Typography variant="subtitle2">Exa 回答</Typography><Typography sx={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.8,mt:1}}>{result.answer}</Typography></Box>}
      <Typography variant="subtitle2">{result.items.length?"来源网页":"未取得可展示的来源"} · 本日剩余 {result.remaining} 次</Typography>
      {result.items.map((r,i)=><Box key={i} sx={{borderTop:1,borderColor:'divider',pt:1,overflowWrap:'anywhere'}}>
       <Link href={r.url} target="_blank" rel="noreferrer" underline="hover">{i+1}. {r.title}</Link>

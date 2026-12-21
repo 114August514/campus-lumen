@@ -258,3 +258,32 @@ These are official walkthroughs and current local components, not signed-in Goog
 Reuse the measured sidebar, compact Material dialog and full-screen phone variant.
 Check sign-out, an empty account, a reused method with a new topic, skipped
 questions, and an independently preserved first result.
+
+## #61 · One question at a time
+
+Owner decision: keep the existing composer actions, order, sample prompts and three-card grid. Remove redundant captions, not the entry points.
+Post-integration audit of rc.2 found a crowded mobile header, three layers of
+sample copy and up to five simultaneous actions after one answer.
+
+| Reference | Observed | Adapt | Leave behind |
+| --- | --- | --- | --- |
+| [Gemini](https://gemini.google.com/app) | Anonymous Chinese desktop session, short rail, one centered question and compact controls | Keep four actions at hand, move trial account details into a menu | Gradient, greeting and promotional controls |
+| [NotebookLM](https://blog.google/innovation-and-ai/models-and-research/google-labs/notebooklm-new-features-december-2024/) | Google walkthrough, sources and output beside reading | Keep active sources in context, move source acquisition into tools | Branding and tile grid |
+| [Drive Home](https://workspaceupdates.googleblog.com/2023/11/introducing-new-homepage-view-in-google-drive.html) | Official demo, low-noise rows for resuming work | Compact navigation groups, one line of metadata per sample | File columns on the question surface |
+| [Material menus](https://m3.material.io/components/menus/guidelines) | Temporary choice surface | Anchored, keyboard operable menus with focus return | Additional permanent controls |
+| [Morphic](https://github.com/miurla/morphic/blob/main/components/chat-panel.tsx) | Source inspected, max-w-3xl, gap-2, px-3, rounded-3xl | Rehearse the empty shell then use our own MUI controls and compact input | Runtime and visual assets |
+
+Empty scaffold verified at 1440 px (256 px rail, 768 px form) and 390 px (358 px form). Retain the 680 px product composer and mobile stacking. Check discoverability of secondary tools, long project names, keyboard
+return, consent and mobile menus. Never hide a chosen outgoing URL, query,
+account scope, credit limit or active workflow in collapsed settings.
+
+When an answer already exists, disclose the approach on demand. Show a short
+scope notice on focus or while a draft is present. Keep opted-in context
+and disabled history visible. Describe a concrete coverage gap once, where it
+matters. Omit pipeline narration, unconditional caveats and redundant acknowledgements.
+
+### Project picker
+
+Use only the [Linear workspace switcher](https://linear.app/docs/workspaces) for this control. In the official image the trigger fits its name and chevron, retains a tinted surface while open, and sits about 4 px above a left-aligned popup. Rehearse the 232 px menu, 34 px text rows, subtle edge and right-opening workspace list before adapting. Leave the rail undimmed.
+
+Use our light palette. Match the primary menu to the full navigation row, 232 px on desktop and 264 px in the mobile drawer, independent of label length. Keep 新建项目 first and 项目设置 last. Only show 切换项目 when another project exists. On narrow screens show its list in place with a way back. Retain 44 px touch targets. Verify focus return, long names, project isolation and switching with mouse, touch and keyboard.

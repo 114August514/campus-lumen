@@ -1,3 +1,4 @@
+import { addToSelection } from "../src/source-batch";
 import { entails, denial, both, insufficient, outside, wrongPeriod } from "./semantic-fixture";
 import { compareSnapshot } from "../src/server/comparison";
 import { expect, test } from "bun:test";
@@ -137,4 +138,11 @@ test("does not flag the target summer year or unresolved requirements",()=>{
     {requirementId:"unknown",status:"unknown",interpretation:insufficient,reason:"未确定",quotes:[]},
   ]},current.version.content.length);
   expect(detectComparisonWarnings(rows)).toEqual([]);
+});
+
+test("newly acquired versions fill only unoccupied selection slots",()=>{
+  const selected=["manual-a","manual-b","manual-c"];
+  const full=addToSelection(selected,["manual-b","new-1","new-2"]);
+  expect(full).toEqual([...selected,"new-1"]);
+  expect(addToSelection(full,["new-3"])).toEqual(full);
 });

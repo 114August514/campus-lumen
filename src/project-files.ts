@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import {z} from "zod";
 
 export const FileFormat=z.enum(["pdf","docx","xlsx","pptx","txt","md","csv"]);
@@ -7,7 +8,7 @@ export const ProjectFile=z.object({
 }).strict();
 export type ProjectFile=z.infer<typeof ProjectFile>;
 export const FileQuestion=z.object({
-  question:z.string().trim().min(1).max(300),files:ProjectFile.array().min(1).max(4),
+  question:z.string().trim().min(1).max(300),files:ProjectFile.array().min(1).max(SOURCE_BATCH_LIMIT),
   useModel:z.boolean().optional(),
 }).strict().refine(r=>new Set(r.files.map(f=>f.versionId)).size===r.files.length);
 export const fileKey=(id:string)=>"campus-lumen.files.v1."+id;

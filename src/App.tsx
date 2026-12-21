@@ -105,7 +105,7 @@ function Workspace({projects}: {projects:Projects}) {
   const [restoreEpoch,setRestoreEpoch]=useState(0);
   const [researching,setResearching]=useState(false);
   const taskActions=useRef<HTMLDivElement>(null);
-  const [editingProject,setEditingProject]=useState(false);
+  const [editingProject,setEditingProject]=useState<"edit"|"create"|null>(null);
   const historyReady=useRef(false);
   const restoring=useRef(Boolean(initial));
   const lastWrite=useRef("");
@@ -409,8 +409,8 @@ function Workspace({projects}: {projects:Projects}) {
             ...message,
             search: true,
             content: result.results.length
-              ? "本轮新增 " + addedCount + " 条候选来源，当前任务累计 " + mergedResults.length + " 条。"
-              : "本轮搜索没有返回新候选来源。此前结果仍保留，可以调整描述再试。",
+              ? searchResults.length ? `新增 ${addedCount} 个网页，共 ${mergedResults.length} 个。` : `找到 ${mergedResults.length} 个网页。`
+              : "没有新结果，换个关键词试试。",
           }
         : message));
     } catch (error) {
@@ -469,7 +469,7 @@ function Workspace({projects}: {projects:Projects}) {
       setBatchResults(previous => [...new Map([...previous, ...payload.results].map(item => [canonicalSearchResultKey(item.url), item])).values()]);
       setSelectedSearchIds([]);
       const acquired=payload.results.flatMap(item => item.source ? [item.source.sourceVersionId] : []);
-      if (acquired.length) await comparison.refresh([...new Set([...acquired,...comparison.selected])]);
+      if (acquired.length) await comparison.refresh(acquired);
     } catch (error) {
       if (!controller.signal.aborted) setBatchError(error instanceof Error ? error.message : "批量获取未完成。");
     } finally {
@@ -498,7 +498,7 @@ function Workspace({projects}: {projects:Projects}) {
   const questionBox=<>
     {workflow&&<Stack direction="row" sx={{gap:1,alignItems:"center",mb:1,flexWrap:"wrap"}}>
       <Button size="small" onClick={()=>setMethods({active:workflow})}>工作流 · {workflow.name}</Button>
-      <Typography variant="caption" sx={{color:"text.secondary"}}>发送时附上研究方法，不附上项目背景</Typography>
+      <Typography variant="caption" sx={{color:"text.secondary"}}>附研究方法，不含项目背景</Typography>
       {!messages.length&&<Button size="small" color="inherit" onClick={()=>setWorkflow(undefined)}>移除</Button>}
     </Stack>}
     <Composer history={project.keepHistory} sharing={shareProfile} home={home} value={composer} inputRef={composerRef} onChange={setComposer}
@@ -515,7 +515,12 @@ function Workspace({projects}: {projects:Projects}) {
       <Drawer variant={isMobile?"temporary":"persistent"} open={isMobile?mobileNavOpen:navVisible}
         onClose={()=>setMobileNavOpen(false)} className="left-drawer"
         sx={{width:showNav?256:0,flexShrink:0,"& .MuiDrawer-paper":{width:isMobile?288:256}}}>
-        <Sidebar lookup={access.sources} files={canImport} projects={projects} onProject={()=>{setMobileNavOpen(false);setEditingProject(true);}} onTask={openTask} brief={brief} onNew={newConversation} onNavigate={navigate}
+        <Sidebar lookup={access.sources} files={canImport} projects={projects} onProject={action=>{
+          if(action!=="edit"&&!project.keepHistory&&brief.dirty&&!window.confirm("切换后将放弃未保存的成果，继续吗？"))return;
+          setMobileNavOpen(false);
+          if(typeof action==="string")setEditingProject(action);
+          else projects.update(action);
+        }} onTask={openTask} brief={brief} onNew={newConversation} onNavigate={navigate}
           onCollapse={()=>isMobile?setMobileNavOpen(false):setNavVisible(false)}/>
       </Drawer>
       <Box component="main" className={showPanel?"main-shell with-context":"main-shell"}>
@@ -530,14 +535,14 @@ function Workspace({projects}: {projects:Projects}) {
           <Box sx={{flex:1}}/>
           {inTrial&&<TrialControls query={composer}/>}
           {!showPanel && <Button color="inherit" ref={trigger} aria-label="打开工作区" aria-expanded={sourcesVisible}
-            size="small" onClick={()=>reveal(contextTab)} endIcon={<ViewSidebarOutlined/>}>工作区</Button>}
+            size="small" onClick={()=>reveal(contextTab)} startIcon={<ViewSidebarOutlined/>}>工作区</Button>}
         </Box>
         <Box className={showPanel?"workspace-content":"workspace-content no-sources"}>
           <Box className="center-column">
             {projects.warning && <Alert severity="warning">{projects.warning}</Alert>}
             {home ? (
               <ResearchHome brief={brief} onExample={fillPrompt}
-                feed={campusAvailable&&project.interests.length?<InterestFeed topics={project.interests} open={setCampus} edit={()=>setEditingProject(true)}/>:null}>{questionBox}</ResearchHome>
+                feed={campusAvailable&&project.interests.length?<InterestFeed topics={project.interests} open={setCampus} edit={()=>setEditingProject("edit")}/>:null}>{questionBox}</ResearchHome>
             ) : (
               <Box className="conversation-area">
                 <Stack spacing={2.2}>
@@ -558,17 +563,23 @@ function Workspace({projects}: {projects:Projects}) {
                     </Stack>
                   ))}
                 </Stack>
-                <Box ref={taskActions}/>
+                <Box ref={taskActions} className="task-anchor"/>
                 {searchState==="loading" && <Button sx={{alignSelf:"flex-start"}} onClick={stopSearch}>停止搜索</Button>}
                 {showPlan && <Stack spacing={1.5} className="focus-preview">
                   {requirements.loading && <Stack direction="row" sx={{alignItems:"center",gap:1}}>
-                    <CircularProgress size={16}/><Typography role="status">正在梳理你的问题…</Typography>
+                    <CircularProgress size={16} aria-label="整理需求"/>
                     <Button size="small" onClick={requirements.cancel}>停止分析</Button>
                   </Stack>}
-                  {requirements.proposal && <Box>
-                    <Typography variant="h4" component="h1">{requirements.proposal.goal}</Typography>
-                    {plan && <Typography variant="body2" sx={{mt:0.75,color:"text.secondary"}}>{plan.approach}</Typography>}
-                  </Box>}
+                  {requirements.proposal && (plan&&messages.at(-1)?.role==="assistant"&&messages.at(-1)?.content===requirements.proposal.reply?
+                    <Box component="details" className="approach">
+                      <summary>研究思路</summary>
+                      <Typography variant="subtitle1" component="h1">{requirements.proposal.goal}</Typography>
+                      <Typography variant="body2" sx={{color:"text.secondary"}}>{plan.approach}</Typography>
+                    </Box>:
+                    <Box>
+                      <Typography variant="subtitle1" component="h1">{requirements.proposal.goal}</Typography>
+                      {plan&&<Typography variant="body2" sx={{mt:0.5,color:"text.secondary"}}>{plan.approach}</Typography>}
+                    </Box>)}
                   {requirements.error && <Alert severity="info">{requirements.error}</Alert>}
                   {!!requirements.pending.length && (!showPanel || contextTab!=="requirements") &&
                     <Stack direction="row" useFlexGap sx={{alignItems:"baseline",flexWrap:"wrap",gap:1}}>
@@ -577,18 +588,6 @@ function Workspace({projects}: {projects:Projects}) {
                     </Stack>}
                 </Stack>}
                 <Stack className="task-options" direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
-                  {showPlan && <>
-                    <Button variant="outlined" color="inherit" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
-                      onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>核对检索词</Button>
-                    <Button variant="outlined" size="small" color="inherit" onClick={()=>readSources()} disabled={comparison.refreshing}>
-                      {comparison.refreshing?"读取资料库…":"公开资料："+comparison.sources.length+" 份"}
-                    </Button>
-                    {(!showPanel || contextTab!=="requirements") && <Button variant="outlined" size="small" color="inherit" onClick={()=>reveal("requirements")}>
-                      {activeCriteria.length?"查看筛选条件":"确认需求"}
-                    </Button>}
-                    {(requirements.confirmed.some(r=>r.importance!=="unresolved")||plan?.format==="comparison") &&
-                      <Button variant="outlined" size="small" onClick={()=>reveal("comparison")}>选择候选并比较</Button>}
-                  </>}
                   {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
                     key={restoreEpoch}
                     requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
@@ -598,12 +597,26 @@ function Workspace({projects}: {projects:Projects}) {
                       void comparison.refresh(ids);
                       brief.show(b,true);
                     }} onPreview={s=>setSelectedSource({kind:"local",preview:true,source:{...s,kind:"research-web",characters:0}})}/>}
+                  {showPlan && <>
+                    <Button color="inherit" size="small" disabled={requirements.loading||requirements.text.trim().length<2}
+                      onClick={()=>requestSearchConfirmation(plan?.publicQuery??requirements.text)}>核对检索词</Button>
+                    {(!showPanel || contextTab!=="requirements") && <Button size="small" color="inherit" onClick={()=>reveal("requirements")}>
+                      {activeCriteria.length?"查看筛选条件":"确认需求"}
+                    </Button>}
+                    {comparison.sources.length>0&&<Button size="small" color="secondary" onClick={()=>readSources()} disabled={comparison.refreshing}>
+                      {comparison.refreshing?"读取资料库…":"公开资料："+comparison.sources.length+" 份"}
+                    </Button>}
+                    {(requirements.confirmed.some(r=>r.importance!=="unresolved")||plan?.format==="comparison") &&
+                      <Button size="small" color="secondary" aria-label="选择候选并比较" onClick={()=>reveal("comparison")}>比较</Button>}
+                  </>}
                 </Stack>
                 {searchResults.length>0 && <DiscoveryResults results={searchResults} meta={searchMeta} checked={selectedSearchIds}
                   batch={batchResults} busy={batchLoading} error={batchError}
                   onToggle={toggleSearchResult} onCapture={analyzeSelectedSources}
                   onCancel={()=>{activeBatch.current?.abort();setBatchLoading(false);setBatchError("已取消。已保存的快照会保留。");}}
-                  onSelect={setSelectedSource} onRead={()=>readSources()} onCompare={()=>reveal("comparison")}/>}
+                  onSelect={setSelectedSource}
+                  onRead={()=>readSources([...new Set(batchResults.flatMap(r=>r.source?[r.source.sourceVersionId]:[]))])}
+                  onCompare={()=>reveal("comparison")}/>}
                 {(brief.canOpportunity || brief.canSource || brief.active) && <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",gap:1,mt:1}}>
                   {brief.canOpportunity && <Button variant="contained" onClick={()=>brief.create("opportunity")}>生成机会简报</Button>}
                   {brief.canSource && <Button variant="outlined" onClick={()=>brief.create("source")}>生成资料简报</Button>}
@@ -642,7 +655,7 @@ function Workspace({projects}: {projects:Projects}) {
         setGuide([context,...requirements.confirmed.map(r=>r.description),shareProfile?profileText(project):"",workflow?instructions(workflow):""].filter(Boolean).join("\n"));
         requirements.setDetails(null);
       }} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
-      {editingProject && <ProjectDialog projects={projects} requirements={requirements} onClose={()=>setEditingProject(false)}/>}
+      {editingProject && <ProjectDialog fresh={editingProject==="create"} projects={projects} requirements={requirements} onClose={()=>setEditingProject(null)}/>}
 
       {lookup&&<SourceLookup render={access.render} personal={access.personal} onClose={()=>setLookup(false)}
         onOpen={source=>{setLookup(false);setSelectedSource(source);void comparison.refresh()}}/>}
@@ -676,11 +689,11 @@ function Workspace({projects}: {projects:Projects}) {
         <DialogTitle>确认发送检索请求</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={1.5}>
-            <Typography variant="body2">将以下文字发给外部搜索服务 Exa。请先移除个人敏感信息。</Typography>
+            <Typography variant="body2">将发送至 Exa</Typography>
             {editingSearch ?
               <TextField autoFocus multiline label="本次检索描述" value={pendingSearchQuery}
                 onChange={e=>setPendingSearchQuery(e.target.value)} slotProps={{htmlInput:{maxLength:4000}}}
-                helperText="只修改本次检索的文字，原始需求保留。"/> :
+                helperText="不修改原始需求。"/> :
               <Box>
                 <Typography sx={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontWeight:500}}>{pendingSearchQuery}</Typography>
                 <Button size="small" onClick={()=>setEditingSearch(true)}>编辑检索描述</Button>
@@ -693,7 +706,6 @@ function Workspace({projects}: {projects:Projects}) {
             {activeCriteria.map(item=>
               <Typography key={item.id} variant="body2">{item.importance === "hard" ? "硬性条件" : "偏好"}：{item.description}</Typography>
             )}
-            <Typography variant="caption" sx={{color:"text.secondary"}}>不会附上未确认的条件或个人笔记。</Typography>
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -744,13 +756,10 @@ function Workspace({projects}: {projects:Projects}) {
             </> : !projects.tasks.length && <Typography>这个项目还没有保存的对话。</Typography>}
             <Button onClick={()=>{setSourceDialog("");reveal("artifacts");}}>查看已保存的成果</Button>
           </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
-            <Typography variant="body2">AI 查询扩展默认关闭。搜索前可修改检索词，选择是否附上已确认的条件。</Typography>
-            <Typography variant="body2">勾选后，已确认的硬性条件和偏好会作为相关性上下文发送给 Exa。未确认的条件不会发送。</Typography>
-            <Typography variant="body2">同一任务的检索结果按网址合并。获取的公开快照保存在当前资料库，笔记和成果只保存在当前浏览器。</Typography>
-            <Box component="details">
-              <Typography component="summary" variant="body2" sx={{color:"text.secondary"}}>查询扩展与配置</Typography>
-              <Typography variant="body2" sx={{mt:1}}>现有测试没有证明稳定提升检索质量。可通过服务端 CAMPUS_LUMEN_SEARCH_PLANNER 开启。</Typography>
-            </Box>
+            <Typography variant="body2">搜索前可编辑检索词，选择是否附上已确认的条件。</Typography>
+            <Typography variant="body2">勾选后，Exa 会收到已确认的硬性条件和偏好。</Typography>
+            <Typography variant="body2">公开快照存入资料库。笔记和成果仅存此浏览器。</Typography>
+            <Typography variant="body2">未确认的条件和笔记不会随检索词发送。</Typography>
           </Stack> : <Stack spacing={1.5}>
             <>
               <Typography>Campus Lumen 是独立开发的大学生信息工作台，并非学校官方服务。</Typography>
@@ -761,9 +770,7 @@ function Workspace({projects}: {projects:Projects}) {
             </>
           </Stack>}
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button variant="contained" onClick={() => setSourceDialog("")}>知道了</Button>
-        </DialogActions>
+
       </Dialog>
 
     </Box>

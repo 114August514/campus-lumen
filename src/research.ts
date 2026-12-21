@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import { z } from "zod";
 import { CandidateSource } from "./comparison";
 import { ReadingFormat } from "./brief";
@@ -6,7 +7,7 @@ import { ReadingFormat } from "./brief";
 // It has no implicit opportunity, eligibility constraint or decision.
 export const ReadingRequest=z.object({
   question:z.string().trim().min(2).max(4000),
-  versionIds:z.array(CandidateSource.shape.versionId).min(1).max(4),
+  versionIds:z.array(CandidateSource.shape.versionId).min(1).max(SOURCE_BATCH_LIMIT),
   format:ReadingFormat,
   research:z.object({
     phase:z.enum(["review","synthesis"]),

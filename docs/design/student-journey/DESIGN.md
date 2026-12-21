@@ -53,6 +53,11 @@ actions. The question surface retains the #42 visual language. A reviewable
 plan, progress and cited result live with the conversation. Source, file
 and interest lists use the existing document rows and MUI dialogs.
 
+For #61 keep the three prompt cards and all permanent composer actions.
+Remove the extra heading and card subtitles. Reserve quieter text for context
+that changes an action. Group quota and logout. Only secondary research
+parameters collapse. Show the actual outgoing scope and limits before approval.
+
 ## 6. Components
 
 Keep V2 React, Material UI and shared theme overrides. Use flat lists,

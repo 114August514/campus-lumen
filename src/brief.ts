@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT, MAX_LOCAL_PASSAGES } from "./source-batch";
 import {inTrial} from "./session";
 import {fileOrigin} from "./project-files";
 import { CampusProvenance } from "./campus";
@@ -21,13 +22,15 @@ const Member=z.object({
 export type BriefMember=z.infer<typeof Member>;
 const Choice=z.object({name:z.string(),members:z.array(Member).min(1).max(4)});
 export type Choice=z.infer<typeof Choice>;
-export const Answer=z.object({
+const answerSchema=(maxPassages:number)=>z.object({
   passages:z.array(z.object({
     text:z.string().trim().min(1).max(1000),
     references:z.array(z.string().min(1).max(24)).min(1).max(8),
-  }).strict()).max(8),
+  }).strict()).max(maxPassages),
   unanswered:z.array(z.string().trim().min(1).max(500)).max(5),
 }).strict().refine(a=>a.passages.length+a.unanswered.length>0,"Empty answer");
+const MODEL_PASSAGES=8;
+export const Answer=answerSchema(MODEL_PASSAGES);
 export type Answer=z.infer<typeof Answer>;
 
 const Statement=z.object({
@@ -70,17 +73,18 @@ export const Brief=z.object({
   }).strict().optional(),
   reading:z.object({
     format:ReadingFormat,
-    answer:Answer,
+    answer:answerSchema(MAX_LOCAL_PASSAGES),
     files:z.literal(true).optional(),
     campus:CampusProvenance.optional(),
     processing:ReadingProcessing.optional(),
-  }).optional(),
+  }).refine(r=>r.answer.passages.length<=MODEL_PASSAGES ||
+    ((r.files||r.campus) && r.processing!=="model-assisted" && r.format==="digest")).optional(),
   synthesis:Synthesis.optional(),
   goal:z.string().max(8000),requirements:z.array(confirmed).max(12),
   choices:z.array(Choice).min(1).max(6),
   openQuestions:z.array(z.string()).default([]),completed:z.array(z.int().nonnegative()).default([]),
   note:z.string().max(4000),turns:z.array(BriefTurn).max(30),
-}).refine(b=>b.choices.length<=4 || (b.mode==="reading" && !!b.investigation && !b.reading?.campus && !b.reading?.files))
+}).refine(b=>b.choices.length<=SOURCE_BATCH_LIMIT || (b.mode==="reading" && !!b.investigation && !b.reading?.campus && !b.reading?.files))
 .refine(b=>(b.mode==="reading" ? !!b.reading && (!b.reading.campus || b.reading.campus.documents.length===b.choices.length) && !b.requirements.length && !b.synthesis &&
     b.choices.every(c=>c.members.length===1) &&
     new Set(b.choices.map(c=>c.members[0]!.source.versionId)).size===b.choices.length :

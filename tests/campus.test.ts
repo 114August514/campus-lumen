@@ -1,7 +1,7 @@
 import { expect,test } from "bun:test";
 import { createHash } from "node:crypto";
-import { Brief,briefSources } from "../src/brief";
-import { briefMarkdown } from "../src/brief-file";
+import { Answer,Brief,briefSources } from "../src/brief";
+import { briefMarkdown,loadBriefs,saveBrief } from "../src/brief-file";
 import { createApp } from "../src/server/app";
 import { CampusProvider } from "../src/server/campus";
 import type { Capture } from "../src/acquisition";
@@ -160,4 +160,44 @@ test("campus read uses configured model only when both corpus and user authorize
   const timeoutBrief=Brief.parse(await r3.json());
   expect(timeoutBrief.reading!.processing).toBe("model-timeout-fallback-local");
   expect(briefMarkdown(timeoutBrief)).toContain("无法确认上游是否已接收");
+});
+
+test("four campus sources preserve all twelve local excerpts and citations after a model fallback",async()=>{
+  const rows=Array.from({length:4},(_,i)=>{
+    const quotes=["开放时间","预约方式","入馆要求"].map(t=>t+"见第"+(i+1)+"份说明。");
+    const body=quotes.join("\n");
+    const document_id=(i+1).toString().repeat(16);
+    const body_sha256=createHash("sha256").update(body).digest("hex");
+    return {...item,canonical_url:url+"-"+i,document_id,body,body_sha256,evidence:quotes.map(quote=>{
+      const start=body.indexOf(quote);
+      return {document_id,body_sha256,start,end:start+quote.length,quote};
+    })};
+  });
+  const versions=new Map<string,Capture>();
+  const campus=new CampusProvider(async job=>({snapshot,count:4,total:4,allowExternalModel:true,items:job.action==='read'?rows.slice(0,job.urls.length):rows}),{
+    get:async id=>versions.get(id)??null,
+    save:async c=>{versions.set(c.version.id,c);return {created:true};},
+  });
+  const app=createApp({campus,researcher:async()=>{throw new Error("fixture timeout");}});
+  for(const count of [3,4]){
+    const items=rows.slice(0,count);
+    const response=await app.request("/api/campus/read",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({query,snapshot,urls:items.map(r=>r.canonical_url),useModel:count===4})});
+    expect(response.status).toBe(200);
+    let value="[]";
+    const storage={getItem:()=>value,setItem:(_:string,v:string)=>{value=v;}};
+    saveBrief(Brief.parse(await response.json()),storage);
+    const saved=loadBriefs(storage)[0]!;
+    expect(saved.reading?.processing).toBe(count===4?"model-timeout-fallback-local":"local-only");
+    const answer=saved.reading!.answer;
+    expect(answer.passages).toHaveLength(count*3);
+    expect(Answer.safeParse(answer).success).toBe(false);
+    expect(Brief.safeParse({...saved,reading:{...saved.reading,processing:"model-assisted"}}).success).toBe(false);
+    const refs=briefSources(saved).flatMap(s=>s.quotes);
+    for(const [i,p] of answer.passages.entries()){
+      const {id,evidence}=refs[i]!;
+      expect(p.references).toEqual([id]);
+      expect(versions.get(evidence.sourceVersionId)!.version.content.slice(evidence.start,evidence.end)).toBe(p.text);
+    }
+  }
 });

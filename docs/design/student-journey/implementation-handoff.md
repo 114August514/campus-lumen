@@ -60,3 +60,8 @@ use different labels and that neither pre-fills personal content.
 For #58 and #57 keep the trial login standalone and the workspace shared. Verify
 account switches, mobile quota controls, a method run from a fresh conversation,
 and a route back to direct study without answering follow-up questions.
+
+#61 keeps the question cards and four persistent input actions. Check the current project, saved work,
+recent tasks and menu focus first. Reuse the measured sidebar and composer
+shell. Verify 320, 390, 1015 and 1440 px, including a real trial build with
+isolated accounts. No interaction should trigger hidden outbound requests.

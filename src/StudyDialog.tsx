@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import {apiFetch} from "./session";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
@@ -28,6 +29,12 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
   useEffect(()=>()=>active.current?.abort(),[]);
   const selected=ids.filter(id=>sources.some(s=>s.versionId===id));
   const available=sources.filter(s=>[s.title,new URL(s.url).hostname].some(t=>t.toLowerCase().includes(filter.toLowerCase().trim())));
+  const excess=selected.length-SOURCE_BATCH_LIMIT;
+  // Keep the original brief together while the user narrows it, without moving rows on each click.
+  if(initial.versionIds.length>SOURCE_BATCH_LIMIT) {
+    const original=new Set(initial.versionIds);
+    available.sort((a,b)=>Number(original.has(b.versionId))-Number(original.has(a.versionId)));
+  }
   const request=ReadingRequest.safeParse({question,format,versionIds:selected});
   function cancel() {
     active.current?.abort();
@@ -79,13 +86,16 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
           <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",mb:0.5}}>
             <Typography variant="subtitle2" component="h2">选择资料</Typography>
             <Stack direction="row" spacing={0.5} sx={{alignItems:"center"}}>
-              <Typography variant="caption" color="text.secondary">已选 {selected.length} / 4</Typography>
+              {selected.length>0 && <Typography variant="caption" color="text.secondary">已选 {selected.length}{excess<=0 && " / "+SOURCE_BATCH_LIMIT}</Typography>}
               <Tooltip title="刷新列表"><span><IconButton size="small" aria-label="刷新列表" disabled={busy||refreshing} onClick={onRefresh}><RefreshRounded fontSize="small"/></IconButton></span></Tooltip>
             </Stack>
           </Stack>
           {refreshing && <LinearProgress aria-label="正在读取资料库"/>}
           {!refreshing && failed && <Alert severity="warning">暂时无法读取资料库。请稍后刷新。</Alert>}
           {!refreshing && !failed && ids.length!==selected.length && <Alert severity="info">部分原始版本已不可用，请重新选择。</Alert>}
+          {!refreshing && excess>0 && <Alert severity="info" sx={{mb:1}}>
+            每次最多研读 {SOURCE_BATCH_LIMIT} 份。请取消勾选至少 {excess} 份。
+          </Alert>}
           {sources.length>6 && <TextField label="按标题或网站筛选" fullWidth size="small" disabled={busy} sx={{mt:1,mb:1}}
             value={filter} onChange={e=>setFilter(e.target.value)}/>}
           {available.length>0 && <SelectableDocumentList maxHeight={mobile?"none":"min(43vh,420px)"}>
@@ -94,7 +104,7 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
               return <SelectableDocumentRow
                 key={s.versionId}
                 checked={checked}
-                disabled={busy||(!checked&&selected.length>=4)}
+                disabled={busy||(!checked&&selected.length>=SOURCE_BATCH_LIMIT)}
                 onToggle={()=>setIds(checked?selected.filter(id=>id!==s.versionId):[...selected,s.versionId])}
                 title={s.title||new URL(s.url).hostname}
                 meta={new URL(s.url).hostname}
@@ -105,7 +115,7 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
             })}
           </SelectableDocumentList>}
           {filter && !available.length && <Typography variant="body2" sx={{py:1}}>未找到匹配的资料。换一个标题或网站试试。</Typography>}
-          {!refreshing && !failed && !sources.length && <Typography variant="body2">还没有资料。先搜索网页，再勾选要获取的全文。</Typography>}
+          {!refreshing && !failed && !sources.length && <Typography variant="body2">暂无资料，可先搜索网页并获取全文。</Typography>}
           {!refreshing && !selected.length && !sources.length && <Button size="small" sx={{mt:1}} disabled={busy||question.trim().length<2}
             onClick={()=>onSearch(question)}>搜索网页</Button>}
         </Box>
@@ -114,7 +124,7 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
     </DialogContent>
     <Box sx={{px:{xs:2,sm:3},pt:1.5}}>
       <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>
-        仅发送问题、所选格式和公开快照给模型，每份最多 16,000 字符。不会搜索网页或发送笔记。
+        模型仅接收问题、格式和公开快照（每份最多 16,000 字符），不含笔记。
       </Typography>
       {busy && <><LinearProgress sx={{my:1}}/><Typography role="status" variant="body2">正在研读 {selected.length} 份资料并核对引文…</Typography></>}
       {error && <Alert severity="warning" sx={{mt:1}}>{error}</Alert>}

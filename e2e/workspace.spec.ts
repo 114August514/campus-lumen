@@ -45,20 +45,18 @@ test("help explains authorization and the public source boundary", async ({ page
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(/不会在此处请求或保存你的账号凭据/)).toBeVisible();
-  await dialog.getByRole("button", { name: "知道了" }).click();
+  await dialog.getByRole("button", { name: "关闭" }).click();
   await expect(dialog).toBeHidden();
 });
 
-test("workspace settings explain why query expansion is deliberately disabled",async({page})=>{
+test("settings explain what search sends and keeps private",async({page})=>{
   await page.goto("/");
   await page.getByRole("button",{name:"打开工作区"}).click();
   await progress(page,"检索与保存说明");
   const dialog=page.getByRole("dialog");
-  await expect(dialog.getByText(/AI 查询扩展默认关闭/)).toBeVisible();
-  await dialog.getByText("查询扩展与配置").click();
-  await expect(dialog.getByText(/没有证明稳定提升检索质量/)).toBeVisible();
-  await expect(dialog.getByText(/CAMPUS_LUMEN_SEARCH_PLANNER/)).toBeVisible();
-  await expect(dialog.getByText(/硬性条件和偏好会作为相关性上下文发送给 Exa/)).toBeVisible();
+  await expect(dialog.getByText(/未确认的条件和笔记不会随检索词发送/)).toBeVisible();
+  await expect(dialog.getByText(/CAMPUS_LUMEN_|现有测试/)).toHaveCount(0);
+  await expect(dialog.getByText(/Exa 会收到已确认的硬性条件和偏好/)).toBeVisible();
 });
 
 test("mobile navigation opens and routes to the previously saved conversation view", async ({ page }) => {
@@ -164,10 +162,10 @@ test("search results are displayed as unverified discovery snippets", async ({ p
   await expect(consent.getByRole("heading", {name:"确认发送检索请求"})).toBeVisible();
   await expect(consent.getByText("2027 USTC undergraduate summer research",{exact:true})).toBeVisible();
   await consent.getByRole("button", {name:"确认并搜索"}).click();
-  await expect(page.getByText(/本轮新增 1 条候选来源/)).toBeVisible();
+  await expect(page.getByText(/找到 1 个网页/)).toBeVisible();
   await page.screenshot({path:"data/captures/ui-screenshots/multi-query-search.png"});
   await expect(page.getByRole("link", { name: "USTC official research notice" })).toBeVisible();
-  await expect(page.getByText(/搜索摘要尚未核验/)).toBeVisible();
+  await expect(page.getByText(/摘要未核实/)).toBeVisible();
   await page.getByText("检索详情",{exact:true}).click();
   await expect(page.getByText(/检索角度 2：USTC official undergraduate research program laboratory/)).toBeVisible();
   await expect(page.getByText(/2 条查询命中/)).toBeVisible();
@@ -239,9 +237,14 @@ test("local public snapshot can be inspected and analyzed without a search provi
   await dialog.getByText("查看保存的原文快照").click();
   await expect(dialog.getByText(quote, { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "开始分析" }).click();
-  await expect(dialog.getByText("候选事实（1）")).toBeVisible();
-  await expect(dialog.getByText(/模型解释仍待核验/)).toBeVisible();
-  await expect(dialog.getByText(/快照原文位置/)).toBeVisible();
+  await expect(dialog.getByText("模型提取（1）")).toBeVisible();
+  await expect(dialog.getByText(/原文位置/)).toHaveCount(0);
+  await dialog.getByRole("button",{name:"定位原文"}).click();
+  await expect(dialog.locator("mark")).toHaveText(quote);
+  await expect(dialog.getByText(/原文位置/)).toBeHidden();
+  await dialog.getByText("快照版本",{exact:true}).click();
+  await expect(dialog.getByText("原文位置 0–"+quote.length)).toBeVisible();
+  await expect(dialog.getByText(versionId,{exact:true})).toBeVisible();
 });
 
 test("local snapshot model failure can be retried and does not invent facts", async ({ page }) => {
@@ -258,7 +261,7 @@ test("local snapshot model failure can be retried and does not invent facts", as
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "开始分析" }).click();
   await expect(dialog.getByText(/分析未完成，可以重试/)).toBeVisible();
-  await expect(dialog.getByText(/候选事实（/)).toHaveCount(0);
+  await expect(dialog.getByText(/模型提取（/)).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "开始分析" })).toBeEnabled();
 });
 
@@ -425,8 +428,12 @@ test("candidate comparison surfaces historical-year and identity-scope warnings 
   await expect(dialog.getByText(/模型评估暂不可用/)).toBeVisible();
   await expect(dialog.getByText(/来源明确指向2026年暑期/)).toBeVisible();
   await expect(dialog.getByText(/不能据此认定中国大陆或本校在读本科生符合资格/)).toBeVisible();
-  await expect(dialog.getByText("2026年暑期",{exact:true})).toBeVisible();
-  await expect(dialog.getByText("international participants",{exact:true})).toBeVisible();
+  const risks=dialog.getByRole("region",{name:"风险提示"});
+  const table=dialog.getByRole("table",{name:"候选资料对比表"});
+  for(const quote of ["2026年暑期","international participants"]){
+    await expect(risks.getByText(quote,{exact:true})).toBeVisible();
+    await expect(table.getByText(quote,{exact:true})).toBeVisible();
+  }
   const original=dialog.getByRole("link",{name:"example.org",exact:true});
   await expect(original).toHaveAttribute("title",source.url);
   await expect(original).toHaveAttribute("href",source.url);
@@ -498,7 +505,7 @@ test("information task prepares requirements and sources concurrently, restores 
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("我想找活动，必须个人参加");
   await page.getByRole("button",{name:"开始研究"}).click();
   await expect(page.getByText(/公开资料：2 份/)).toBeVisible();
-  await expect(page.getByText(/正在梳理你的问题/)).toBeVisible();
+  await expect(page.getByRole("progressbar",{name:"整理需求"})).toBeVisible();
   await page.getByRole("button",{name:"确认需求"}).click();
   release();
   const panel=page.locator(".source-panel");
@@ -599,7 +606,7 @@ test("selected search results are batch-acquired into immutable snapshots with p
   const savedDialog=page.getByRole("dialog");
   await savedDialog.getByRole("button",{name:"查看保存的原文快照"}).click();
   await expect(savedDialog.getByText("Stored USTC source text. "+quote)).toBeVisible();
-  await expect(savedDialog.getByText("候选事实（1）")).toBeVisible();
+  await expect(savedDialog.getByText("模型提取（1）")).toBeVisible();
   await savedDialog.getByRole("button",{name:"定位原文"}).click();
   await expect(savedDialog.locator("mark")).toHaveText(quote);
   await savedDialog.getByRole("button",{name:"关闭"}).click();
@@ -608,7 +615,7 @@ test("selected search results are batch-acquired into immutable snapshots with p
   await retryDialog.getByText("查看保存的原文快照").click();
   await expect(retryDialog.getByText("Stored source text for retry.")).toBeVisible();
   await retryDialog.getByRole("button",{name:"开始分析"}).click();
-  await expect(retryDialog.getByText("候选事实（0）")).toBeVisible();
+  await expect(retryDialog.getByText("模型提取（0）")).toBeVisible();
   await retryDialog.getByRole("button",{name:"关闭"}).click();
   await page.getByRole("button",{name:"比较已获取资料"}).click();
   await panel.getByRole("tab",{name:"比较"}).click();
@@ -656,7 +663,7 @@ test("follow-up searches require confirmation and merge candidates instead of re
   await expect(page.getByText("First university lab")).toBeVisible();
   await expect(page.getByText("Second national laboratory")).toBeVisible();
   await expect(page.getByRole("heading",{name:"2 个网页"})).toBeVisible();
-  await expect(page.getByText(/本轮新增 1 条候选来源，当前任务累计 2 条/)).toBeVisible();
+  await expect(page.getByText(/新增 1 个网页，共 2 个/)).toBeVisible();
   expect(calls).toBe(2);
 });
 
@@ -683,13 +690,13 @@ test("opportunity resolution shows evidence, separates model suggestions from us
   await panel.getByRole("checkbox",{name:/Organizer details/}).check();
   await panel.getByRole("button",{name:"识别实际机会"}).click();
   const dialog=page.getByRole("dialog");
-  await expect(dialog.getByText("可能是同一机会 · 尚待核验")).toBeVisible();
+  await expect(dialog.getByText("是否为同一机会？")).toBeVisible();
   await dialog.getByRole("button",{name:"定位原文"}).first().click();
   const reader=page.getByRole("dialog").last();
   await expect(reader.locator("mark")).toHaveText("Research Program");
   await reader.getByRole("button",{name:"关闭",exact:true}).click();
   await dialog.getByRole("button",{name:"确认同一机会"}).click();
-  await expect(dialog.getByText(/用户确认归并关系/)).toBeVisible();
+  await expect(dialog.getByText(/已确认是同一机会/)).toBeVisible();
   await page.screenshot({path:"data/captures/ui-screenshots/opportunity-review.png"});
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();
   await progress(page,"保存工作区");
@@ -697,11 +704,11 @@ test("opportunity resolution shows evidence, separates model suggestions from us
   await page.getByRole("button",{name:"打开工作区"}).click();
   await progress(page,"恢复工作区");
   await panel.getByRole("button",{name:"查看机会识别结果"}).click();
-  await expect(dialog.getByText(/用户确认归并关系/)).toBeVisible();
+  await expect(dialog.getByText(/已确认是同一机会/)).toBeVisible();
   await dialog.getByRole("button",{name:"保持分开"}).click();
-  await expect(dialog.getByText("用户选择保持来源分开")).toBeVisible();
+  await expect(dialog.getByText("已分开")).toBeVisible();
   await dialog.getByRole("button",{name:"撤销确认"}).click();
-  await expect(dialog.getByText("可能是同一机会 · 尚待核验")).toBeVisible();
+  await expect(dialog.getByText("是否为同一机会？")).toBeVisible();
   expect(calls).toBe(1);
 });
 

@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT, addToSelection } from "./source-batch";
 import {apiFetch} from "./session";
 import { SourceRows } from "./SourceAnalysis";
 import { useEffect, useRef, useState } from "react";
@@ -34,7 +35,7 @@ export function useComparison() {
     opportunities.reset(); cancel(); listRequest.current?.abort(); setRefreshing(false); setSources([]); setSelected([]); setResults([]);
     setEvaluatedRequirements([]); setError(""); setOpen(false);
   }
-  async function refresh(preselect?: string[]) {
+  async function refresh(additions: string[] = []) {
     listRequest.current?.abort();
     const controller = new AbortController(); listRequest.current = controller;
     setRefreshing(true); setError("");
@@ -44,13 +45,14 @@ export function useComparison() {
       const data = ComparisonSources.parse(await response.json());
       if (!controller.signal.aborted) {
         setSources(data.sources);
-        setSelected(old => (preselect ?? old).filter(id => data.sources.some(s => s.versionId === id)).slice(0,4));
+        const available = new Set(data.sources.map(s=>s.versionId));
+        setSelected(old => addToSelection(old.filter(id=>available.has(id)), additions.filter(id=>available.has(id))));
       }
     } catch { if (!controller.signal.aborted) setError("无法读取候选资料。"); }
     finally { if (!controller.signal.aborted) setRefreshing(false); }
   }
   function toggle(id: string) {
-    setSelected(old => old.includes(id) ? old.filter(x => x !== id) : old.length < 4 ? [...old, id] : old);
+    setSelected(old => old.includes(id) ? old.filter(x => x !== id) : addToSelection(old,[id]));
   }
   async function run(requirements: Requirement[]) {
     const chosen = sources.filter(s => selected.includes(s.versionId));
@@ -133,7 +135,7 @@ export function ComparisonPanel({workspace:w,requirements,onConditions}:{
   return <Stack spacing={2}>
     <Box>
       <Stack className="property-header" direction="row">
-        <Typography component="h2" variant="subtitle2">比较对象　{chosen.length} / 4</Typography>
+        <Typography component="h2" variant="subtitle2">比较对象{chosen.length>0 && `　${chosen.length} / ${SOURCE_BATCH_LIMIT}`}</Typography>
         <Button color="inherit" size="small" disabled={w.refreshing||w.loading} onClick={()=>{
           if (!picking||!chosen.length) void w.refresh();
           setPicking(!picking||!chosen.length);
@@ -154,7 +156,7 @@ export function ComparisonPanel({workspace:w,requirements,onConditions}:{
         <Button color="inherit" size="small" onClick={onConditions}>{conditions.length?"调整条件":"确认条件"}</Button>
       </Stack>
       {conditions.map(c=><Typography key={c.id} className="condition-preview">{c.description}</Typography>)}
-      {!conditions.length && <Typography variant="body2" sx={{color:"text.secondary"}}>至少确认一项必要条件或偏好。未知项不参与判断。</Typography>}
+      {!conditions.length && <Typography variant="body2" sx={{color:"text.secondary"}}>请先确认一项必要条件或偏好。</Typography>}
     </Box>
     {requirements.length>12 && <Alert severity="warning">最多比较 12 项条件，请先精简。</Alert>}
     <Typography variant="caption" sx={{color:"text.secondary"}}>比较会把所选正文和已确认条件发送给模型。</Typography>
@@ -187,7 +189,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
     ...(r.comparison?.modelStatus === "unavailable" ? [{
       key: r.source.versionId + ":unavailable",
       source: r.source,
-      message: "模型评估暂不可用。已保留同一版本和条件下的已有结果，其余条件待核验。",
+      message: "模型评估暂不可用，可重试。",
       evidence: [] as {start:number;end:number;quote:string}[],
     }] : []),
     ...(r.comparison?.warnings.map((warning, idx) => ({
@@ -202,7 +204,7 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
     <DialogContent dividers>
       <Stack spacing={1.75}>
         <Stack direction="row" useFlexGap sx={{alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:1}}>
-          <Typography variant="body2" color="text.secondary">模型按整份资料比较，缺少信息的条件保留为待核验，点击引文可核对原文。</Typography>
+          <Typography variant="body2" color="text.secondary">按整份资料比较</Typography>
           {allWarnings.length > 0 && <Button size="small" color="inherit" startIcon={<WarningAmberRounded fontSize="small" sx={{color:"warning.main"}}/>}
             aria-expanded={warningsOpen} onClick={()=>setWarningsOpen(v=>!v)}>
             {warningsOpen ? "收起风险提示" : "查看 " + allWarnings.length + " 项风险提示"}
@@ -210,13 +212,13 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
         </Stack>
         {stale && <Alert severity="warning">条件已变化：此处展示上次评估时的条件。请重新比较。</Alert>}
         {allWarnings.length > 0 && <Collapse in={warningsOpen}>
-          <Stack spacing={1.25} sx={{px:2,py:1.5,bgcolor:"background.paper",border:1,borderColor:"divider",borderRadius:1}}>
+          <Stack role="region" aria-label="风险提示" spacing={1.25} sx={{px:2,py:1.5,bgcolor:"background.paper",border:1,borderColor:"divider",borderRadius:1}}>
             <Typography variant="subtitle2" sx={{color:"warning.main"}}>核验与风险提示（{allWarnings.length}）</Typography>
             {allWarnings.map(item => <Box key={item.key} sx={{pt:1,borderTop:1,borderColor:"divider","&:first-of-type":{borderTop:0,pt:0}}}>
               <Typography variant="caption" sx={{fontWeight:600,display:"block"}}>{item.source.title}</Typography>
               <Typography variant="body2" sx={{mt:0.25}}>{item.message}</Typography>
               {item.evidence.map(e => <Stack key={e.start+":"+e.end} direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap",gap:1,mt:0.5}}>
-                <Typography variant="caption" color="text.secondary" sx={{maxWidth:"100%",overflowWrap:"anywhere"}}>原文（{e.start}–{e.end}）：{e.quote.slice(0,120)}{e.quote.length>120?"…":""}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{maxWidth:"100%",overflowWrap:"anywhere"}}>{e.quote.slice(0,120)}{e.quote.length>120?"…":""}</Typography>
                 <Button size="small" onClick={()=>onOpenSnapshot(item.source,e)}>定位原文</Button>
               </Stack>)}
             </Box>)}
@@ -280,7 +282,6 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                       <Box>
                         <Typography component="blockquote" className="excerpt" sx={{fontSize:"0.85rem !important",lineHeight:"1.6 !important",my:"4px !important"}}>{row.evidence[0]!.quote}</Typography>
                         <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
-                          <Typography variant="caption" color="text.secondary">原文 {row.evidence[0]!.start}–{row.evidence[0]!.end}</Typography>
                           <Button size="small" sx={{minHeight:26,py:0.25,px:0.75,fontSize:"0.8125rem"}} onClick={()=>onOpenSnapshot(r.source,row.evidence[0]!)}>定位原文</Button>
                         </Stack>
                       </Box>
@@ -292,7 +293,6 @@ export function ComparisonDialog({workspace:w, requirements, onOpenSnapshot, onB
                           {row.evidence.slice(1).map(e => <Box key={e.start + ":" + e.end}>
                             <Typography component="blockquote" className="excerpt" sx={{fontSize:"0.85rem !important",lineHeight:"1.6 !important",my:"4px !important"}}>{e.quote}</Typography>
                             <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
-                              <Typography variant="caption" color="text.secondary">原文 {e.start}–{e.end}</Typography>
                               <Button size="small" sx={{minHeight:26,py:0.25,px:0.75,fontSize:"0.8125rem"}} onClick={()=>onOpenSnapshot(r.source,e)}>定位原文</Button>
                             </Stack>
                           </Box>)}

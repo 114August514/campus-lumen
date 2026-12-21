@@ -27,7 +27,7 @@ function Sources({sources,selected,toggle,onOpen,local}:{
   return <>
     <Stack sx={{p:2.5,py:2}}>
       <Typography component="h2" variant="subtitle1">资料来源（{sources.length}）</Typography>
-      {!local && <Typography variant="caption" sx={{color:"text.secondary"}}>勾选追问时使用的资料</Typography>}
+      {!local && <Typography variant="caption" sx={{color:"text.secondary"}}>勾选用于追问的资料</Typography>}
     </Stack>
     <Divider/>
     <Stack divider={<Divider/>}>
@@ -95,7 +95,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
       </Box>}
       {brief.openQuestions.map(q=><Alert key={q} severity="warning">{q}</Alert>)}
       {sources.some(s=>s.member.incomplete) && <Alert severity="info">
-        来源 {sources.filter(s=>s.member.incomplete).map(s=>s.number).join("、")} {files?"只解析或读取了前 16,000 个字符。":"仅读取前 16,000 个字符。后文可能包含其他条件。"}
+        来源 {sources.filter(s=>s.member.incomplete).map(s=>s.number).join("、")} {files?"只解析或读取了前 16,000 个字符。":"仅读取前 16,000 个字符。"}
       </Alert>}
       {!answer.passages.length && <Typography>所选资料还不足以回答这个问题。</Typography>}
       {localExcerpts && sources.map(({member,number,name,quotes},i)=>{
@@ -138,8 +138,8 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
   const steps=nextSteps(brief);
   const partial=sources.some(s=>s.member.incomplete);
   const differences=brief.requirements.filter((_,i)=>new Set(brief.choices.map(c=>choiceStatus(c,i))).size>1);
-  const subtitle=brief.choices.length===1?"按已确认的条件核对这个选择。":differences.length?
-    "先看判断有差异的条件 · "+differences.map(r=>r.description).join("、"):"各候选的判断相同，可逐项查看证据与待核查事项。";
+  const subtitle=brief.choices.length===1?"按已确认条件评估。":differences.length?
+    "先看判断有差异的条件 · "+differences.map(r=>r.description).join("、"):"各项判断一致。";
   return <Stack component="article" spacing={2.25}>
     <Box>
       {!brief.synthesis && <Typography component="h1" variant="h3" sx={{lineHeight:1.45}}>
@@ -153,7 +153,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         {brief.createdAt.slice(0,10)}　{brief.choices.length} 个候选　{brief.synthesis?"模型基于引文给出建议":brief.mode==="source"?"整份资料比较":"逐个机会评估"}
       </Typography>
     </Box>
-    {partial && <Alert severity="info">部分资料尚未读完或评估，相关结论仍需核实。</Alert>}
+    {partial && <Alert severity="info">部分资料未读完或评估未完成。</Alert>}
     {!brief.synthesis && <AuthorControls brief={brief} update={update}/>}
     <DecisionContent brief={brief} onQuote={locate} wide={wide} toggle={toggle} update={update} search={search}/>
     <Divider/>
@@ -161,9 +161,6 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
     <Typography component="summary" variant="h4">逐项评估依据</Typography>
     <Stack spacing={1.75} sx={{mt:1.5}}>
     {!brief.synthesis && <Typography variant="body1">{subtitle}</Typography>}
-    <Typography variant="body2" color="text.secondary">
-      以下为模型判断，最新状态请核对原站。
-    </Typography>
     {brief.requirements.map((r,i)=><Box key={r.id} sx={{pt:i?2:0,borderTop:i?1:0,borderColor:"divider"}}>
       <Typography variant="caption" color="text.secondary">{importanceLabels[r.importance]}</Typography>
       <Typography component="h2" variant="subtitle1">{r.description}</Typography>
@@ -183,7 +180,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
                 {f?.reason??"这份来源的评估尚未完成。"}
               </Typography>
               {f?.evidence.map(e=><Button size="small" key={e.start+"-"+e.end} onClick={()=>onOpen(m.source,e)}>
-                原文 {referenceId(source,e) ?? `${e.start}–${e.end}`}
+                原文 {referenceId(source,e) ?? ""}
               </Button>)}
             </Box>;
           })}
@@ -200,7 +197,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
     </Box>}
     <TextField label="我的决定与下一步" multiline
       minRows={2} value={brief.note} onChange={e=>update({note:e.target.value})}
-      slotProps={{htmlInput:{maxLength:4000}}} helperText="个人笔记只保存在本机，下载文件时会一并包含。"/>
+      slotProps={{htmlInput:{maxLength:4000}}} helperText="笔记仅存本机，下载时一并导出。"/>
   </Stack>;
 }
 
@@ -267,7 +264,7 @@ export function BriefLibrary({w,onRead,onCompare}:{w:BriefWorkspace;onRead:()=>v
     <Box>
       <Typography className="property-label" component="h2">本机成果{saved?.length?"　"+saved.length:""}</Typography>
       {!saved && <Alert severity="warning">暂时无法读取成果。请检查浏览器存储。</Alert>}
-      {!saved?.length && saved && <Typography variant="body2" sx={{color:"text.secondary",py:1}}>保存后的答复、清单和简报会出现在这里。</Typography>}
+      {!saved?.length && saved && <Typography variant="body2" sx={{color:"text.secondary",py:1}}>还没有保存的成果。</Typography>}
       {saved?.map(b=>{
         const title=b.goal||b.choices[0]!.name;
         return <Stack key={b.id} className="document-row" direction="row">

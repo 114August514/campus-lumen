@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import {apiFetch} from "./session";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography, useMediaQuery, IconButton, Tooltip, Menu, MenuItem } from "@mui/material";
@@ -30,7 +31,7 @@ export function SourceRows({workspace:w,sources,onSelect,onRead,maxHeight}:{
         const id=source.versionId;
         const checked=w.selected.includes(id);
         const title=source.title||source.url;
-        const disabled=w.loading||w.opportunities.busy||(!checked&&w.selected.length>=4);
+        const disabled=w.loading||w.opportunities.busy||(!checked&&w.selected.length>=SOURCE_BATCH_LIMIT);
         return <SelectableDocumentRow
           key={id}
           checked={checked}
@@ -70,7 +71,7 @@ export function LocalSources({workspace:w,onSelect,onRead,onSearch}:{
     {!w.refreshing && !w.error && !w.sources.length && <Typography variant="body2" sx={{color:"text.secondary"}}>获取网页全文后，可以在这里选择资料。</Typography>}
     {w.sources.length>0 && <Box>
       <Typography className="property-label">
-        {showAll?"资料库 "+w.sources.length+" 份，最多选 4 份":"已选来源"}
+        {showAll?"资料库 "+w.sources.length+" 份，最多选 "+SOURCE_BATCH_LIMIT+" 份":"已选来源"}
       </Typography>
       <SourceRows workspace={w} sources={showAll?w.sources:current} onSelect={onSelect} onRead={id=>onRead([id])}
         maxHeight={showAll && w.sources.length>6 ? "min(52dvh, 420px)" : undefined}/>
@@ -167,6 +168,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
               <Box component="details">
                 <Typography component="summary" variant="caption" sx={{color:"text.secondary"}}>快照版本</Typography>
                 <Typography component="p" variant="caption" sx={{overflowWrap:"anywhere"}}>{selected.source.versionId}</Typography>
+                {activeEvidence&&<Typography component="p" variant="caption">原文位置 {activeEvidence.start}–{activeEvidence.end}</Typography>}
               </Box>
             </>}
           </Stack>}
@@ -174,7 +176,7 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
         {inspect && snapshot===null && !snapshotError && <Typography role="status">正在打开快照…</Typography>}
         {snapshotError && <Alert severity="warning">{snapshotError}</Alert>}
         {activeEvidence && snapshot !== null && snapshot.slice(activeEvidence.start,activeEvidence.end)!==activeEvidence.quote &&
-          <Alert severity="warning">引用位置与已保存快照不匹配；为避免错误定位，请以原始快照为准。</Alert>}
+          <Alert severity="warning">引文与快照不符，请查看原文。</Alert>}
         {snapshot !== null && <Box>
           {!inspect && <Button size="small" onClick={()=>setSnapshotExpanded(value=>!value)}>
             {snapshotExpanded ? "收起原文快照" : "查看保存的原文快照"}
@@ -191,22 +193,21 @@ export function SourceAnalysisDialog({ selected, confirmedRequirements, onClose 
             </Box>
           </Box>}
         </Box>}
-        {!inspect && <Typography variant="caption" sx={{color:"text.secondary"}}>分析时将发送公开正文和已确认条件给模型。查看原文不调用模型。</Typography>}
-        {loading && <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}><CircularProgress size={18}/><Typography>正在分析资料……</Typography></Stack>}
+        {!inspect && <Typography variant="caption" sx={{color:"text.secondary"}}>分析会把公开正文和已确认条件发给模型。</Typography>}
+        {loading && <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}><CircularProgress size={18}/><Typography>分析中…</Typography></Stack>}
         {error && <Alert severity="warning">{error}</Alert>}
         {result && <>
-          <Typography variant="caption" color="text.secondary">快照获取时间：{result.source.acquiredAt} · {result.source.contentCharacters} 字符 · {result.extraction.textCoverage === "full" ? "已处理快照全文" : "仅处理部分文本"}</Typography>
+          {selected?.kind==="search"&&<Typography variant="caption" color="text.secondary">{result.source.acquiredAt.slice(0,10)} 获取</Typography>}
+          {result.extraction.textCoverage==="partial"&&<Typography variant="body2" sx={{color:"warning.main"}}>已读前 {result.extraction.processedCharacters} 字符，共 {result.source.contentCharacters} 字符。</Typography>}
 
-          <Typography variant="subtitle1">候选事实（{result.extraction.proposals.length}）</Typography>
-          <Typography variant="body2" color="text.secondary">原文定位只表示文字存在，模型解释仍待核验。</Typography>
-          {result.extraction.proposals.length === 0 && <Typography>没有提取到候选事实，不代表该资料没有相关信息。</Typography>}
+          <Typography variant="subtitle1">模型提取（{result.extraction.proposals.length}）</Typography>
+          {result.extraction.proposals.length === 0 && <Typography>未提取到事实，可查看原文。</Typography>}
           {result.extraction.proposals.map(proposal => <Box key={proposal.id} sx={{pt:2,borderTop:1,borderColor:"divider"}}>
             <Typography variant="body1">{proposal.statement}</Typography>
-            <Typography variant="caption" color="text.secondary">{proposal.categoryHint} · {proposal.temporalHint ?? "时间未知"}</Typography>
+            <Typography variant="caption" color="text.secondary">{proposal.temporalHint??"未注明时间"}</Typography>
             {proposal.evidence.length ? proposal.evidence.map(e => <Box key={e.start + ":" + e.end} sx={{ borderLeft: "3px solid", borderColor: "primary.light", pl: 1.5, mt: 1 }}>
               <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{e.quote}</Typography>
               <Stack direction="row" spacing={1} sx={{alignItems:"center",flexWrap:"wrap"}}>
-                <Typography variant="caption" color="text.secondary">快照原文位置 {e.start}–{e.end}</Typography>
                 <Button size="small" disabled={snapshot===null} onClick={()=>{
                   if(snapshot?.slice(e.start,e.end)!==e.quote){setSnapshotError("引用位置与已保存快照不匹配，请以原始快照为准。");return;}
                   setActiveEvidence({start:e.start,end:e.end,quote:e.quote});setSnapshotExpanded(true);
