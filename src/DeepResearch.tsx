@@ -183,7 +183,7 @@ export function DeepResearch({links,onAccess,requirements:w,initial,save,onReady
               </TextField>}
             </Stack>
           </Box>
-          <Typography variant="body2">以下网页检索词和网址发给 Exa</Typography>
+          <Typography variant="body2">{links?"网页检索词将发给 Exa":"网页检索词和网址将发给 Exa"}</Typography>
           {draft.plan.queries.map((q,i)=><TextField key={i} size="small" multiline value={q} disabled={i<draft.completed.length}
             label={(i===0?"首轮检索":i===1?"交叉核查":draft.plan.literature?"论文检索词（发给 Crossref）":"补充检索")+(i<draft.completed.length?"（已完成）":"")}
             slotProps={{htmlInput:{maxLength:300}}}
@@ -193,7 +193,7 @@ export function DeepResearch({links,onAccess,requirements:w,initial,save,onReady
           </Typography>}
           <Stack spacing={0.75}>
             <Typography variant="caption" sx={{color:"text.secondary"}}>
-              仅公开网页和题录，每份最多发给模型 16,000 字符。快照存入资料库。
+              公开资料会保存到资料库，每份最多发送 16,000 个字符给模型。
             </Typography>
             {state&&<Typography variant="caption" sx={{color:"text.secondary"}}>已发请求无法撤回，继续时可能重试。</Typography>}
           </Stack>
@@ -202,7 +202,7 @@ export function DeepResearch({links,onAccess,requirements:w,initial,save,onReady
       </DialogContent>
       <DialogActions sx={{alignItems:"center"}}>
         <Typography variant="body2" sx={{flex:{xs:"1 1 100%",sm:"1 1 260px"},color:"text.secondary",textWrap:"balance",fontSize:13}} aria-live="polite">
-          {inTrial?"扣 "+Math.max(1,remaining)+" 次 · ":""}最多检索 {remaining} 次，读 {(remaining-papers)*draft.plan.pages} 个网页{papers?"和 "+draft.plan.pages+" 条题录":""}，调用模型 {remaining+1} 次
+          {inTrial?"扣 "+Math.max(1,remaining)+" 次 · ":""}最多检索 {remaining} 次，读 {(remaining-papers)*draft.plan.pages} 个网页{papers?"和 "+draft.plan.pages+" 条题录":""}
         </Typography>
         <Button color="inherit" onClick={()=>setDraft(undefined)}>返回</Button>
         <Button variant="contained" disabled={!valid} onClick={()=>void start(draft)}>{state?"确认并继续":"确认并开始研究"}</Button>

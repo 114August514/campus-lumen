@@ -16,7 +16,7 @@ function CoverageLine({row, workspace:w}: {row: OpportunityResolution["sources"]
   return <Box>
     <Typography variant="body2">{row.source.title}</Typography>
     <Typography variant="caption" color="text.secondary" component="div">
-      {row.failure==="model-unconfigured"?"未配置模型，正文未识别":row.state==="failed"?"识别失败":row.state==="no-mentions"?"未识别到明确机会":row.mentionCount+" 条机会提及"}
+      {row.failure==="model-unconfigured"?"模型不可用，未分析正文":row.state==="failed"?"识别失败":row.state==="no-mentions"?"未识别到明确机会":row.mentionCount+" 条机会提及"}
       {coverage ? <> · {coverage.unit==="rows"?"仅检查表格":coverage.skipped?"正文位置":"已处理正文"} {coverage.through} / {coverage.total} {coverage.unit==="rows"?"行":"字符"}
         {coverage.skipped>0 && coverage.unit==="rows" && " · "+coverage.skipped+" 行不完整或无法解析，已跳过"}
         {coverage.skipped>0 && coverage.unit==="characters" && " · 其中 "+coverage.skipped+" 个字符因提取达到上限未能定位，仍需核对"}
@@ -27,7 +27,7 @@ function CoverageLine({row, workspace:w}: {row: OpportunityResolution["sources"]
     {row.state==="failed" && <Button size="small" disabled={w.busy}
       onClick={()=>w.retry(row.source.versionId)}>仅重试此来源</Button>}
     {coverage?.possiblyTruncated && <Typography variant="caption" component="div" color="warning.main">
-      保存的快照可能被截断。继续提取仅覆盖现有内容，更多岗位需获取完整来源。
+      这份资料可能不完整，请到原站核对其余岗位。
     </Typography>}
     {coverage && coverage.through < coverage.total &&
       <Button size="small" disabled={w.busy} onClick={()=>w.run([row.source.versionId],coverage.through)}>继续提取</Button>}
@@ -56,10 +56,10 @@ function MentionEvidence({mention:m, workspace:w, onOpenSnapshot, allowAlias}: {
     <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap"}}>
       {scope && <Button size="small" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?"收起证据":"查看岗位证据"}</Button>}
       {allowAlias && !alias && <FormControlLabel sx={{m:0}} control={<Checkbox size="small" checked={w.aliasKeys.includes(key)}
-        disabled={w.busy} onChange={()=>w.selectAlias(key)}/>} label="选择别名"/>}
+        disabled={w.busy} onChange={()=>w.selectAlias(key)}/>} label="选中合并"/>}
     </Stack>
     {alias && <Typography variant="body2">已确认同一机会：{aliasNames?.join("、")}
-      <Button size="small" disabled={w.busy} onClick={()=>w.unlink(key)}>撤销别名归组</Button></Typography>}
+      <Button size="small" disabled={w.busy} onClick={()=>w.unlink(key)}>取消合并</Button></Typography>}
     {expanded && <>
       <Box component="details">
         <Typography component="summary" variant="caption" sx={{color:"text.secondary"}}>{m.source.acquiredAt.slice(0,10)} 获取 · 快照版本</Typography>
@@ -95,19 +95,19 @@ export function OpportunityDialog({workspace:w,selected,sources,requirements,onO
       <Stack spacing={2} sx={{overflowWrap:"anywhere"}}>
         <Box component="details" sx={{color:"text.secondary"}}>
           <Typography component="summary" variant="body2">识别范围与限制</Typography>
-          <Typography variant="body2">每份资料每次最多识别 12 条。表格按行读取，正文由模型解读。</Typography>
+          <Typography variant="body2">每份资料每次最多识别 12 条。</Typography>
         </Box>
-        {w.loading && <Alert severity="info">正在识别已选资料……</Alert>}
+        {w.loading && <Alert severity="info">正在识别已选资料…</Alert>}
         {w.error && <Alert severity="warning">{w.error}</Alert>}
         {value && result && <>
           {stale && <Alert severity="info">以下结果来自上一次选择，当前选择已变更。</Alert>}
-          <Typography variant="subtitle2">{result.sources.length} 份资料 · {candidates.length} 个当前独立候选</Typography>
+          <Typography variant="subtitle2">{result.sources.length} 份资料 · {candidates.length} 个候选</Typography>
           <OpportunityAssessmentPanel workspace={w} requirements={requirements} onOpenSnapshot={onOpenSnapshot}/>
           {result.unavailableVersionIds?.map(id=><Alert severity="warning" key={id}>
-            {sources.find(s=>s.versionId===id)?.title??"快照"}（{id.slice(0,12)}）暂不可用。其他来源的结果已保留，请重新加载候选资料核对缺失版本。
+            {sources.find(s=>s.versionId===id)?.title??"快照"}（{id.slice(0,12)}）暂不可用。请刷新资料库后重试。
           </Alert>)}
           {result.sources.map(s=><CoverageLine key={s.source.versionId} row={s} workspace={w}/>)}
-          {result.sources.length>1 && <Typography variant="caption">同一项目用了不同名称？核对期次后，可勾选别名归组。各来源的证据分开保留。</Typography>}
+          {result.sources.length>1 && <Typography variant="caption">同一期的同一项目，可选中后合并。</Typography>}
           {result.proposals.map(p=>{
             const decision = value.reviews[p.id];
             const hasAlias = p.mentions.some(m=>w.linked.has(mentionKey(m)));
@@ -141,7 +141,7 @@ export function OpportunityDialog({workspace:w,selected,sources,requirements,onO
       <Button color="inherit" onClick={()=>w.setOpen(false)}>关闭</Button>
       {w.aliasKeys.length>0 && <>
         {!w.canLink && <Typography variant="caption">请选择 2–4 个不同来源、类型相同且期次不冲突的机会</Typography>}
-        <Button disabled={w.busy||!w.canLink} onClick={w.link}>确认别名归组（{w.aliasKeys.length}）</Button>
+        <Button disabled={w.busy||!w.canLink} onClick={w.link}>确认合并（{w.aliasKeys.length}）</Button>
       </>}
       {w.assessment.loading ? <Button onClick={w.assessment.cancel}>取消机会评估</Button> :
         value && <Button variant={onBrief?"outlined":"contained"} disabled={w.loading||!count||count>12||!w.assessment.state.selected.length}

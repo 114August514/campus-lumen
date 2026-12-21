@@ -136,8 +136,7 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
             helperText={source?.url??(links&&address&&!url?"请输入不含登录信息的公开 HTTPS 网址，或选择推荐站点。":undefined)}/>}/>:<>
           <TextField select size="small" label="平台" value={site.id} disabled={busy}
             onChange={e=>{reset();setSite(personalSites.find(s=>s.id===e.target.value)!)}}
-            helperText={site.topic+" · "+(site.adapter==="opencli"?"OpenCLI":"Agent Reach")+
-              (site.verified?"":" · 待实测")}>
+            helperText={site.topic}>
             {personalSites.map(s=><MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
           </TextField>
           <TextField size="small" label="站内检索词" value={query} disabled={busy} autoComplete="off"
@@ -146,13 +145,13 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
             control={<Checkbox checked={detail} disabled={busy} onChange={e=>{clear();setDetail(e.target.checked)}}/>}/>}
         </>}
         {gated&&<Box>
-          <Typography variant="body2">{adapter?login==="check"?"此页需要账号，可授权本机工具读取这一页。":login==="required"?"本机会话不可用，请在个人浏览器中登录。":"请在打开的本机窗口完成登录，之后继续读取。":"此页需要账号，当前环境未接入该站的个人登录。可在原站自行查看。"}</Typography>
+          <Typography variant="body2">{adapter?login==="check"?"此页需要账号，可授权本机工具读取这一页。":login==="required"?"请先登录该平台。":"登录后回到这里继续。":"此页需要登录，请到原站查看。"}</Typography>
           {adapter?<Button disabled={busy} onClick={resume}>{login==="check"?"授权本机读取":login==="required"?"登录并继续":"我已登录，继续"}</Button>:
             <Button component="a" href={gated} target="_blank" rel="noreferrer noopener">访问原站</Button>}
           <Button onClick={close}>跳过此来源</Button>
         </Box>}
         {privateMode&&!gated&&!results&&<Typography variant="body2" sx={{color:"text.secondary"}}>
-          本机查询{site.name}，最多 3 条。不入库，关闭即清空。模型分析需另行确认。
+          最多显示 3 条，关闭后清空。发送给模型前会请你确认。
         </Typography>}
         {busy&&<><LinearProgress/><Typography role="status" variant="body2">正在读取…</Typography></>}
         {error&&<Alert severity="warning">{error}</Alert>}

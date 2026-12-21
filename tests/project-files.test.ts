@@ -64,31 +64,31 @@ describe("localFileRoutes consent, fingerprint, and processing status", () => {
     expect(brief.reading?.processing).toBe("model-assisted");
     expect(brief.reading?.answer.passages.length).toBe(1);
     const md = briefMarkdown(brief);
-    expect(md).toContain("已授权并由模型依据");
-    expect(md).not.toContain("未调用外部模型");
-    expect(md).not.toContain("未发送给外部模型");
+    expect(md).toContain("模型整理");
+    expect(md).not.toContain("原文摘录，未发送给模型");
+    expect(md).not.toContain("未发送给模型");
 
     // Verify truthful labels for fallback, timeout fallback, and legacy records without processing field.
     const fallbackBrief: Brief = {
       ...brief,
       reading: { ...brief.reading!, format: "digest", processing: "model-fallback-local" },
     };
-    expect(readingProcessingLabel(fallbackBrief, 1)).toContain("失败后已回退至本机原文摘录");
-    expect(briefMarkdown(fallbackBrief)).not.toContain("仅在本机处理");
+    expect(readingProcessingLabel(fallbackBrief, 1)).toContain("模型分析失败，以下为原文摘录");
+    expect(briefMarkdown(fallbackBrief)).not.toContain("未发送给模型");
 
     const timeoutBrief: Brief = {
       ...brief,
       reading: { ...brief.reading!, format: "digest", processing: "model-timeout-fallback-local" },
     };
-    expect(readingProcessingLabel(timeoutBrief, 1)).toContain("无法确认上游是否已接收");
-    expect(briefMarkdown(timeoutBrief)).toContain("无法确认上游是否已接收");
+    expect(readingProcessingLabel(timeoutBrief, 1)).toContain("无法确认模型是否收到资料");
+    expect(briefMarkdown(timeoutBrief)).toContain("无法确认模型是否收到资料");
 
     const legacyBrief: Brief = {
       ...brief,
       reading: { format: "digest", files: true, answer: brief.reading!.answer },
     };
-    expect(readingProcessingLabel(legacyBrief, 1)).toContain("无法确认是否曾调用外部模型");
-    expect(briefMarkdown(legacyBrief)).not.toContain("未调用外部模型");
-    expect(briefMarkdown(legacyBrief)).not.toContain("未发送给外部模型");
+    expect(readingProcessingLabel(legacyBrief, 1)).toContain("无法确认是否曾发送给模型");
+    expect(briefMarkdown(legacyBrief)).not.toContain("原文摘录，未发送给模型");
+    expect(briefMarkdown(legacyBrief)).not.toContain("未发送给模型");
   });
 });

@@ -161,17 +161,11 @@ export function campusRoutes(provider?:CampusProvider,researcher?:Researcher) {
         const passages=documents.flatMap((doc,i)=>doc.excerpts.map((e,j)=>({
           text:e.quote,references:[(i+1)+"."+(j+1)],
         })));
-        const fallbackNote=processing==="model-timeout-fallback-local"
-          ? "外部模型请求超时（无法确认上游是否已接收），已回退至关键词摘录，请核对原文。"
-          : processing==="model-fallback-local"
-            ? "已尝试外部模型处理，失败后已回退至关键词摘录，请核对原文。"
-            : "";
         result=Brief.parse({
           id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:input.data.query,
           reading:{format:"digest",campus:provenance,processing,answer:{passages,unanswered:documents.flatMap(d=>{
-            if(!d.excerpts.length)return ["《"+d.title+"》未找到直接相关的原句，请核对原文。"];
-            if(fallbackNote)return ["《"+d.title+"》"+fallbackNote];
-            if(d.coverage==="partial")return ["《"+d.title+"》仅按关键词找到部分相关原句，请核对原文。"];
+            if(!d.excerpts.length)return ["《"+d.title+"》未找到直接相关的原文。"];
+            if(d.coverage==="partial")return ["《"+d.title+"》只找到部分相关原文。"];
             return [];
           })}},
           requirements:[],note:"",turns:[],choices:documents.map(d=>({name:d.title,members:[{

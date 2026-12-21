@@ -109,11 +109,8 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
             <Button variant="contained" type="submit" disabled={loading||query.length>300}>搜索</Button>
           </Stack>
         </Box>
-        {results?.allowExternalModel===false && <Typography variant="caption" color="text.secondary">
-          {inTrial?"仅提供原文和摘录。":"仅在本机检索和摘录。"}
-        </Typography>}
         {error && <Alert severity="warning">{error}</Alert>}
-        {loading && <LinearProgress aria-label="正在读取本机索引"/>}
+        {loading && <LinearProgress aria-label="正在查找校内资料"/>}
         {results && <>
           <Stack direction="row" sx={{alignItems:"baseline",justifyContent:"space-between",gap:1}}>
             <Typography variant="subtitle2" role="status">
@@ -121,7 +118,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
             </Typography>
             {selected.length>0 && <Typography variant="caption" color="text.secondary">已选 {selected.length} / {SOURCE_BATCH_LIMIT}</Typography>}
           </Stack>
-          {!results.results.length && <Typography variant="body2">校内快照中没有匹配项。可缩短关键词，或到学校官网核对。</Typography>}
+          {!results.results.length && <Typography variant="body2">未找到相关资料，试试更短的关键词。</Typography>}
           {results.results.length>0 && <Box ref={setList} className="selectable-list" onScroll={mobile?undefined:scroll}
             sx={mobile?{}:{maxHeight:"min(48vh,420px)",overflowY:"auto",overscrollBehavior:"contain"}}>
             {results.nextOffset || results.results.length>CAMPUS_PAGE_SIZE ?

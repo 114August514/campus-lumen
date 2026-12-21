@@ -48,7 +48,7 @@ test("a question can end in a cited, downloadable checklist without discovery or
   await page.locator(".source-panel").getByRole("button",{name:prompt,exact:true}).click();
   await expect(reader.getByRole("checkbox",{name:"完成步骤 1"})).toBeChecked();
   await expect(reader.getByRole("textbox",{name:"我的笔记"})).toHaveValue("与同学约时间");
-  await reader.getByRole("button",{name:"核对检索词并补查",exact:true}).click();
+  await reader.getByRole("button",{name:"继续查找",exact:true}).click();
   const confirm=page.getByRole("dialog",{name:"确认发送检索请求"});
   await expect(confirm.getByText("周末开放吗？",{exact:true})).toBeVisible();
   await expect(confirm.getByText(/与同学约时间/)).toHaveCount(0);

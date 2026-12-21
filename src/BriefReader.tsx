@@ -50,7 +50,7 @@ function Sources({sources,selected,toggle,onOpen,local}:{
                 <Typography variant="body2">{member.source.title}</Typography>
               </Box>}
               <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",gap:1.5}}>
-                <Button size="small" sx={{minWidth:0,px:0,minHeight:26,fontSize:"0.8125rem"}} onClick={()=>onOpen(member.source)}>查看原文快照</Button>
+                <Button size="small" sx={{minWidth:0,px:0,minHeight:26,fontSize:"0.8125rem"}} onClick={()=>onOpen(member.source)}>查看原文</Button>
                 {new URL(member.source.url).protocol==="https:" && <Button component="a" size="small" sx={{minWidth:0,px:0,minHeight:26,fontSize:"0.8125rem"}} href={member.source.url} target="_blank" rel="noopener noreferrer">访问原站</Button>}
               </Stack>
               {quotes.length>0 && <Box component="details">
@@ -95,7 +95,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
       </Box>}
       {brief.openQuestions.map(q=><Alert key={q} severity="warning">{q}</Alert>)}
       {sources.some(s=>s.member.incomplete) && <Alert severity="info">
-        来源 {sources.filter(s=>s.member.incomplete).map(s=>s.number).join("、")} {files?"只解析或读取了前 16,000 个字符。":"仅读取前 16,000 个字符。"}
+        来源 {sources.filter(s=>s.member.incomplete).map(s=>s.number).join("、")} {files?"仅部分内容可读。":"仅读取前 16,000 个字符。"}
       </Alert>}
       {!answer.passages.length && <Typography>所选资料还不足以回答这个问题。</Typography>}
       {localExcerpts && sources.map(({member,number,name,quotes},i)=>{
@@ -107,7 +107,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
             {q.evidence.quote} <Citations refs={["E"+q.id]} onQuote={locate}/>
           </Typography>)}
           <Stack direction="row" spacing={1}>
-            <Button size="small" onClick={()=>onOpen(member.source)}>查看原文快照</Button>
+            <Button size="small" onClick={()=>onOpen(member.source)}>查看原文</Button>
             {!files && <Button size="small" component="a" href={member.source.url} target="_blank" rel="noreferrer">访问原站</Button>}
           </Stack>
         </Stack>;
@@ -125,7 +125,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         <Typography variant="h4" component="h2">还需核实</Typography>
         {answer.unanswered.map((q,i)=><Box key={i} sx={{pt:i?1:0,borderTop:i?1:0,borderColor:"divider"}}>
           <Typography variant="body2">{q}</Typography>
-          {!campus && !files && <Button size="small" sx={{mt:0.5,ml:-0.75}} onClick={()=>search(q)}>核对检索词并补查</Button>}
+          {!campus && !files && <Button size="small" sx={{mt:0.5,ml:-0.75}} onClick={()=>search(q)}>继续查找</Button>}
         </Box>)}
       </Stack>}
       <Box sx={{pt:2,borderTop:1,borderColor:"divider"}}>
@@ -138,8 +138,8 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
   const steps=nextSteps(brief);
   const partial=sources.some(s=>s.member.incomplete);
   const differences=brief.requirements.filter((_,i)=>new Set(brief.choices.map(c=>choiceStatus(c,i))).size>1);
-  const subtitle=brief.choices.length===1?"按已确认条件评估。":differences.length?
-    "先看判断有差异的条件 · "+differences.map(r=>r.description).join("、"):"各项判断一致。";
+  const subtitle=brief.choices.length===1?"":differences.length?
+    differences.map(r=>"「"+r.description+"」").join("、")+"的匹配结果不同。":"各项判断一致。";
   return <Stack component="article" spacing={2.25}>
     <Box>
       {!brief.synthesis && <Typography component="h1" variant="h3" sx={{lineHeight:1.45}}>
@@ -150,7 +150,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         <Typography variant="body2" sx={{whiteSpace:"pre-wrap",my:1}}>{brief.goal}</Typography>
       </Box>}
       <Typography variant="body2" sx={{color:"text.secondary",mt:0.75}}>
-        {brief.createdAt.slice(0,10)}　{brief.choices.length} 个候选　{brief.synthesis?"模型基于引文给出建议":brief.mode==="source"?"整份资料比较":"逐个机会评估"}
+        {brief.createdAt.slice(0,10)}　{brief.choices.length} 个候选　{brief.mode==="source"?"资料比较":"机会比较"}
       </Typography>
     </Box>
     {partial && <Alert severity="info">部分资料未读完或评估未完成。</Alert>}
@@ -160,7 +160,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
     <Box component="details" open={!brief.synthesis}>
     <Typography component="summary" variant="h4">逐项评估依据</Typography>
     <Stack spacing={1.75} sx={{mt:1.5}}>
-    {!brief.synthesis && <Typography variant="body1">{subtitle}</Typography>}
+    {!brief.synthesis && subtitle && <Typography variant="body1">{subtitle}</Typography>}
     {brief.requirements.map((r,i)=><Box key={r.id} sx={{pt:i?2:0,borderTop:i?1:0,borderColor:"divider"}}>
       <Typography variant="caption" color="text.secondary">{importanceLabels[r.importance]}</Typography>
       <Typography component="h2" variant="subtitle1">{r.description}</Typography>

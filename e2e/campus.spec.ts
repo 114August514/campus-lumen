@@ -47,7 +47,7 @@ test("campus-only reading checks the original and reopens without contacting a m
   await page.setViewportSize({width:1440,height:900});
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("预约");
   await page.getByRole("button",{name:"校内资料",exact:true}).click();
-  await expect(page.getByText(/仅在本机检索和摘录/)).toBeVisible();
+  await expect(page.getByText(/仅在本机检索和摘录|USTC-Know/)).toHaveCount(0);
   await expect(page.getByRole("button",{name:"模型分析"})).toHaveCount(0);
   const choose=page.getByRole("checkbox",{name:source.title});
   await page.getByRole("button",{name:source.title}).click();
@@ -57,7 +57,7 @@ test("campus-only reading checks the original and reopens without contacting a m
   await choose.check();
   await page.getByRole("button",{name:"对照原文（1/4）"}).click();
   const reader=page.getByRole("dialog",{name:"校内资料摘录"});
-  await expect(reader.getByText(/仅在本机处理/)).toBeVisible();
+  await expect(reader.getByText(/原文摘录，未发送给模型/)).toBeVisible();
   await expect(reader.getByRole("button",{name:"发送追问"})).toHaveCount(0);
   await reader.getByRole("button",{name:"保存成果"}).click();
   await expect(reader.getByText("已存本机")).toBeVisible();
@@ -125,5 +125,5 @@ test("campus continuation retries in place, retains cross-page selection and res
   await expect(checks).toHaveCount(2);
   await expect(dialog.getByRole("checkbox",{checked:true})).toHaveCount(0);
   await field.fill("无匹配");await btn("搜索").click();
-  await expect(dialog.getByText(/没有匹配项/)).toBeVisible();
+  await expect(dialog.getByText(/未找到相关资料/)).toBeVisible();
 });

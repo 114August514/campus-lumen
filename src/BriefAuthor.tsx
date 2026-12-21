@@ -25,13 +25,13 @@ export function AuthorControls({brief,update}:{brief:Brief;update:BriefWorkspace
       if (!response.ok) {
         const problem=await response.json().catch(()=>({})) as {code?:string};
         throw new Error(response.status===503?"综合分析服务未配置。":response.status===422?"请先重新核对所选证据。":
-          problem.code==="timeout"?"本次综合分析超时。":problem.code==="uncited"?"模型的引用与候选不一致，已拦截。":"模型暂时没有返回可验证的简报。");
+          problem.code==="timeout"?"本次综合分析超时。":problem.code==="uncited"?"引文与候选不符。":"暂时无法生成有依据的简报。");
       }
       const parsed=Synthesis.safeParse(await response.json());
       if (!parsed.success || !validSynthesis(parsed.data,request.data)) throw new Error("简报引用无法核对。");
       if (!controller.signal.aborted) update({goal:request.data.background,synthesis:parsed.data,completed:[]});
     } catch (e) {
-      if (!controller.signal.aborted) setError((e instanceof Error && e.name==="Error"?e.message:"综合分析未完成。")+" 下方保留逐项比较，可重试。");
+      if (!controller.signal.aborted) setError((e instanceof Error && e.name==="Error"?e.message:"综合分析未完成。")+" 可重试或查看逐项比较。");
     } finally { if (!controller.signal.aborted) setBusy(false); }
   }
   return <Stack spacing={1.5} sx={{py:2,borderBlock:"1px solid",borderColor:"divider"}}>

@@ -48,7 +48,7 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
         const problem=await response.json().catch(()=>({})) as {code?:string;error?:string};
         throw new Error(response.status===429?(problem.error||"请稍后重试。"):response.status===422?"所选引文已无法核对，请重新获取资料或取消勾选该来源。":
           response.status===503?"模型暂不可用。仍可阅读简报、查看原文和下载。":
-          problem.code==="uncited"?"回答引用了未选资料，已拦截。请缩小问题范围后重试。":
+          problem.code==="uncited"?"回答引用了未选资料，请缩小问题范围后重试。":
           problem.code==="invalid-answer"?"回答结构不完整，请重试本次提问。":
           problem.code==="timeout"?"等待回答超时，可以重试本次提问。":"没有收到可核对的回答。请稍后重试。");
       }
@@ -58,7 +58,7 @@ export function BriefQuestions({brief,contexts,onAppend,onQuote}:{
       onAppend({question:request.data.question,answer,sourceScope:contextScope(contexts)});
       setQuestion("");
     } catch (e) {
-      if (!controller.signal.aborted) setError(e instanceof Error && e.name==="Error" ? e.message:"请求未完成，请保留问题稍后重试。");
+      if (!controller.signal.aborted) setError(e instanceof Error && e.name==="Error" ? e.message:"请求未完成，请稍后重试。");
     } finally { if (!controller.signal.aborted) setBusy(false); }
   }
   const blocked=!contexts.length || tooLong || brief.turns.length>=30;
