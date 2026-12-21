@@ -54,7 +54,7 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
         const problem=await response.json().catch(()=>({})) as {code?:string};
         throw new Error(response.status===503?"模型暂不可用。仍可查看已保存的原文。":
           response.status===422?"无法核对所选资料，请刷新列表后重新选择。":
-          problem.code==="uncited"?"有引文无法在所选快照中准确定位，未展示这次回答。可以重试或缩小范围。":
+          problem.code==="uncited"?"部分引文无法核对，请重试或减少所选资料。":
           problem.code==="timeout"?"阅读超时，可以减少资料或重试。":"没有收到可核对的回答，请重试。");
       }
       const brief=Brief.parse(await response.json());
@@ -124,7 +124,7 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
     </DialogContent>
     <Box sx={{px:{xs:2,sm:3},pt:1.5}}>
       <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>
-        模型仅接收问题、格式和公开快照（每份最多 16,000 字符），不含笔记。
+        问题、成果形式和所选公开资料会发给模型，每份最多 16,000 个字符。不含笔记。
       </Typography>
       {busy && <><LinearProgress sx={{my:1}}/><Typography role="status" variant="body2">正在研读 {selected.length} 份资料并核对引文…</Typography></>}
       {error && <Alert severity="warning" sx={{mt:1}}>{error}</Alert>}

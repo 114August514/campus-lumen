@@ -9,11 +9,11 @@ import type { SelectedSource } from "./SourceAnalysis";
 export type SearchMeta=Pick<SearchDiscoveryResponse,"provider"|"searchTimeMs"|"warnings"|"notices"|"strategy"|"queries"|"costUsd"> & {lastSearch?:{query:string;limit:number}|undefined};
 type Batch=SourceAnalysisBatchResponse["results"];
 const states:Record<Batch[number]["status"],string>={
-  done:"已获取全文并完成提取",
+  done:"已保存并分析",
   "not-returned":"服务未返回正文",
   "retrieval-failed":"全文获取失败",
-  "persistence-failed":"快照保存失败",
-  "extraction-failed":"快照已保存 · 模型提取失败",
+  "persistence-failed":"原文保存失败",
+  "extraction-failed":"已保存，分析失败",
   cancelled:"已中断",
 };
 function webUrl(value:string) {
@@ -54,7 +54,7 @@ export function DiscoveryResults({results,meta,checked,batch,busy,error,searchin
       {busy && <LinearProgress sx={{my:1}} aria-label="正在获取全文"/>}
       <Typography variant="caption" component="p" sx={{color:"text.secondary",mt:0.5}}>
         {checked.length?"保存所选网页，正文和已确认条件将发给模型。":
-          acquired?"已保存 "+acquired+" 份快照。"+(acquired<results.length?"其余摘要未核实。":"") :"摘要未核实。"}
+          acquired?"已保存 "+acquired+" 份原文。"+(acquired<results.length?"其余摘要未核实。":"") :"摘要未核实。"}
       </Typography>
     </Box>
     {error && <Alert severity="warning">{error}</Alert>}
@@ -84,17 +84,17 @@ export function DiscoveryResults({results,meta,checked,batch,busy,error,searchin
           {acquired.extraction?.proposals.slice(0,3).map(p=><Box key={p.id} sx={{my:1}}>
             {p.statement!==p.evidence[0]?.quote && <Typography variant="body2">{p.statement}</Typography>}
             {p.evidence[0]?<Typography component="blockquote" variant="body2" className="excerpt">{p.evidence[0].quote}</Typography>:
-              <Typography variant="caption" color="warning.main">未定位到精确原文</Typography>}
+              <Typography variant="caption" color="warning.main">未找到对应原文</Typography>}
           </Box>)}
           <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap",gap:1}}>
             <Typography variant="caption" sx={{color:"text.secondary"}}>
-              {source.acquiredAt.slice(0,10)} 获取　{source.contentCharacters} 字符
-              {acquired.extraction?.textCoverage==="partial"?"　仅处理部分正文":""}
+              {source.acquiredAt.slice(0,10)} 获取
+              {acquired.extraction?.textCoverage==="partial"?"　仅读取了部分正文":""}
             </Typography>
             <Button size="small" onClick={()=>onSelect({kind:"local",source:{versionId:source.sourceVersionId,
               title:source.title,url:source.url,kind:"public-discovery",acquiredAt:source.acquiredAt,characters:source.contentCharacters},
               ...(acquired.extraction?{analysis:{source,extraction:acquired.extraction}}:{})})}>
-              {acquired.status==="extraction-failed"?"查看快照 / 重试提取":"查看已保存快照"}
+              {acquired.status==="extraction-failed"?"查看原文并重试":"查看原文"}
             </Button>
           </Stack>
         </>:<>
@@ -111,7 +111,7 @@ export function DiscoveryResults({results,meta,checked,batch,busy,error,searchin
     {meta && <Box component="details" sx={{mt:2,color:"text.secondary"}}>
       <Typography component="summary" variant="body2">检索详情</Typography>
       <Typography component="p" variant="caption" sx={{my:0.75}}>
-        {meta.provider}　{meta.searchTimeMs} ms　外部检索费用 {meta.costUsd===null?"未知":"约 $"+meta.costUsd.toFixed(3)}（不含模型）
+        {meta.provider}　检索费用 {meta.costUsd===null?"未知":"约 $"+meta.costUsd.toFixed(3)}（不含模型）
       </Typography>
       {meta.queries.map((q,i)=><Typography component="p" key={i} variant="caption">检索角度 {i+1}：{q.query} · {q.purpose}</Typography>)}
     </Box>}

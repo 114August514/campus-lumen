@@ -57,10 +57,10 @@ test("table evidence, manual aliases and continuation survive checkpoint restore
   const reader=page.getByRole("dialog").last();
   await expect(reader.locator("mark")).toHaveText("Mentor 2");
   await reader.getByRole("button",{name:"关闭",exact:true}).click();
-  await card("Alpha-1").getByRole("checkbox",{name:"选择别名"}).check();
-  await card("Beta-1").getByRole("checkbox",{name:"选择别名"}).check();
-  await dialog.getByRole("button",{name:/确认别名归组/}).click();
-  await expect(dialog.getByText(/12 个当前独立候选/)).toBeVisible();
+  await card("Alpha-1").getByRole("checkbox",{name:"选中合并"}).check();
+  await card("Beta-1").getByRole("checkbox",{name:"选中合并"}).check();
+  await dialog.getByRole("button",{name:/确认合并/}).click();
+  await expect(dialog.getByText(/12 个候选/)).toBeVisible();
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();
   await progress(page,"保存工作区");
   await page.reload();
@@ -69,10 +69,10 @@ test("table evidence, manual aliases and continuation survive checkpoint restore
   await panel.getByRole("button",{name:"查看机会识别结果"}).click();
   await dialog.getByRole("button",{name:"继续提取"}).click();
   await expect(card("Alpha-13")).toBeVisible();
-  await expect(dialog.getByText(/13 个当前独立候选/)).toBeVisible();
+  await expect(dialog.getByText(/13 个候选/)).toBeVisible();
   await expect(dialog.getByRole("button",{name:"继续提取"})).toHaveCount(0);
-  await card("Beta-1").getByRole("button",{name:"撤销别名归组"}).click();
-  await expect(dialog.getByText(/14 个当前独立候选/)).toBeVisible();
+  await card("Beta-1").getByRole("button",{name:"取消合并"}).click();
+  await expect(dialog.getByText(/14 个候选/)).toBeVisible();
   expect(calls).toEqual([0,12]);
 });
 
@@ -92,8 +92,8 @@ test("opportunity assessment keeps partial work across cancellation, restore, co
     await route.fulfill({json:answer}).catch(()=>{});
   });
   const {dialog,panel,card}=await openTables(page,true);
-  for (const name of ["Alpha-1","Beta-1"]) await card(name).getByRole("checkbox",{name:"选择别名"}).check();
-  await dialog.getByRole("button",{name:/确认别名归组/}).click();
+  for (const name of ["Alpha-1","Beta-1"]) await card(name).getByRole("checkbox",{name:"选中合并"}).check();
+  await dialog.getByRole("button",{name:/确认合并/}).click();
   await card("Alpha-1").getByRole("checkbox",{name:"选择已归组机会"}).check();
   await dialog.getByRole("button",{name:"评估所选机会"}).click();
   await expect(dialog.getByText("要求物理")).toBeVisible();
@@ -119,7 +119,7 @@ test("opportunity assessment keeps partial work across cancellation, restore, co
   await panel.getByRole("tab",{name:"比较"}).click();
   await panel.getByRole("button",{name:"查看机会识别结果"}).click();
   await expect(dialog.getByText(/条件或所选机会已变化/)).toBeVisible();
-  await card("Alpha-1").getByRole("button",{name:"撤销别名归组"}).click();
+  await card("Alpha-1").getByRole("button",{name:"取消合并"}).click();
   await expect(dialog.getByText(/请重新选择并评估/)).toBeVisible();
   await expect(dialog.getByText(/物理背景 · 硬性条件 · 存在冲突/)).toHaveCount(0);
 });
@@ -271,7 +271,7 @@ test("a student can check, question, save, download and reopen a scoped brief",a
   await dialog.getByRole("button",{name:"评估所选机会"}).click();
   await dialog.getByRole("button",{name:"生成研究简报"}).click();
   const reader=page.getByRole("dialog",{name:"研究简报"});
-  await expect(reader.getByText(/先看判断有差异/)).toBeVisible();
+  await expect(reader.getByText(/物理背景.*匹配结果不同/)).toBeVisible();
   expect(asks).toBe(0);
   const sourceOne=reader.getByRole("button",{name:"原文 1.3",exact:true}).first();
   await sourceOne.click();

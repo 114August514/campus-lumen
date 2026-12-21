@@ -131,15 +131,15 @@ function Workspace({projects}: {projects:Projects}) {
   const [campusAvailable,setCampusAvailable]=useState(false);
   const [modelAvailable,setModelAvailable]=useState(false);
   const [campus,setCampus]=useState<string|null>(null);
-  const [lookup,setLookup]=useState(false);
-  const [access,setAccess]=useState({sources:false,personal:false,render:false});
+  const [lookup,setLookup]=useState<boolean|string>(false);
+  const [access,setAccess]=useState({sources:false,personal:false,browser:false,render:false,links:false});
   const [canImport,setCanImport]=useState(false);
   const [fileQuery,setFileQuery]=useState<string|null>(null);
   useEffect(()=>{
     const ctl=new AbortController();
     void apiFetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
       if(ctl.signal.aborted)return;
-      setAccess({sources:data.sourceAccess===true,personal:data.personalAccess===true,render:data.renderAvailable===true});
+      setAccess({browser:data.browserAccess===true,links:data.linkAvailable===true,sources:data.sourceAccess===true,personal:data.personalAccess===true,render:data.renderAvailable===true});
       setCampusAvailable(data.campusAvailable===true);
       setCanImport(data.fileImport===true);
       setModelAvailable(data.modelConfigured===true);
@@ -474,7 +474,7 @@ function Workspace({projects}: {projects:Projects}) {
         })),confirmedRequirements:requirements.confirmed.filter(r=>r.importance!=="unresolved")}),
       });
       if (!response.ok) throw new Error(response.status === 503
-        ? "全文获取、快照存储或模型服务尚未配置。"
+        ? "暂时无法获取或分析网页。"
         : "批量获取未完成，请检查来源或稍后重试。");
       const payload = await response.json() as SourceAnalysisBatchResponse;
       const statuses = new Set(["done","not-returned","retrieval-failed","persistence-failed","extraction-failed","cancelled"]);
@@ -613,7 +613,7 @@ function Workspace({projects}: {projects:Projects}) {
                 <Stack className="task-options" direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
                   {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
                     key={restoreEpoch}
-                    requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
+                    links={access.links} onAccess={setLookup} requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
                     workflow={workflow} profile={shareProfile?profileText(project):""}
                     onReady={b=>{
                       const ids=briefSources(b).map(m=>m.member.source.versionId);
@@ -637,7 +637,7 @@ function Workspace({projects}: {projects:Projects}) {
                   batch={batchResults} busy={batchLoading} error={batchError}
                   onMore={continueSearch} searching={searchState==="loading"}
                   onToggle={toggleSearchResult} onCapture={analyzeSelectedSources}
-                  onCancel={()=>{activeBatch.current?.abort();setBatchLoading(false);setBatchError("已取消。已保存的快照会保留。");}}
+                  onCancel={()=>{activeBatch.current?.abort();setBatchLoading(false);setBatchError("已取消，已保存的网页仍在资料库。");}}
                   onSelect={setSelectedSource}
                   onRead={()=>readSources([...new Set(batchResults.flatMap(r=>r.source?[r.source.sourceVersionId]:[]))])}
                   onCompare={()=>reveal("comparison")}/>}
@@ -682,7 +682,7 @@ function Workspace({projects}: {projects:Projects}) {
       }} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
       {editingProject && <ProjectDialog fresh={editingProject==="create"} projects={projects} requirements={requirements} onClose={()=>setEditingProject(null)}/>}
 
-      {lookup&&<SourceLookup render={access.render} personal={access.personal} onClose={()=>setLookup(false)}
+      {lookup&&<SourceLookup browser={access.browser} links={access.links} waiting={typeof lookup==="string"?lookup:null} render={access.render} personal={access.personal} onClose={()=>setLookup(false)}
         onOpen={source=>{setLookup(false);setSelectedSource(source);void comparison.refresh()}}/>}
       {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery} modelAvailable={modelAvailable}
         onClose={()=>setFileQuery(null)} onPreview={setSelectedSource}
@@ -786,7 +786,7 @@ function Workspace({projects}: {projects:Projects}) {
           </Stack> : sourceDialog === "工作区设置" ? <Stack spacing={1.5}>
             <Typography variant="body2">搜索前可编辑检索词，选择是否附上已确认的条件。</Typography>
             <Typography variant="body2">勾选后，Exa 会收到已确认的硬性条件和偏好。</Typography>
-            <Typography variant="body2">公开快照存入资料库。笔记和成果仅存此浏览器。</Typography>
+            <Typography variant="body2">保存的网页可在资料库查看。笔记和成果仅存此浏览器。</Typography>
             <Typography variant="body2">未确认的条件和笔记不会随检索词发送。</Typography>
           </Stack> : <Stack spacing={1.5}>
             <>
@@ -794,7 +794,7 @@ function Workspace({projects}: {projects:Projects}) {
               <Typography variant="body2">「问资料」可生成答复、要点或清单。点引文编号核对原文。</Typography>
               <Typography variant="body2">「搜索网页」会先请你确认检索词。勾选网页获取全文，再研读或比较。</Typography>
               <Typography variant="body2">按回车发送问题，在工作区确认比较条件。</Typography>
-              <Typography variant="body2">公开来源无需登录。不会在此处请求或保存你的账号凭据。</Typography>
+              <Typography variant="body2">需要登录时，请在原站完成。不会在此处请求或保存你的账号凭据。</Typography>
             </>
           </Stack>}
         </DialogContent>

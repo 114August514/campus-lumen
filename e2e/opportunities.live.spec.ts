@@ -23,7 +23,7 @@ async function begin(page:Page, conditions:string[], selected:{name:RegExp;id:st
   for (const item of selected) await panel.getByRole("checkbox",{name:item.name}).check();
   await panel.getByRole("button",{name:"识别实际机会"}).click();
   const dialog=page.getByRole("dialog",{name:"识别实际机会"});
-  await expect(dialog.getByText(/个当前独立候选/)).toBeVisible({timeout:45_000});
+  await expect(dialog.getByText(/个候选/)).toBeVisible({timeout:45_000});
   return {panel,dialog};
 }
 
@@ -47,7 +47,7 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
         await expect(dialog.getByText(new RegExp(seen+" / 55 行"))).toBeVisible();
         await dialog.getByRole("button",{name:"继续提取"}).click();
       }
-      await expect(dialog.getByText(/55 个当前独立候选/)).toBeVisible();
+      await expect(dialog.getByText(/55 个候选/)).toBeVisible();
       await expect(dialog.getByRole("button",{name:"继续提取"})).toHaveCount(0);
       const choices=dialog.getByRole("checkbox",{name:"选择此机会"});
       await expect(choices).toHaveCount(55);
@@ -86,7 +86,7 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
         {name:/3D 打印创新设计大赛校级公告/u,id:versions.announcement},
       ];
       const {dialog}=await begin(page,["允许个人报名"],notices);
-      await expect(dialog.getByText(/2 个当前独立候选/)).toBeVisible();
+      await expect(dialog.getByText(/2 个候选/)).toBeVisible();
       await expect(dialog.getByRole("checkbox",{name:"选择此机会"})).toHaveCount(0);
       const expand=dialog.getByRole("button",{name:"查看岗位证据"});
       await expect(expand).toHaveCount(2);
@@ -95,9 +95,9 @@ if (process.env.CAMPUS_LUMEN_LIVE_OPPORTUNITIES==="1") {
       const review=dialog.getByRole("checkbox",{name:/我已核对名称/});
       await expect(dialog.getByText(/申请条件：.*个人报名/u)).toHaveCount(2);
       for (const i of [0,1]) await review.nth(i).check();
-      for (const i of [0,1]) await dialog.getByRole("checkbox",{name:"选择别名"}).nth(i).check();
-      await dialog.getByRole("button",{name:/确认别名归组/}).click();
-      await expect(dialog.getByText(/1 个当前独立候选/)).toBeVisible();
+      for (const i of [0,1]) await dialog.getByRole("checkbox",{name:"选中合并"}).nth(i).check();
+      await dialog.getByRole("button",{name:/确认合并/}).click();
+      await expect(dialog.getByText(/1 个候选/)).toBeVisible();
       await dialog.getByRole("checkbox",{name:"选择已归组机会"}).first().check();
       await dialog.getByRole("button",{name:"评估所选机会"}).click();
       const answers=dialog.locator('[aria-label="机会级评估"]');
