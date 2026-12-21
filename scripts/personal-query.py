@@ -90,13 +90,47 @@ def search(site, query, detail):
     return {"items": items}
 
 
+def read_selected(req):
+    site = req["site"]
+    spec = SITES[site]
+    url = req["url"]
+    if not spec["verified"] or not spec["detail"] or safe_url(spec, url) != url:
+        raise ValueError()
+    ch = get_channel(site)
+    if not ch.can_handle(url):
+        raise ValueError()
+    if req.get("login") is True:
+        if not ch.login_url:
+            return {"error": "NEED_SETUP"}
+        from agent_reach.runtime import browser
+        from agent_reach.runtime.browser_binding import exclusive_browser
+        with exclusive_browser():
+            browser.start(ch.login_url)
+        return {"opened": True}
+    result = run_action(ch, "read", {"target": url}, timeout=45,
+                        only_backend="bili-cli" if site == "bilibili" else "opencli")
+    if not result["ok"]:
+        return {"error": result["error"]["code"]}
+    if not result["items"]:
+        return {"error": "NOT_FOUND"}
+    doc = result["items"][0]
+    return {"items": [{"title": plain(doc.get("title"), 180) or spec["name"], "url": url,
+                       "date": plain(doc.get("published_at"), 60), "excerpt": plain(doc.get("text"), 2400),
+                       "allowExternalModel": doc.get("allowExternalModel") is not False}]}
+
+
 if __name__ == "__main__":
     try:
         req = json.load(sys.stdin)
-        query = req["query"].strip()
-        if not 2 <= len(query) <= 120 or query.startswith("-") or not req.get("approved") is True:
+        if req.get("approved") is not True:
             raise ValueError()
-        output = search(req["site"], query, req.get("detail") is True)
+        if "url" in req:
+            output = read_selected(req)
+        else:
+            query = req["query"].strip()
+            if not 2 <= len(query) <= 120 or query.startswith("-"):
+                raise ValueError()
+            output = search(req["site"], query, req.get("detail") is True)
     except ReachError as exc:
         output = {"error": exc.code}
     except Exception:

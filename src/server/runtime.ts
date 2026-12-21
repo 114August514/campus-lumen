@@ -1,3 +1,4 @@
+import type {PublicReader} from "../public-link";
 import {guide} from "../ai/guide";
 import type {LanguageModel} from "ai";
 import type {SearchProvider} from "../search/types";
@@ -20,7 +21,7 @@ import type { SourceAnalyzer } from "./source-analysis";
 
 
 export function workspaceServices(model:LanguageModel|undefined,searchProvider:SearchProvider|undefined,
-  contentProvider:ContentProvider|undefined,sourceStore:FileSourceStore,receiptDir:string):AppDependencies{
+  contentProvider:ContentProvider|undefined,sourceStore:FileSourceStore,receiptDir:string,reader?:PublicReader):AppDependencies{
 let researcher:Researcher|undefined;
 let investigate:Investigate|undefined;
 let briefAuthor:BriefAuthor|undefined;
@@ -34,7 +35,7 @@ let searchPlanner: SearchPlanner | undefined;
 if(model){
   researcher=(input,signal)=>readDocuments(model,input,signal);
   if(searchProvider && contentProvider) investigate=investigator({
-    model,search:searchProvider,content:contentProvider,store:sourceStore,read:researcher,
+    model,reader,search:searchProvider,content:contentProvider,store:sourceStore,read:researcher,
   });
   briefAuthor=(input,signal)=>authorBrief(model,input,signal);
   briefResponder=(input,signal)=>answerBrief(model,input,signal);

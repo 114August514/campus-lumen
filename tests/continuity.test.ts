@@ -108,3 +108,36 @@ test("a reviewed starting point leaves room for discovery and the next pass can 
     expect(batches).toEqual([[start,a],[b,c]]);
   }finally{server.stop(true)}
 });
+
+test("one login-gated starting link leaves the other discovered source available for synthesis",async()=>{
+  const startUrl="https://dept.example.org/catalog",available="https://study.example.edu/guide";
+  const captured=new Map<string,Capture>();
+  const requests:string[]=[],updates:ResearchUpdate[]=[];
+  const server=Bun.serve({hostname:"127.0.0.1",port:0,fetch:()=>Response.json({
+    id:"test",object:"chat.completion",created:1,model:"test",choices:[{index:0,finish_reason:"tool_calls",
+      message:{role:"assistant",content:null,tool_calls:[{type:"function",id:"call1",function:{name:"searchAndRead",arguments:JSON.stringify({focus:"查证",gap:""})}}]}}]})});
+  try{
+    const run=investigator({model:createLanguageModel({baseURL:server.url.href+"v1",modelId:"test",apiKey:"fixture"}),
+      store:{get:async id=>captured.get(id)??null,save:async c=>{captured.set(c.version.id,c);return {created:true};}},
+      content:{name:"fixture",getContents:async()=>{throw Error("no retry");}},
+      reader:async url=>{
+        requests.push(url);
+        if(url===startUrl)return {status:"login"};
+        return {status:"ok",rendered:true,title:"选课说明",text:"请按课程要求提交。".repeat(12)};
+      },
+      search:{name:"fixture",search:async()=>({provider:"fixture",requestId:"r",resolvedSearchType:null,
+        searchTimeMs:1,costUsd:0,warnings:[],notices:[],results:[
+          {rank:1,providerResultId:"1",url:available,title:"课程",author:null,providerScore:null,publishedAt:null,highlights:[]}
+        ]})},
+      read:async input=>{
+        expect(input.documents.map(d=>d.title)).toEqual(["选课说明"]);
+        return {passages:[{text:"请按课程要求提交。",citations:[{document:"D1",quote:"请按课程要求提交。",start:0}]}],unanswered:[]};
+      }});
+    await run({plan:{goal:"选课材料",queries:["选课指南"],startUrl,pages:2},completed:[],amendment:""},
+      async update=>{updates.push(update);},new AbortController().signal);
+    expect(requests).toEqual([startUrl,available]);
+    expect(captured.size).toBe(1);
+    expect(updates.find(u=>u.kind==="pass")).toMatchObject({pass:{waiting:[startUrl],skipped:1}});
+    expect(updates.at(-1)).toMatchObject({kind:"result",result:{choices:[{name:"选课说明"}]}});
+  }finally{server.stop(true);}
+});

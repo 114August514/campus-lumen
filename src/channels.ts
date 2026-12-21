@@ -1,3 +1,4 @@
+import {PublicLink} from "./public-link";
 import {z} from "zod";
 import sites from "../data/personal-platforms.json" with {type:"json"};
 import renderedPages from "../data/rendered-pages.json" with {type:"json"};
@@ -28,3 +29,11 @@ export const personalAnalysis=z.strictObject({
   original:z.string().min(1).max(2400),excerpt:z.string().trim().min(1).max(2400),
   question:z.string().trim().min(2).max(300),
 }).refine(v=>v.original.includes(v.excerpt));
+
+export function personalSiteFor(url:string){
+  const host=new URL(url).hostname;
+  return personalSites.find(s=>s.verified&&s.detail&&s.domains.some(d=>host===d||host.endsWith("."+d)));
+}
+export const personalLink=z.strictObject({
+  approved:z.literal(true),site:z.string(),url:PublicLink,detail:z.literal(true),login:z.boolean(),
+}).refine(v=>personalSiteFor(v.url)?.id===v.site&&!new URL(v.url).search);

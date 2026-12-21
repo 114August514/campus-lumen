@@ -76,7 +76,7 @@ export function createApp(dependencies: AppDependencies = {}) {
 
   app.get("/api/health", (context) => context.json({
     status: "ok" as const,
-    ...(dependencies.channels?{sourceAccess:true,renderAvailable:!!dependencies.channels.render,personalAccess:!!dependencies.channels.reach}:{}),
+    ...(dependencies.channels?{sourceAccess:true,linkAvailable:!!dependencies.channels.reader,renderAvailable:!!(dependencies.channels.render||dependencies.channels.reader),personalAccess:!!dependencies.channels.reach}:{}),
     ...(dependencies.fileProject?{fileImport:true}:{}),
     ...(dependencies.campus?{campusAvailable:true}:{}),
     searchProvider: dependencies.searchProvider?.name ?? null,

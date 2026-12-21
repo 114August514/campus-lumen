@@ -1,8 +1,9 @@
+import {publicLink} from "./public-link";
 import {apiFetch,inTrial} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Alert,Autocomplete,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,Divider,
   FormControlLabel,LinearProgress,MenuItem,Stack,Tab,Tabs,TextField,Typography,useMediaQuery} from "@mui/material";
-import {directPages,personalResults,personalSites,type PersonalResults} from "./channels";
+import {directPages,personalResults,personalSiteFor,personalSites,type PersonalResults} from "./channels";
 import type {SelectedSource} from "./SourceAnalysis";
 import {ReadingDraft} from "./research";
 import {CandidateSource} from "./comparison";
@@ -18,10 +19,13 @@ function message(code:string){
   }
 }
 
-export function SourceLookup({personal,render,onClose,onOpen}:{
-  personal:boolean;render:boolean;onClose:()=>void;onOpen:(source:SelectedSource)=>void;
+export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
+  links:boolean;waiting:string|null;personal:boolean;render:boolean;onClose:()=>void;onOpen:(source:SelectedSource)=>void;
 }){
   const mobile=useMediaQuery("(max-width:599px)");
+  const [address,setAddress]=useState(waiting??"");
+  const [gated,setGated]=useState(waiting);
+  const [login,setLogin]=useState<"check"|"required"|"opened">("check");
   const [privateMode,setPrivate]=useState(false);
   const [source,setSource]=useState<typeof directPages[number]|null>(null);
   const [site,setSite]=useState(personalSites[0]!);
@@ -38,13 +42,40 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
   const active=useRef<AbortController|null>(null);
   useEffect(()=>()=>active.current?.abort(),[]);
   function clear(){
-    setResults(undefined);setError("");setAnswer(undefined);setReview(undefined);setQuestion("");setExcerpt("");setPermitted(false);
+    setGated(null);setLogin("check");setResults(undefined);setError("");setAnswer(undefined);setReview(undefined);setQuestion("");setExcerpt("");setPermitted(false);
   }
   function reset(){
-    clear();setDetail(false);setQuery("");setSource(null);
+    clear();setAddress("");setDetail(false);setQuery("");setSource(null);
   }
   function close(){active.current?.abort();onClose()}
-  const valid=privateMode?query.trim().length>=2&&!query.trim().startsWith("-"):!!source;
+  const url=source?.url??(links?publicLink(address):undefined);
+  const adapter=gated&&personal&&!new URL(gated).search?personalSiteFor(gated):undefined;
+  const valid=privateMode?query.trim().length>=2&&!query.trim().startsWith("-"):!!url;
+  async function resume(){
+    if(!gated||!adapter||busy)return;
+    const ctl=new AbortController();active.current=ctl;
+    setBusy(true);setError("");
+    try{
+      const r=await apiFetch("/api/channels/personal",{method:"POST",signal:ctl.signal,credentials:"omit",cache:"no-store",
+        headers:{"Content-Type":"application/json","X-Lumen-Intent":"reviewed"},
+        body:JSON.stringify({site:adapter.id,approved:true,url:gated,detail:true,login:login==="required"})});
+      const data=await r.json();
+      if(ctl.signal.aborted)return;
+      if(data.error==="NEED_LOGIN"){setLogin("required");return;}
+      if(!r.ok){setLogin("check");setError(data.error==="NEED_SETUP"?"此渠道无法在这里打开登录窗口，请先在本机 Agent Reach 完成登录。":message(data.error));return;}
+      if(data.opened){setLogin("opened");return;}
+      const output=personalResults.parse(data);
+      if(output.site!==adapter.id||output.items[0]?.url!==gated)throw Error();
+      setSite(adapter);setDetail(true);setResults(output);setGated(null);
+    }catch{if(!ctl.signal.aborted){setLogin("check");setError("当前渠道未能读取此链接。");}}
+    finally{if(!ctl.signal.aborted)setBusy(false);}
+  }
+  useEffect(()=>{
+    if(login!=="opened"||busy||!gated)return;
+    const resumeOnReturn=()=>{void resume();};
+    window.addEventListener("focus",resumeOnReturn,{once:true});
+    return ()=>window.removeEventListener("focus",resumeOnReturn);
+  },[login,busy,gated]);
   async function run(){
     if(!valid||busy)return;
     clear();setBusy(true);
@@ -53,18 +84,19 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
       const res=await apiFetch("/api/channels/"+(privateMode?"personal":"public"),{
         method:"POST",signal:ctl.signal,cache:"no-store",credentials:"omit",
         headers:{"Content-Type":"application/json","X-Lumen-Intent":"reviewed"},
-        body:JSON.stringify(privateMode?{approved:true,site:site.id,query:query.trim(),detail}:{approved:true,url:source!.url}),
+        body:JSON.stringify(privateMode?{approved:true,site:site.id,query:query.trim(),detail}:{approved:true,url}),
       });
       const data=await res.json();
       if(ctl.signal.aborted)return;
-      if(!res.ok){setError(privateMode?message(data.error):"网页未能保存。请到原站查看，或通过搜索网页重新获取。");return}
+      if(!privateMode && data.error==="AUTH_REQUIRED" && url){setGated(url);return;}
+      if(!res.ok){setError(privateMode?message(data.error):data.error==="BLOCKED"?"网页限制访问、发生跳转或格式暂不支持。请核对最终网址。":"未能读取正文，请检查网址或稍后重试。");return}
       if(privateMode){
         const output=personalResults.parse(data);
         if(output.site!==site.id)throw new Error();
         setResults(output);
       }else{
         const saved=CandidateSource.parse(data);
-        if(saved.url!==source?.url)throw new Error();
+        if(saved.url!==url)throw new Error();
         onOpen({kind:"local",preview:true,source:{...saved,kind:"public-discovery",characters:data.characters}});
       }
     }catch{if(!ctl.signal.aborted)setError("本次读取未完成，请检查本机服务。")}
@@ -94,12 +126,14 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
     </Tabs>}
     <DialogContent dividers>
       <Stack spacing={2} sx={{pt:1}}>
-        {!privateMode?<Autocomplete options={directPages.filter(entry=>!entry.render||render)} disabled={busy} value={source}
-          getOptionKey={entry=>entry.url} getOptionLabel={entry=>entry.name}
-          onChange={(_,entry)=>{clear();setSource(entry)}}
+        {!privateMode?<Autocomplete freeSolo={links} inputValue={address}
+          onInputChange={(_,value,reason)=>{if(reason==="input"||reason==="clear"){clear();setAddress(value);setSource(null);}}}
+          options={directPages.filter(entry=>!entry.render||render)} disabled={busy} value={source}
+          getOptionKey={entry=>typeof entry==="string"?entry:entry.url} getOptionLabel={entry=>typeof entry==="string"?entry:entry.name}
+          onChange={(_,entry)=>{clear();setSource(typeof entry==="string"?null:entry);setAddress(typeof entry==="string"?entry:entry?.name??"")}}
           noOptionsText="没有匹配的公开入口" clearText="清除" openText="查看入口" closeText="收起"
-          renderInput={params=><TextField {...params} label="可直接读取的网页" size="small"
-            helperText={source?.url}/>}/>:<>
+          renderInput={params=><TextField {...params} label={links?"公开网址或站点名称":"可直接读取的网页"} size="small"
+            helperText={source?.url??(links&&address&&!url?"请输入不含登录信息的公开 HTTPS 网址，或选择推荐站点。":undefined)}/>}/>:<>
           <TextField select size="small" label="平台" value={site.id} disabled={busy}
             onChange={e=>{reset();setSite(personalSites.find(s=>s.id===e.target.value)!)}}
             helperText={site.topic+" · "+(site.adapter==="opencli"?"OpenCLI":"Agent Reach")+
@@ -111,10 +145,16 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
           {site.detail&&<FormControlLabel label={"同时读取首条"+site.detail+"（最多 2,400 字符）"}
             control={<Checkbox checked={detail} disabled={busy} onChange={e=>{clear();setDetail(e.target.checked)}}/>}/>}
         </>}
-        <Typography variant="body2" sx={{color:"text.secondary"}}>
+        {gated&&<Box>
+          <Typography variant="body2">{adapter?login==="check"?"此页需要账号，可授权本机工具读取这一页。":login==="required"?"本机会话不可用，请在个人浏览器中登录。":"请在打开的本机窗口完成登录，之后继续读取。":"此页需要账号，当前环境未接入该站的个人登录。可在原站自行查看。"}</Typography>
+          {adapter?<Button disabled={busy} onClick={resume}>{login==="check"?"授权本机读取":login==="required"?"登录并继续":"我已登录，继续"}</Button>:
+            <Button component="a" href={gated} target="_blank" rel="noreferrer noopener">访问原站</Button>}
+          <Button onClick={close}>跳过此来源</Button>
+        </Box>}
+        {!gated&&!results&&<Typography variant="body2" sx={{color:"text.secondary"}}>
           {privateMode?"本机查询"+site.name+"，最多 3 条。不入库，关闭即清空。模型分析需另行确认。":
-            <>{source?.render?"匿名浏览器读取本页可见正文":"仅读取所选网页"}，不调用模型。{inTrial?"存入当前账号的服务器资料库，扣 1 次额度。":"保存到本机资料库。"}</>}
-        </Typography>
+            <>{links?"网址将交给 Vlab 匿名读取":source?.render?"匿名浏览器读取本页可见正文":"仅读取所选网页"}，不调用模型。{inTrial?"存入当前账号的服务器资料库，扣 1 次额度。":"保存到本机资料库。"}</>}
+        </Typography>}
         {busy&&<><LinearProgress/><Typography role="status" variant="body2">正在读取…</Typography></>}
         {error&&<Alert severity="warning">{error}</Alert>}
         {results&&<Stack spacing={1.5} divider={<Divider/>}>
@@ -145,9 +185,9 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
     </DialogContent>
     <DialogActions>
       <Button color="inherit" onClick={close}>{busy?"停止并关闭":"关闭"}</Button>
-      <Button variant="contained" disabled={busy||!valid} onClick={()=>void run()}>
+      {!gated&&(privateMode||!results)&&<Button variant="contained" disabled={busy||!valid} onClick={()=>void run()}>
         {privateMode?"授权本次查询":"保存并查看原文"}
-      </Button>
+      </Button>}
     </DialogActions>
   </Dialog>
   {review&&<Dialog open fullWidth maxWidth="xs" onClose={()=>setReview(undefined)} aria-labelledby="excerpt-review">
