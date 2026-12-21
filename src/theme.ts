@@ -56,7 +56,7 @@ export const theme = createTheme({
     MuiFormHelperText:{styleOverrides:{root:{marginInline:0,marginTop:6,fontSize:"0.8125rem",lineHeight:1.55}}},
     MuiTableCell:{styleOverrides:{root:{fontSize:"0.875rem",lineHeight:1.65,fontVariantNumeric:"tabular-nums"},
       head:{fontWeight:600,backgroundColor:"#F7F8FA"}}},
-    MuiBackdrop:{styleOverrides:{root:{backgroundColor:"rgba(21,32,49,0.30)"}}},
+    MuiBackdrop:{styleOverrides:{root:{"&:not(.MuiBackdrop-invisible)":{backgroundColor:"rgba(21,32,49,0.30)"}}}},
     MuiChip:{styleOverrides:{root:{borderRadius:5,fontWeight:500},sizeSmall:{fontSize:"0.78rem"}}},
     MuiOutlinedInput:{styleOverrides:{root:{lineHeight:1.55},notchedOutline:{borderColor:"#ADB9C9"}}},
     MuiTabs:{styleOverrides:{indicator:{height:2}}},

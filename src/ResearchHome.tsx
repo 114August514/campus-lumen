@@ -42,6 +42,7 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
   projects:Projects;onProject:(action:"create"|"edit"|Projects["current"])=>void;onTask:(t:Task)=>void;
   brief:BriefWorkspace;onNew:()=>void;onNavigate:(id:Navigation)=>void;onCollapse:()=>void;
 }) {
+  const canSwitch=projects.items.length>1;
   const [anchor,setAnchor]=useState<HTMLElement|null>(null);
   function selectProject(value:"create"|"edit"|Projects["current"]){
     setAnchor(null);
@@ -57,20 +58,20 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
       <Tooltip title="收起导航"><IconButton size="small" aria-label="收起导航" onClick={onCollapse}><ViewSidebarOutlined fontSize="small"/></IconButton></Tooltip>
     </Stack>
     <List disablePadding>
-      <ListItemButton onClick={e=>setAnchor(e.currentTarget)} aria-label={"切换项目，当前为"+projects.current.name}
+      <ListItemButton onClick={e=>setAnchor(e.currentTarget)} aria-label={"项目菜单，当前为"+projects.current.name}
         aria-haspopup="menu" aria-expanded={!!anchor} className="project-name">
         <Typography variant="body2" noWrap sx={{flex:1,fontWeight:600}}>{projects.current.name}</Typography><UnfoldMoreRounded fontSize="small"/>
       </ListItemButton>
-      <Menu anchorEl={anchor} open={!!anchor} onClose={()=>setAnchor(null)}
-        anchorOrigin={{vertical:"bottom",horizontal:"left"}} slotProps={{paper:{sx:{width:anchor?.offsetWidth,maxHeight:"65dvh"}},list:{"aria-label":"项目"}}}>
+      <Menu marginThreshold={12} anchorEl={anchor} open={!!anchor} onClose={()=>setAnchor(null)}
+        anchorOrigin={{vertical:"bottom",horizontal:"left"}} slotProps={{paper:{sx:{width:anchor?.offsetWidth,maxHeight:"65dvh"}},list:{"aria-label":"项目",sx:{"& .MuiMenuItem-root .MuiListItemIcon-root":{minWidth:28},"& .MuiMenuItem-root + .MuiDivider-root":{my:0.5}}}}}>
         <MenuItem onClick={()=>selectProject("create")}><ListItemIcon><AddRounded fontSize="small"/></ListItemIcon>新建项目</MenuItem>
-        <Divider/>
-        {projects.items.map(item=><MenuItem key={item.id} selected={item.id===projects.current.id}
+        {canSwitch&&<Divider/>}
+        {canSwitch&&projects.items.map(item=><MenuItem key={item.id}
           aria-current={item.id===projects.current.id} onClick={()=>selectProject(item)}>
           <Typography variant="body2" sx={{flex:1,whiteSpace:"normal",overflowWrap:"anywhere"}}>{item.name}</Typography>
           {item.id===projects.current.id&&<CheckRounded sx={{fontSize:18,ml:1}}/>}
         </MenuItem>)}
-        <Divider/>
+        {canSwitch&&<Divider/>}
         <MenuItem onClick={()=>selectProject("edit")}><ListItemIcon><SettingsOutlined fontSize="small"/></ListItemIcon>项目设置</MenuItem>
       </Menu>
       <ListItemButton className="rail-new" onClick={onNew}><ListItemIcon><AddRounded/></ListItemIcon>新建对话</ListItemButton>

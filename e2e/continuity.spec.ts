@@ -8,7 +8,7 @@ test("two independent conversations resume in place, only the opted-in backgroun
     return route.fulfill({json:{goal:"核对安排",reply:"请说明希望查明的时间。",suggestions:[],questions:[]}});
   });
   await page.goto("/");
-  await page.getByRole("button",{name:/切换项目/}).click();
+  await page.getByRole("button",{name:/项目菜单/}).click();
   await page.getByRole("menuitem",{name:"项目设置"}).click();
   await page.getByLabel("我的背景").fill("大学二年级");
   await page.getByRole("checkbox",{name:/一并发给模型/}).check();
@@ -29,7 +29,7 @@ test("two independent conversations resume in place, only the opted-in backgroun
   expect(sent[2]).toContain("大学二年级");
   expect(sent[2]).toContain("暑期研究");
   expect(sent[2]).not.toContain("场馆借阅");
-  await page.getByRole("button",{name:/切换项目/}).click();
+  await page.getByRole("button",{name:/项目菜单/}).click();
   await page.getByRole("menuitem",{name:"项目设置"}).click();
   await page.getByRole("button",{name:"清空背景与偏好"}).click();
   await page.getByRole("button",{name:"保存"}).click();
@@ -115,9 +115,11 @@ test("source review is editable on a phone and dispatches only the approved scop
 
 test("project picker separates switching, creation and private settings",async({page})=>{
   await page.goto("/");
-  const picker=page.getByRole("button",{name:/切换项目/});
+  const picker=page.getByRole("button",{name:/项目菜单/});
   const item=(name:string)=>page.getByRole("menuitem",{name,exact:true});
   await picker.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["新建项目","项目设置"]);
+  await expect(page.locator(".MuiMenu-root .MuiBackdrop-root")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
   await page.keyboard.press("Escape");
   await expect(picker).toBeFocused();
   await picker.click();
@@ -133,6 +135,8 @@ test("project picker separates switching, creation and private settings",async({
   await page.getByRole("button",{name:"创建并使用"}).click();
   await expect(picker).toHaveText(name);
   await picker.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["新建项目","我的研究",name,"项目设置"]);
+  await expect(item(name)).toHaveAttribute("aria-current","true");
   await item("项目设置").click();
   await expect(page.getByLabel("我的背景")).toHaveValue("");
   await expect(page.getByRole("checkbox",{name:/发给模型/})).not.toBeChecked();

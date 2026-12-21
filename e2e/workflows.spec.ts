@@ -10,7 +10,7 @@ test("workflow reuse starts a separate task without copying a previous question 
   await page.goto("/");
   const btn=(name:string)=>page.getByRole("button",{name,exact:true});
   const box=page.getByRole("textbox",{name:"你的问题",exact:true});
-  await page.getByRole("button",{name:/切换项目/}).click();
+  await page.getByRole("button",{name:/项目菜单/}).click();
   await page.getByRole("menuitem",{name:"项目设置"}).click();
   await page.getByLabel("我的背景").fill("旧背景");
   await page.getByRole("checkbox",{name:/一并发给模型/}).check();

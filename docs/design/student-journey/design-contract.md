@@ -284,4 +284,6 @@ matters. Omit pipeline narration, unconditional caveats and redundant acknowledg
 
 ### Project picker
 
-Use the existing Material anchored menu and [Notion’s workspace switcher](https://www.notion.com/help/create-delete-and-switch-workspaces) pattern. Place 新建项目 first, list projects with a check beside the current one, and keep 项目设置 at the bottom. Keep the existing sidebar position. A new project needs only a name and the browser history choice. Editing the current project must never switch it. Check Escape, long names, phone navigation and independent sharing choices.
+In the official [Linear workspace switcher image](https://linear.app/docs/workspaces) the popup sits immediately below the trigger with the rail undimmed. Keep that geometry in our Material menu, without a nested submenu. The [Notion switcher preview](https://www.notion.com/help/create-delete-and-switch-workspaces) marks the current entry with a trailing check. Use that single indicator, with distinct keyboard focus. The phone drawer can dim the page behind it, never the rail itself.
+
+Campus Lumen order: 新建项目 first, 项目设置 last. Show the intervening project list and its separators only when another project is available. Keep the existing sidebar position. A new project needs only a name and the browser history choice. Editing the current project must never switch it. Check Escape, long names, phone navigation and independent sharing choices.
