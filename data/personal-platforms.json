@@ -1,0 +1,20 @@
+[
+  {"id":"xiaohongshu","name":"小红书","topic":"申请经验与招募线索","domains":["xiaohongshu.com"],"detail":"笔记正文","adapter":"agent-reach","verified":true},
+  {"id":"bilibili","name":"B 站","topic":"讲座与经验分享","domains":["bilibili.com"],"detail":"视频简介","adapter":"agent-reach","verified":true},
+  {"id":"boss","name":"BOSS 直聘","topic":"实习与校招","domains":["zhipin.com"],"detail":"职位描述","adapter":"agent-reach","verified":false},
+  {"id":"linkedin","name":"LinkedIn","topic":"海外及外企职位","domains":["linkedin.com"],"detail":"职位描述","adapter":"agent-reach","verified":false},
+  {"id":"reddit","name":"Reddit","topic":"海外社区经验","domains":["reddit.com"],"detail":null,"adapter":"agent-reach","verified":false},
+  {"id":"twitter","name":"X","topic":"研究动态与招募","domains":["x.com","twitter.com"],"detail":null,"adapter":"agent-reach","verified":false},
+  {"id":"zhihu","name":"知乎","topic":"问答与经验","domains":["zhihu.com"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"nowcoder","name":"牛客","topic":"校招、面经与讨论","domains":["nowcoder.com"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"51job","name":"前程无忧","topic":"本地招聘","domains":["51job.com"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"weixin","name":"微信公众号","topic":"搜狗微信文章索引，不含聊天","domains":["weixin.qq.com","sogou.com"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"weibo","name":"微博","topic":"活动与时事线索","domains":["weibo.com","weibo.cn"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"douban","name":"豆瓣读书","topic":"书目","domains":["douban.com"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"cnki","name":"中国知网","topic":"中文论文题录","domains":["cnki.net"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"wanfang","name":"万方","topic":"中文期刊与学位论文","domains":["wanfangdata.com.cn"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"google-scholar","name":"Google 学术","topic":"论文与引用线索","domains":["scholar.google.com"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"1point3acres","name":"一亩三分地","topic":"留学与实习经验","domains":["1point3acres.com"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"indeed","name":"Indeed","topic":"海外招聘","domains":["indeed.com"],"detail":null,"adapter":"opencli","verified":false},
+  {"id":"douyin","name":"抖音","topic":"视频线索","domains":["douyin.com"],"detail":null,"adapter":"opencli","verified":false}
+]

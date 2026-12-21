@@ -1,3 +1,4 @@
+import TravelExploreOutlined from "@mui/icons-material/TravelExploreOutlined";
 import { TaskRows } from "./ProjectDialog";
 import type { Projects } from "./useProjects";
 import type { Task } from "./projects";
@@ -25,16 +26,17 @@ export function BrandMark({size=32}:{size?:number}) {
   return <img className="brand-mark" src="/campus-lumen-mark.svg" alt="" width={size} height={size}/>;
 }
 
-export type Navigation="workspace"|"library"|"files"|"saved"|"recent"|"help"|"settings";
+export type Navigation="workspace"|"lookup"|"library"|"files"|"saved"|"recent"|"help"|"settings";
 const shortcuts=[
+  {id:"lookup",text:"查找来源",icon:<TravelExploreOutlined/>},
   {id:"library",text:"资料库",icon:<LibraryBooksOutlined/>},
   {id:"files",text:"项目文件",icon:<InsertDriveFileOutlined/>},
   {id:"saved",text:"已保存",icon:<BookmarkBorderRounded/>},
   {id:"recent",text:"最近对话",icon:<HistoryRounded/>},
 ] as const;
 
-export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,onTask,files}:{
-  files:boolean;
+export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,onTask,files,lookup}:{
+  files:boolean;lookup:boolean;
   projects:Projects;onProject:()=>void;onTask:(t:Task)=>void;
   brief:BriefWorkspace;onNew:()=>void;onNavigate:(id:Navigation)=>void;onCollapse:()=>void;
 }) {
@@ -52,7 +54,7 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
         <Typography variant="body2" noWrap sx={{flex:1,fontWeight:600}}>{projects.current.name}</Typography><UnfoldMoreRounded fontSize="small"/>
       </ListItemButton>
       <ListItemButton className="rail-new" onClick={onNew}><ListItemIcon><AddRounded/></ListItemIcon>新建对话</ListItemButton>
-      {shortcuts.filter(s=>s.id!=="files"||files).map(s=><ListItemButton key={s.id} onClick={()=>onNavigate(s.id)}>
+      {shortcuts.filter(s=>(s.id!=="files"||files)&&(s.id!=="lookup"||lookup)).map(s=><ListItemButton key={s.id} onClick={()=>onNavigate(s.id)}>
         <ListItemIcon>{s.icon}</ListItemIcon>{s.text}
       </ListItemButton>)}
     </List>

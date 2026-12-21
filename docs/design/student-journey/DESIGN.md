@@ -66,6 +66,10 @@ Review research scope in the existing dialog. Keep optional directory selection
 clearable, show only active rounds, and place the exact outgoing limits directly
 above confirmation. Distinguish a paper record from full-text evidence.
 
+Keep manual sources in the rail. In the existing full-width small dialog,
+use a flat tab pair to separate public capture from ephemeral personal results.
+Use plain text for progress and reading scope.
+
 ## 7. Motion & Interaction
 
 Use a visible focus ring and respect reduced motion. Keep focus in modal

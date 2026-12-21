@@ -1,3 +1,4 @@
+import {channelRoutes, type ChannelAccess} from "./channels";
 import {localFileRoutes} from "./project-files";
 import { stream } from "hono/streaming";
 import {AuthorizedInvestigation} from "../investigation";
@@ -41,6 +42,7 @@ import {
 } from "./source-analysis";
 
 export type AppDependencies = {
+  channels?:ChannelAccess;
   campus?: CampusProvider;
   fileProject?:string;
   investigate?: Investigate;
@@ -65,12 +67,14 @@ export type AppDependencies = {
 
 export function createApp(dependencies: AppDependencies = {}) {
   const app = new Hono();
+  if(dependencies.channels)app.route("/api/channels",channelRoutes(dependencies.channels,dependencies.sourceStore));
   app.route("/api/files",localFileRoutes(dependencies.fileProject,dependencies.researcher));
   app.route("/api/campus",campusRoutes(dependencies.campus,dependencies.researcher));
   const receipts = dependencies.scopeReceipts ?? scopeReceipts();
 
   app.get("/api/health", (context) => context.json({
     status: "ok" as const,
+    ...(dependencies.channels?{sourceAccess:true,renderAvailable:!!dependencies.channels.render,personalAccess:!!dependencies.channels.reach}:{}),
     ...(dependencies.fileProject?{fileImport:true}:{}),
     ...(dependencies.campus?{campusAvailable:true}:{}),
     searchProvider: dependencies.searchProvider?.name ?? null,
