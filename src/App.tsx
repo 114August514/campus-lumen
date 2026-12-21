@@ -1,3 +1,6 @@
+import {WorkflowDialog,type MethodStart} from "./WorkflowDialog";
+import {GuidedQuestions} from "./GuidedQuestions";
+import {instructions,type Workflow} from "./workflows";
 import {TrialControls} from "./TrialControls";
 import {inTrial,apiFetch} from "./session";
 import {SourceLookup} from "./SourceLookup";
@@ -94,6 +97,10 @@ export default function App() {
 function Workspace({projects}: {projects:Projects}) {
   const project=projects.current;
   const initial=projects.active.initial;
+  const [workflow,setWorkflow]=useState<Workflow|undefined>(initial?.workflow??projects.active.workflow);
+  const [methods,setMethods]=useState<MethodStart|null>(null);
+  const [guide,setGuide]=useState<string|null>(null);
+  const shareProfile=project.useForChat&&!workflow;
   const [investigation,setInvestigation]=useState<Investigation|undefined>(initial?.investigation);
   const [restoreEpoch,setRestoreEpoch]=useState(0);
   const [researching,setResearching]=useState(false);
@@ -178,6 +185,7 @@ function Workspace({projects}: {projects:Projects}) {
   const navigate = (value: Navigation) => {
     setMobileNavOpen(false);
     if (value==="saved") { reveal("artifacts"); return; }
+    if (value==="methods"){setMethods({});return}
     if (value==="lookup") {setLookup(true);return;}
     if (value==="files") {setFileQuery(composer.trim());return;}
     if (value==="library") {readSources();return;}
@@ -217,6 +225,7 @@ function Workspace({projects}: {projects:Projects}) {
     brief.reset();
     setInvestigation(undefined);
     setRestoreEpoch(n=>n+1);
+    setWorkflow(undefined);
     requirements.restore(saved.requirement);
     comparison.restore(saved.comparison);
     const restoredDiscovery=saved.discovery;
@@ -242,7 +251,7 @@ function Workspace({projects}: {projects:Projects}) {
   const state=JSON.stringify({
     requirement:requirements.checkpoint(),comparison:comparison.checkpoint(),
     discovery:discovery.results.length||discovery.acquired.length?discovery:undefined,
-    messages,investigation,artifactId:brief.active?.id,draft:brief.dirty?brief.active:undefined,
+    messages,workflow,investigation,artifactId:brief.active?.id,draft:brief.dirty?brief.active:undefined,
   });
   useEffect(()=>{
     if(initial){
@@ -275,7 +284,7 @@ function Workspace({projects}: {projects:Projects}) {
       const title=initial?.title || messages.find(m=>m.role==="user")?.content || requirements.text ||
         brief.active?.goal || "资料研究";
       projects.remember({id:projects.active.id,projectId:project.id,title:title.slice(0,128),updated:checkpoint.savedAt,
-        messages,checkpoint,...(investigation?{investigation}:{}),...(brief.active?{artifactId:brief.active.id}:{}),...(brief.dirty&&brief.active?{draft:brief.active}:{})});
+        messages,checkpoint,...(workflow?{workflow}:{}),...(investigation?{investigation}:{}),...(brief.active?{artifactId:brief.active.id}:{}),...(brief.dirty&&brief.active?{draft:brief.active}:{})});
     } catch { projects.reportError("当前进度未能写入历史，请先保存成果。"); }
   },[state,project.keepHistory,requirements.loading,searchState,projects.active.id]);
 
@@ -287,9 +296,11 @@ function Workspace({projects}: {projects:Projects}) {
     const turn:Message={id:now,role:"user",task:true,content:goal,conversational:true};
     setComposer("");
     setMessages([...previous,turn]);setContextTab("requirements");
-    const history=chatContext(previous,goal,project,requirements.confirmed.filter(r=>r.importance!=="unresolved").map(r=>r.description),
+    const history=chatContext(previous,goal,{...project,useForChat:shareProfile},requirements.confirmed.filter(r=>r.importance!=="unresolved").map(r=>r.description),
       previous.length?requirements.text:"");
-    const response=await requirements.generate(previous.length? [requirements.text,goal].filter(Boolean).join("\n").slice(-8000):goal,history);
+    const reviewed=workflow?JSON.stringify({latest:goal,workflow:instructions(workflow),rounds:workflow.rounds,
+      format:workflow.format,context:history}):history;
+    const response=await requirements.generate(previous.length? [requirements.text,goal].filter(Boolean).join("\n").slice(-8000):goal,reviewed);
     if(response?.reply)setMessages(old=>[...old,{id:now+1,role:"assistant",content:response.reply!,conversational:true}]);
   }
   const startInformationTask = (input?: string) => {
@@ -484,13 +495,19 @@ function Workspace({projects}: {projects:Projects}) {
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
     discovery={discovery}
     onRestoreWorkspace={restoreCheckpointRecord}/>;
-  const questionBox=<Composer history={project.keepHistory} sharing={project.useForChat} home={home} value={composer} inputRef={composerRef} onChange={setComposer}
+  const questionBox=<>
+    {workflow&&<Stack direction="row" sx={{gap:1,alignItems:"center",mb:1,flexWrap:"wrap"}}>
+      <Button size="small" onClick={()=>setMethods({active:workflow})}>工作流 · {workflow.name}</Button>
+      <Typography variant="caption" sx={{color:"text.secondary"}}>发送时附上研究方法，不附上项目背景</Typography>
+      {!messages.length&&<Button size="small" color="inherit" onClick={()=>setWorkflow(undefined)}>移除</Button>}
+    </Stack>}
+    <Composer history={project.keepHistory} sharing={shareProfile} home={home} value={composer} inputRef={composerRef} onChange={setComposer}
     onCampus={campusAvailable?()=>setCampus(composer.trim()):undefined} onSubmit={sendMessage} onRead={()=>readSources()} onSearch={()=>requestSearchConfirmation()} onClarify={openRequirements}
-    busy={requirements.loading||comparison.loading||researching} searching={searchState==="loading"||researching}/>;
+    busy={requirements.loading||comparison.loading||researching} searching={searchState==="loading"||researching}/></>;
   const showNav=!isMobile && navVisible;
   const showPanel=!isMobile && sourcesVisible;
   // A newly mounted phone drawer must never cover an open reading or assessment dialog.
-  const showDrawer=!lookup && sourcesVisible && !brief.open && !comparison.open && !comparison.opportunities.open &&
+  const showDrawer=!methods && guide===null && !lookup && sourcesVisible && !brief.open && !comparison.open && !comparison.opportunities.open &&
     !selectedSource && !study && fileQuery===null && campus===null && !searchConfirmOpen && !requirements.details && !sourceDialog;
 
   return (
@@ -575,7 +592,7 @@ function Workspace({projects}: {projects:Projects}) {
                   {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
                     key={restoreEpoch}
                     requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
-                    profile={project.useForChat?profileText(project):""}
+                    workflow={workflow} profile={shareProfile?profileText(project):""}
                     onReady={b=>{
                       const ids=briefSources(b).map(m=>m.member.source.versionId);
                       void comparison.refresh(ids);
@@ -611,7 +628,20 @@ function Workspace({projects}: {projects:Projects}) {
         slotProps={{paper:{"aria-label":"工作区",sx:{width:{xs:"100%",sm:"min(392px,100%)"},maxWidth:"100%",overflowX:"hidden"}}}}>
         {workspace}
       </Drawer>}
-      <RequirementDetails workspace={requirements} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
+      {guide!==null&&<GuidedQuestions context={guide}
+        close={()=>setGuide(null)} save={method=>setMethods({method})}
+        apply={text=>{
+          setGuide(null);requirements.setDetails(null);
+          setComposer(text);composerRef.current?.focus();
+        }}/>}
+      {methods&&<WorkflowDialog start={methods} project={project.id} close={()=>setMethods(null)} use={method=>{
+        if(!project.keepHistory&&brief.dirty&&!window.confirm("新对话将放弃未保存的成果，继续吗？"))return;
+        projects.reuse(method);
+      }}/>}
+      <RequirementDetails workspace={requirements} onGuide={context=>{
+        setGuide([context,...requirements.confirmed.map(r=>r.description),shareProfile?profileText(project):"",workflow?instructions(workflow):""].filter(Boolean).join("\n"));
+        requirements.setDetails(null);
+      }} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
       {editingProject && <ProjectDialog projects={projects} requirements={requirements} onClose={()=>setEditingProject(false)}/>}
 
       {lookup&&<SourceLookup render={access.render} personal={access.personal} onClose={()=>setLookup(false)}
@@ -674,6 +704,7 @@ function Workspace({projects}: {projects:Projects}) {
         </DialogActions>
       </Dialog>
       {brief.open && brief.active && <BriefReader key={brief.active.id} w={brief} brief={brief.active}
+        onMethod={()=>setMethods({brief:brief.active!})}
         onSearch={query=>{comparison.setOpen(false);comparison.opportunities.setOpen(false);requestSearchConfirmation(query,false);}}
         onAdjust={()=>{
           comparison.setOpen(false);comparison.opportunities.setOpen(false);

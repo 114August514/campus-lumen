@@ -124,3 +124,26 @@ test("home controls fit narrow screens and do not submit during text composition
   await expect(field).toHaveValue("我想了解图书馆\n");
   expect(outbound).toEqual([]);
 });
+
+test("saving a method from a brief submits only its reviewed example and leaves the original intact",async({page})=>{
+  await page.addInitScript(b=>localStorage.setItem("campus-lumen.saved-briefs.v1",JSON.stringify([b])),{...result,note:"私有笔记"});
+  const requests:unknown[]=[];
+  await page.route("**/api/guide",r=>{
+    requests.push(r.request().postDataJSON());
+    return r.fulfill({json:{summary:"示例",facts:[],questions:[],unknowns:[],method:{name:"核实场馆",steps:"检查开放时间",sources:"官网"}}});
+  });
+  await page.goto("/");
+  const btn=(name:string)=>page.getByRole("button",{name,exact:true});
+  await btn("已保存").click();
+  await page.locator(".source-panel").getByRole("button",{name:prompt,exact:true}).click();
+  await btn("保存为工作流").click();
+  expect(requests).toHaveLength(0);
+  await page.getByLabel(/用于提炼的示例/).fill("核实预约方式");
+  await btn("仅发送示例给模型提炼方法").click();
+  await expect(page.getByLabel("工作流名称")).toHaveValue("核实场馆");
+  expect(requests).toEqual([{mode:"extract",text:"核实预约方式",turns:[]}]);
+  await btn("保存工作流").click();await btn("关闭").click();
+  await expect(page.getByLabel("我的笔记")).toHaveValue("私有笔记");
+  const saved=await page.evaluate(()=>localStorage.getItem("campus-lumen.workflows.v1"));
+  expect(saved).toContain("核实场馆");expect(saved).not.toContain("私有笔记");expect(saved).not.toContain(prompt);
+});

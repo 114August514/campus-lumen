@@ -125,7 +125,7 @@ export function investigator({works=lookupWorks,model,search,content,store,read}
     const gaps=rounds.map(r=>r.gap).filter(Boolean);
     await send({kind:"progress",label:"正在交叉核查、整理结论并校验引文"});
     const question=[plan.goal,amendment.trim()].filter(Boolean).join("\n").slice(0,4000);
-    const result=await researchSources({question,versionIds,format:"digest",research:{phase:"synthesis",gaps}},
+    const result=await researchSources({question,versionIds,format:plan.format??"digest",research:{phase:"synthesis",gaps}},
       id=>store.get(id),read,signal,{queries:plan.queries,gaps,startUrl:plan.startUrl,literature:plan.literature});
     const cited=briefSources(result).filter(r=>r.quotes.length);
     if(!cited.length)throw new Error("No verifiable evidence");

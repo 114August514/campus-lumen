@@ -1,3 +1,4 @@
+import type {Workflow} from "./workflows";
 import {useState} from "react";
 import { DEFAULT_PROJECT, loadProjects, loadTasks, makeProject, Project, projectKey, taskKey, type Task } from "./projects";
 
@@ -9,8 +10,11 @@ export function useProjects(){
   const current=record.items.find(p=>p.id===record.selected)!;
   const [warning,setWarning]=useState(record.error?"无法访问本机项目，已有内容未覆盖。":"");
   const [tasks,setTasks]=useState<Task[]>(()=>{try{return loadTasks(localStorage,current.id);}catch{return [];}});
-  const [active,setActive]=useState<{id:string;key:string;initial?:Task}>(()=>{const id=crypto.randomUUID();return {id,key:id};});
+  const [active,setActive]=useState<{id:string;key:string;initial?:Task;workflow?:Workflow}>(()=>{const id=crypto.randomUUID();return {id,key:id};});
   function reset(){const id=crypto.randomUUID();setActive({id,key:id});}
+  function reuse(workflow:Workflow){
+    const id=crypto.randomUUID();setActive({id,key:id,workflow});
+  }
   function detach(){setActive(a=>({id:crypto.randomUUID(),key:a.key}));}
   function update(p:Project){
     if(record.error||!Project.safeParse(p).success)return false;
@@ -41,6 +45,6 @@ export function useProjects(){
       if(t.id===active.id)reset();
     } catch {setWarning("浏览器没有删除这段对话。");}
   }
-  return {current,tasks,reportError:setWarning,items:record.items,active,warning,update,remember,open,reset,detach,remove};
+  return {current,tasks,reportError:setWarning,items:record.items,active,warning,reuse,update,remember,open,reset,detach,remove};
 }
 export type Projects=ReturnType<typeof useProjects>;

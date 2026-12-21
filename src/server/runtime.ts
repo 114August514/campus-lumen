@@ -1,3 +1,4 @@
+import {guide} from "../ai/guide";
 import type {LanguageModel} from "ai";
 import type {SearchProvider} from "../search/types";
 import type {ContentProvider} from "../search/content-types";
@@ -49,6 +50,7 @@ if(model){
 
 }
 return {
+  ...(model?{guide:(input,signal)=>guide(model,input,signal)}:{}),
   scopeReceipts:scopeReceipts(receiptDir),
   ...(searchProvider ? { searchProvider } : {}),
   ...(searchPlanner ? { searchPlanner } : {}),

@@ -1,3 +1,5 @@
+import {instructions,type Workflow} from "./workflows";
+import {readingTitles} from "./brief";
 import {apiFetch,inTrial} from "./session";
 import {catalogSource,researchCatalog} from "./search/research-catalog";
 import {useEffect,useRef,useState} from "react";
@@ -34,7 +36,8 @@ export async function runInvestigation(input:Investigation,signal:AbortSignal,on
   if(!done&&!signal.aborted)throw new Error("连接已中断，已完成的轮次仍可使用。");
 }
 
-export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBusy,profile}:{
+export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBusy,profile,workflow}:{
+  workflow?:Workflow|undefined;
   requirements:RequirementWorkspace;initial?:Investigation|undefined;profile:string;
   save:(state:Investigation|undefined)=>void;onReady:(b:Brief)=>void;
   onPreview:(s:CandidateSource)=>void;onBusy:(b:boolean)=>void;
@@ -50,10 +53,12 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
   useEffect(()=>()=>active.current?.abort(),[]);
   const suggested=w.proposal?.plan;
   function review(){
+    const rounds=workflow?.rounds??(suggested?.extraQuery?3:2);
     setDraft(state??{
-      plan:{goal:[w.context,profile,...w.confirmed.filter(r=>r.importance!=="unresolved").map(r=>r.description)].filter(Boolean).join("\n"),
-        queries:[suggested?.publicQuery??"",suggested?.verifyQuery??"",...(suggested?.extraQuery?[suggested.extraQuery]:[])],
-        startUrl:catalogSource(suggested?.startUrl)?.url,literature:!!(suggested?.extraQuery&&suggested.literature),pages:2},
+      plan:{goal:[w.context,workflow&&"研究方法："+instructions(workflow),profile,...w.confirmed.filter(r=>r.importance!=="unresolved").map(r=>r.description)].filter(Boolean).join("\n"),
+        queries:[suggested?.publicQuery??"",suggested?.verifyQuery??"",suggested?.extraQuery??""].slice(0,rounds),
+        format:workflow?.format??"digest",
+        startUrl:catalogSource(suggested?.startUrl)?.url,literature:rounds===3&&!!suggested?.literature,pages:2},
       completed:[],amendment:"",
     });
   }
@@ -152,6 +157,10 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
               <MenuItem value={1}>1 份</MenuItem><MenuItem value={2}>2 份</MenuItem>
             </TextField>
           </Stack>
+          <TextField select size="small" label="成果形式" value={draft.plan.format??"digest"}
+            onChange={e=>setDraft({...draft,plan:{...draft.plan,format:e.target.value as "digest"|"answer"|"checklist"}})}>
+            {Object.entries(readingTitles).map(([v,label])=><MenuItem key={v} value={v}>{label}</MenuItem>)}
+          </TextField>
           {draft.plan.queries.length===3&&<TextField select size="small" label="第三轮来源" disabled={complete===3}
             value={draft.plan.literature?"crossref":"exa"}
             onChange={e=>setDraft({...draft,plan:{...draft.plan,literature:e.target.value==="crossref"}})}>

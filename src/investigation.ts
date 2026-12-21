@@ -6,6 +6,7 @@ import { Brief } from "./brief";
 const query=z.string().trim().min(2).max(300);
 export const Plan=z.object({
   goal:z.string().trim().min(2).max(4000),queries:z.array(query).min(1).max(3),
+  format:z.enum(["digest","checklist","answer"]).optional(),
   startUrl:z.string().refine(url=>!!catalogSource(url),"Unknown public starting point").optional(),
   literature:z.boolean().optional(),
   pages:z.union([z.literal(1),z.literal(2)]),
