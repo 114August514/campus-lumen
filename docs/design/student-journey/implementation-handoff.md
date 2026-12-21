@@ -52,3 +52,7 @@ Reuse the research plan dialog for #52. Keep the existing desktop width and
 full-screen phone layout, a searchable optional starting page, editable public
 queries, and one review action. Show the recipient beside each new scope.
 Check the original citations after saving and reopening a six-source report.
+
+For #54 retain the CampusDialog/ProjectFiles geometry, mobile full-screen mode,
+fixed footer and keyboard focus return. Verify the public and personal actions
+use different labels and that neither pre-fills personal content.

@@ -1,0 +1,121 @@
+import {useEffect,useRef,useState} from "react";
+import {Alert,Autocomplete,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,Divider,
+  FormControlLabel,LinearProgress,MenuItem,Stack,Tab,Tabs,TextField,Typography,useMediaQuery} from "@mui/material";
+import {directPages,personalResults,personalSites,type PersonalResults} from "./channels";
+import type {SelectedSource} from "./SourceAnalysis";
+import {CandidateSource} from "./comparison";
+
+function message(code:string){
+  switch(code){
+    case "NEED_LOGIN":return "请先在本机 Agent Reach 登录该平台，再自行发起查询。";
+    case "NEED_SETUP":return "本机工具尚未就绪，请检查 Agent Reach 专用浏览器。";
+    case "RATE_LIMITED":case "PLATFORM_BLOCKED":return "平台限制了这次访问，已停止。";
+    case "NOT_FOUND":return "未找到可读取的内容。";
+    case "TIMEOUT":return "本次查询超时，已停止等待。";
+    default:return "本机工具未返回可读取的信息，请检查平台登录和访问权限。";
+  }
+}
+
+export function SourceLookup({personal,render,onClose,onOpen}:{
+  personal:boolean;render:boolean;onClose:()=>void;onOpen:(source:SelectedSource)=>void;
+}){
+  const mobile=useMediaQuery("(max-width:599px)");
+  const [privateMode,setPrivate]=useState(false);
+  const [source,setSource]=useState<typeof directPages[number]|null>(null);
+  const [site,setSite]=useState(personalSites[0]!);
+  const [query,setQuery]=useState("");
+  const [detail,setDetail]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [results,setResults]=useState<PersonalResults>();
+  const active=useRef<AbortController|null>(null);
+  useEffect(()=>()=>active.current?.abort(),[]);
+  function clear(){
+    setResults(undefined);setError("");
+  }
+  function reset(){
+    clear();setDetail(false);setQuery("");setSource(null);
+  }
+  function close(){active.current?.abort();onClose()}
+  const valid=privateMode?query.trim().length>=2&&!query.trim().startsWith("-"):!!source;
+  async function run(){
+    if(!valid||busy)return;
+    clear();setBusy(true);
+    const ctl=new AbortController();active.current=ctl;
+    try{
+      const res=await fetch("/api/channels/"+(privateMode?"personal":"public"),{
+        method:"POST",signal:ctl.signal,cache:"no-store",credentials:"omit",
+        headers:{"Content-Type":"application/json","X-Lumen-Intent":"reviewed"},
+        body:JSON.stringify(privateMode?{approved:true,site:site.id,query:query.trim(),detail}:{approved:true,url:source!.url}),
+      });
+      const data=await res.json();
+      if(ctl.signal.aborted)return;
+      if(!res.ok){setError(privateMode?message(data.error):"网页未能保存。请到原站查看，或通过搜索网页重新获取。");return}
+      if(privateMode){
+        const output=personalResults.parse(data);
+        if(output.site!==site.id)throw new Error();
+        setResults(output);
+      }else{
+        const saved=CandidateSource.parse(data);
+        if(saved.url!==source?.url)throw new Error();
+        onOpen({kind:"local",preview:true,source:{...saved,kind:"public-discovery",characters:data.characters}});
+      }
+    }catch{if(!ctl.signal.aborted)setError("本次读取未完成，请检查本机服务。")}
+    finally{if(!ctl.signal.aborted)setBusy(false)}
+  }
+  return <Dialog open fullWidth fullScreen={mobile} maxWidth="sm" onClose={close} aria-labelledby="lookup-title">
+    <DialogTitle id="lookup-title">查找来源</DialogTitle>
+    {personal&&<Tabs variant="fullWidth" value={Number(privateMode)} aria-label="来源范围"
+      onChange={(_,i)=>{reset();setPrivate(i===1)}}>
+      <Tab disabled={busy} label="公开资料"/><Tab disabled={busy} label="个人渠道"/>
+    </Tabs>}
+    <DialogContent dividers>
+      <Stack spacing={2} sx={{pt:1}}>
+        {!privateMode?<Autocomplete options={directPages.filter(entry=>!entry.render||render)} disabled={busy} value={source}
+          getOptionKey={entry=>entry.url} getOptionLabel={entry=>entry.name}
+          onChange={(_,entry)=>{clear();setSource(entry)}}
+          noOptionsText="没有匹配的公开入口" clearText="清除" openText="查看入口" closeText="收起"
+          renderInput={params=><TextField {...params} label="可直接读取的网页" size="small"
+            helperText={source?.url??"选择一个公开页面，或输入网站名称"}/>}/>:<>
+          <TextField select size="small" label="平台" value={site.id} disabled={busy}
+            onChange={e=>{reset();setSite(personalSites.find(s=>s.id===e.target.value)!)}}
+            helperText={site.topic+" · "+(site.adapter==="opencli"?"OpenCLI":"Agent Reach")+
+              (site.verified?"":" · 待实测")}>
+            {personalSites.map(s=><MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
+          </TextField>
+          <TextField size="small" label="站内检索词" value={query} disabled={busy} autoComplete="off"
+            slotProps={{htmlInput:{maxLength:120}}} onChange={e=>{clear();setQuery(e.target.value)}}/>
+          {site.detail&&<FormControlLabel label={"同时读取首条"+site.detail+"（最多 2,400 字符）"}
+            control={<Checkbox checked={detail} disabled={busy} onChange={e=>{clear();setDetail(e.target.checked)}}/>}/>}
+        </>}
+        <Typography variant="body2" sx={{color:"text.secondary"}}>
+          {privateMode?"使用本机工具，向"+site.name+"发起一次查询，最多显示 3 条。结果不入库、不发给模型，关闭后清空。平台可能要求登录或保留访问记录。":
+            source?.render?"用无登录浏览器读取本页可见正文，保存到本机资料库，不调用模型。":
+            "仅访问所选网页，正文快照保存到本机资料库，不调用模型。"}
+        </Typography>
+        {busy&&<><LinearProgress/><Typography role="status" variant="body2">正在读取…</Typography></>}
+        {error&&<Alert severity="warning">{error}</Alert>}
+        {results&&<Stack spacing={1.5} divider={<Divider/>}>
+          <Typography variant="caption" sx={{color:"text.secondary"}} role="status">
+            {results.items.length?site.name+" · "+new Date(results.checkedAt).toLocaleString("zh-CN")+" 查询 · 线索待核实":"未取得可展示的结果。"}
+          </Typography>
+          {results.items.map((item,i)=><Box key={i}>
+            <Typography variant="subtitle2">{item.title}</Typography>
+            <Typography variant="caption" sx={{color:"text.secondary"}}>
+              {item.date||"发布时间未知"} · {item.excerpt?site.detail+"摘录":"仅列表"}
+            </Typography>
+            {item.excerpt&&<Typography variant="body2" sx={{whiteSpace:"pre-wrap",mt:1}}>{item.excerpt}</Typography>}
+            {i===0&&detail&&!item.excerpt&&<Typography variant="body2">{item.error?message(item.error):"未取得首条详情。"}</Typography>}
+            {item.url&&<Button size="small" href={item.url} target="_blank" rel="noreferrer noopener">访问原站</Button>}
+          </Box>)}
+        </Stack>}
+      </Stack>
+    </DialogContent>
+    <DialogActions>
+      <Button color="inherit" onClick={close}>{busy?"停止并关闭":"关闭"}</Button>
+      <Button variant="contained" disabled={busy||!valid} onClick={()=>void run()}>
+        {privateMode?"授权本次查询":"保存并查看原文"}
+      </Button>
+    </DialogActions>
+  </Dialog>;
+}

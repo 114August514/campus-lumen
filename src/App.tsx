@@ -1,3 +1,4 @@
+import {SourceLookup} from "./SourceLookup";
 import {InterestFeed} from "./InterestFeed";
 import {ProjectFiles} from "./ProjectFiles";
 import {localFiles} from "./project-files";
@@ -120,12 +121,18 @@ function Workspace({projects}: {projects:Projects}) {
   const [campusAvailable,setCampusAvailable]=useState(false);
   const [modelAvailable,setModelAvailable]=useState(false);
   const [campus,setCampus]=useState<string|null>(null);
+  const [lookup,setLookup]=useState(false);
+  const [access,setAccess]=useState({sources:false,personal:false,render:false});
   const [canImport,setCanImport]=useState(false);
   const [fileQuery,setFileQuery]=useState<string|null>(null);
   useEffect(()=>{
     const ctl=new AbortController();
     void fetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
-      if(!ctl.signal.aborted){setCampusAvailable(data.campusAvailable===true);setCanImport(data.fileImport===true);setModelAvailable(data.modelConfigured===true);}
+      if(ctl.signal.aborted)return;
+      setAccess({sources:data.sourceAccess===true,personal:data.personalAccess===true,render:data.renderAvailable===true});
+      setCampusAvailable(data.campusAvailable===true);
+      setCanImport(data.fileImport===true);
+      setModelAvailable(data.modelConfigured===true);
     }).catch(()=>{});
     return ()=>ctl.abort();
   },[]);
@@ -169,6 +176,7 @@ function Workspace({projects}: {projects:Projects}) {
   const navigate = (value: Navigation) => {
     setMobileNavOpen(false);
     if (value==="saved") { reveal("artifacts"); return; }
+    if (value==="lookup") {setLookup(true);return;}
     if (value==="files") {setFileQuery(composer.trim());return;}
     if (value==="library") {readSources();return;}
     if (value==="recent") {
@@ -480,7 +488,7 @@ function Workspace({projects}: {projects:Projects}) {
   const showNav=!isMobile && navVisible;
   const showPanel=!isMobile && sourcesVisible;
   // A newly mounted phone drawer must never cover an open reading or assessment dialog.
-  const showDrawer=sourcesVisible && !brief.open && !comparison.open && !comparison.opportunities.open &&
+  const showDrawer=!lookup && sourcesVisible && !brief.open && !comparison.open && !comparison.opportunities.open &&
     !selectedSource && !study && fileQuery===null && campus===null && !searchConfirmOpen && !requirements.details && !sourceDialog;
 
   return (
@@ -488,7 +496,7 @@ function Workspace({projects}: {projects:Projects}) {
       <Drawer variant={isMobile?"temporary":"persistent"} open={isMobile?mobileNavOpen:navVisible}
         onClose={()=>setMobileNavOpen(false)} className="left-drawer"
         sx={{width:showNav?256:0,flexShrink:0,"& .MuiDrawer-paper":{width:isMobile?288:256}}}>
-        <Sidebar files={canImport} projects={projects} onProject={()=>{setMobileNavOpen(false);setEditingProject(true);}} onTask={openTask} brief={brief} onNew={newConversation} onNavigate={navigate}
+        <Sidebar lookup={access.sources} files={canImport} projects={projects} onProject={()=>{setMobileNavOpen(false);setEditingProject(true);}} onTask={openTask} brief={brief} onNew={newConversation} onNavigate={navigate}
           onCollapse={()=>isMobile?setMobileNavOpen(false):setNavVisible(false)}/>
       </Drawer>
       <Box component="main" className={showPanel?"main-shell with-context":"main-shell"}>
@@ -603,6 +611,8 @@ function Workspace({projects}: {projects:Projects}) {
       <RequirementDetails workspace={requirements} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
       {editingProject && <ProjectDialog projects={projects} requirements={requirements} onClose={()=>setEditingProject(false)}/>}
 
+      {lookup&&<SourceLookup render={access.render} personal={access.personal} onClose={()=>setLookup(false)}
+        onOpen={source=>{setLookup(false);setSelectedSource(source);void comparison.refresh()}}/>}
       {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery} modelAvailable={modelAvailable}
         onClose={()=>setFileQuery(null)} onPreview={setSelectedSource}
         onReady={result=>{if(brief.show(result,true)){setFileQuery(null);setComposer("");}}}/>}

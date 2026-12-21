@@ -64,7 +64,7 @@ export const DiscoveryCheckpoint=z.object({
     source:z.object({
       sourceVersionId:CandidateSource.shape.versionId,sourceId:z.string(),title:z.string(),url:z.url({protocol:/^https$/}),
       contentCharacters:z.int().nonnegative(),acquiredAt:CandidateSource.shape.acquiredAt,reportedPublishedAt:z.string().nullable(),
-      captureMethod:z.enum(["provider-extracted","direct-http","unknown"]),stored:z.boolean(),
+      captureMethod:z.enum(["provider-extracted","direct-http","browser-rendered","unknown"]),stored:z.boolean(),
     }),
   })),
 }).refine(d=>d.selected.every(url=>d.results.some(c=>c.url===url)),"Unknown selected discovery result");

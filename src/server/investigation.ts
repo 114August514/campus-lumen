@@ -1,3 +1,4 @@
+import personalPlatforms from "../../data/personal-platforms.json" with {type:"json"};
 import {catalogSource} from "../search/research-catalog";
 import {lookupWorks} from "./crossref";
 import {generateText,stepCountIs,tool,type LanguageModel} from "ai";
@@ -15,8 +16,8 @@ import {researchSources} from "./research";
 
 // Personal platforms require a dedicated user-authorized session. They are
 // outside the scope of public web research, including automated page reads.
-const personal=["xiaohongshu.com","xhslink.com","bilibili.com","b23.tv","linkedin.com","zhipin.com",
-  "qun.qq.com","qm.qq.com","weixin.qq.com","zhihu.com","weibo.com","douyin.com","douban.com"];
+const personal=Array.from(new Set(["xhslink.com","b23.tv","qun.qq.com","qm.qq.com",
+  ...personalPlatforms.flatMap(s=>s.domains)]));
 function publicHost(hostname:string){
   const name=hostname.replace(/\.$/,"");
   return !personal.some(host=>name===host||name.endsWith("."+host));
@@ -78,7 +79,8 @@ export function investigator({works=lookupWorks,model,search,content,store,read}
                 return {documents:await Promise.all(pages.map(context))};
               }
               // Neither model-written focus nor user background belongs in Exa's request.
-              const result=await search.search({query,limit:6,signal,excludeDomains:personal});
+              // Provider filters accept at most 20 domains. Every candidate still passes the full local check below.
+              const result=await search.search({query,limit:6,signal,excludeDomains:personal.slice(0,20)});
               const chosen:{url:string;title:string;kind:string}[]=[];
               const first=rounds.length===0?catalogSource(plan.startUrl):undefined;
               const follow=followId?leads.get(followId):undefined;

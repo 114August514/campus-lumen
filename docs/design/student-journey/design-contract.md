@@ -232,3 +232,16 @@ Keep research navigation in the existing shell. Verify that long titles fit on p
 a selected entry is removable by keyboard, the budget changes before confirmation
 and finished queries are locked on resume. Reading a catalog page cannot by itself
 verify an application deadline. No signed-in reference session or student trial was used.
+
+## User-initiated source lookup
+
+| Reference | Evidence | Keep | Adapt | Exclude |
+| --- | --- | --- | --- | --- |
+| [Gemini Connected Apps](https://support.google.com/gemini/answer/13695044) | Observed in the official help flow | Select a provider and review permission | Local permission for one query, no claim of account status | Connected-by-default access, Google assets |
+| [Gemini Notebook sources](https://support.google.com/gemininotebook/answer/16215270) | Observed in official help | Select and review before import | Public pages enter the source library only after a click. Personal results stay in the dialog. | Automatic import or sharing |
+| Campus Lumen ProjectFiles and CampusDialog | Provided | Existing sidebar, dialog title, search, list, fixed actions and phone layout | Two mutually exclusive scopes. Reset on change. | Any automatic transfer of an existing question |
+
+Use the existing Material dialog shell and list spacing. Keep the recipient, reading
+scope and save behavior beside the action. Keyboard and touch tests must verify
+no retrieval on opening, no stale personal result after closing and no clipping.
+These are official walkthroughs and current local components, not signed-in Google captures.

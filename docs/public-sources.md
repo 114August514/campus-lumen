@@ -1,6 +1,6 @@
 # Campus Lumen 校外公开信源
 
-2026-12-21 核对 · 首批 100 个入口 · 另增 18 个方向入口 · [结构化目录](../data/public-sources.json)
+2026-12-21 核对 · 首批 100 个入口 · 另增 18 个方向入口及 30 个静态页与 2 个动态页 · [结构化目录](../data/public-sources.json)
 
 [科研 25](#科研)　[实习 17](#实习)　[竞赛 12](#竞赛)　[升学 15](#升学)　[交流 10](#交流)　[学习 7](#学习)　[文献 9](#文献)　[政策 5](#政策)
 
@@ -178,3 +178,47 @@
 | [中国科学院合肥物质科学研究院](https://www.hf.cas.cn/) | 合肥、材料、能源、物理 | 科研 |
 | [复旦大学 生命科学学院](https://life.fudan.edu.cn/) | 生命科学、生物学、遗传 | 科研 |
 | [南京大学 环境学院](https://hjxy.nju.edu.cn/) | 环境、化学、生态学 | 科研 |
+
+## 可直接读取的公开页
+
+2026-12-21。下列入口通过匿名正文提取检查。用户指定单页后读取当时版本，不递归抓取，也不代表所有子页可用。学校、机构和学生社区的内容按各自发布方核查。以原站为准。
+
+| 名称 | 主题 | 抽查类型 |
+| --- | --- | --- |
+| [科学网 人才招聘](https://talent.sciencenet.cn/) | 高校、科研助理、实习 | 科研 |
+| [AMiner 学术检索指南](https://docs.aminer.cn/user-guide/features/academic-search/) | 导师、学者、论文 | 科研 |
+| [中国科学院心理研究所 人才招聘](https://psych.cas.cn/team/rczp/) | 心理学、科研助理 | 科研 |
+| [中国科学院学部 学术活动](https://casad.cas.cn/) | 学术会议、讲座 | 科研 |
+| [上海交通大学 人工智能学院](https://soai.sjtu.edu.cn/) | 人工智能、大模型 | 科研 |
+| [北京大学开放研究数据平台](https://opendata.pku.edu.cn/) | 社会科学、数据集、中文 | 文献 |
+| [北京大学文科数智化公共平台 数据开放介绍](https://hdipp.pku.edu.cn/sjzy/sjk_j_/bjdxkfyjsjpt.htm) | 社科、数据集 | 文献 |
+| [国家哲学社会科学工作办公室](https://www.nopss.gov.cn/) | 基金、社科、项目 | 文献 |
+| [中国社会科学网](https://www.cssn.cn/) | 人文、经济、社科 | 文献 |
+| [美国国家医学图书馆 PMC](https://pmc.ncbi.nlm.nih.gov/) | 医学、论文、开放获取 | 文献 |
+| [Our World in Data 全球研究数据](https://ourworldindata.org/) | 经济、气候、人口、数据集 | 文献 |
+| [UCI 机器学习数据集](https://archive.ics.uci.edu/) | 机器学习、数据集 | 文献 |
+| [浙江大学课程攻略共享计划](https://qsctech.github.io/zju-icicles/) | 学生、课程、资源 | 学习 |
+| [东南大学生存指南](https://seu.wiki/handbook) | 学生、选课、经验 | 学习 |
+| [宁波诺丁汉大学飞跃手册](https://unnc-feiyue.github.io/docs-cs/) | 学生、申请、留学 | 学习 |
+| [清华大学计算机系课程攻略](https://github.com/PKUanonym/REKCARC-TSC-UHT) | 学生、计算机、课程 | 学习 |
+| [北京大学课程资料共享计划](https://github.com/lib-pku/libpku) | 学生、课程、经验 | 学习 |
+| [自学计算机科学指南 CS自学指南](https://csdiy.wiki/) | 计算机、开源、课程 | 学习 |
+| [中国学位与研究生教育学会](https://www.acge.org.cn/) | 研究生、教育 | 学习 |
+| [安徽省人力资源和社会保障厅](https://hrss.ah.gov.cn/) | 安徽、就业、补贴 | 政策 |
+| [全国公共法律服务网](https://www.12348.gov.cn/) | 法律、服务 | 政策 |
+| [自然科学基金项目查询说明](https://www.nsfc.gov.cn/p1/2961/2962/3648/cx.html) | 科研、项目、资助 | 政策 |
+| [Python 中文教程](https://docs.python.org/zh-cn/3/tutorial/) | 编程、课程 | 学习 |
+| [Hugging Face 自然语言处理课程](https://huggingface.co/learn/llm-course/zh-CN/chapter1/1) | 机器学习、大模型 | 学习 |
+| [GitHub 开源参与指南](https://opensource.guide/zh-hans/how-to-contribute/) | 开源、社区、贡献 | 学习 |
+| [开源软件实习 Outreachy](https://www.outreachy.org/) | 开源、实习 | 学习 |
+| [Software Carpentry 计算科研课程](https://software-carpentry.org/lessons/) | 数据分析、科研、编程 | 学习 |
+| [中国研究生创新实践系列大赛](https://cpipc.acge.org.cn/) | 研究生、组队 | 竞赛 |
+| [中国科学院 研究单位名录](https://www.cas.cn/zz/jg/ys/yj/) | 科研院所、机构 | 科研 |
+| [中国科学院软件研究所 人才招聘](https://www.iscas.ac.cn/rcdw/rczp/) | 计算机、实习、招聘 | 科研 |
+
+## 匿名渲染入口
+
+以下页面在静态读取时没有足够正文。确认后由独立的临时 Chromium 读取本页的可见正文，不使用个人渠道登录环境。
+
+- [清华大学 自然语言处理实验室岗位](https://nlp.csai.tsinghua.edu.cn/jobs)
+- [清华大学 自然语言处理实验室 科研团队职位](https://nlp.csai.tsinghua.edu.cn/jobs/category/research_team)

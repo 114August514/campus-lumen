@@ -39,7 +39,7 @@ export type SourceAnalysisResponse = {
     contentCharacters: number;
     acquiredAt: string;
     reportedPublishedAt: string | null;
-    captureMethod: "provider-extracted" | "direct-http" | "unknown";
+    captureMethod: "provider-extracted" | "direct-http" | "browser-rendered" | "unknown";
     stored: boolean;
   };
   extraction: ExtractionResult;

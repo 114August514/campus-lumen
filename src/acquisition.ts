@@ -11,7 +11,7 @@ export interface Capture {
   source: PublicSource;
   version: SourceVersion;
   contentHash: string;
-  captureMethod?: "direct-http" | "provider-extracted";
+  captureMethod?: "direct-http" | "provider-extracted" | "browser-rendered";
 }
 export type FetchPage = (url: string, init: RequestInit) => Promise<Response>;
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -28,7 +28,7 @@ export function createSourceVersionFromText(
   options: {
     acquiredAt?: string;
     publishedAt?: string | null;
-    captureMethod?: "direct-http" | "provider-extracted";
+    captureMethod?: "direct-http" | "provider-extracted" | "browser-rendered";
   } = {},
 ): Capture {
   const url = new URL(source.url);

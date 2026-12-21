@@ -1,3 +1,4 @@
+import {localChannels} from "./channels";
 import {investigator,type Investigate} from "./investigation";
 import {localCampus} from "./campus";
 import { readDocuments } from "../ai/research";
@@ -59,7 +60,9 @@ try {
 
 const {CAMPUS_LUMEN_KNOW_PROJECT:project,CAMPUS_LUMEN_CAMPUS_STORE:campusRoot}=process.env;
 const local=["127.0.0.1","localhost","::1"].includes(process.env.HOST??"127.0.0.1");
+const channels=local&&localChannels(process.env.CAMPUS_LUMEN_REACH_HOME,process.env.CAMPUS_LUMEN_LOCAL_ORIGIN);
 const app = createApp({
+  ...(channels?{channels}:{}),
   ...(local && project?{fileProject:project}:{}),
   ...(local && project && campusRoot ? {campus:localCampus(project,campusRoot)} : {}),
   scopeReceipts: scopeReceipts("data/captures/opportunity-scopes"),
