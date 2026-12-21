@@ -1,3 +1,4 @@
+import { localExcerptLimit } from "../source-batch";
 import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {Hono} from "hono";
@@ -107,7 +108,7 @@ export function localFileRoutes(project?:string,researcher?:Researcher) {
         .parse(await run("extract",new Blob([JSON.stringify(input.data)]),c.req.raw.signal));
       const choices=files.map((file,i)=>{
         const chars=Array.from(file.text);
-        const excerpts=items[i]!.evidence.slice(0,files.length>2?3:4).map(e=>{
+        const excerpts=items[i]!.evidence.slice(0,localExcerptLimit(files.length)).map(e=>{
           if(file.versionId!==e.document_id || file.versionId!==e.body_sha256 || e.end>chars.length ||
             chars.slice(e.start,e.end).join("")!==e.quote)throw new Error("Wrong file");
           const start=chars.slice(0,e.start).join("").length;

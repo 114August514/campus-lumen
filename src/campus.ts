@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import { z } from "zod";
 
 const id=z.string().regex(/^[a-f0-9]{64}$/);
@@ -8,7 +9,7 @@ export const CampusUrl=z.string().url().refine(value=>{
 });
 export const CampusSearch=z.object({query:z.string().trim().max(300),limit:z.int().min(1).max(10).default(10)}).strict();
 export const CampusRead=z.object({
-  query:z.string().trim().min(1).max(300),snapshot:id,urls:z.array(CampusUrl).min(1).max(4),
+  query:z.string().trim().min(1).max(300),snapshot:id,urls:z.array(CampusUrl).min(1).max(SOURCE_BATCH_LIMIT),
   useModel:z.boolean().optional(),
 }).strict().refine(v=>new Set(v.urls).size===v.urls.length);
 export const CampusResult=z.object({
@@ -21,5 +22,5 @@ export type CampusResult=z.infer<typeof CampusResult>;
 export const CampusProvenance=z.object({
   snapshot:id,
   documents:z.array(z.object({documentId:z.string(),publisher:z.string(),
-    publishedAt:z.string().nullable(),format:z.string()})).min(1).max(4),
+    publishedAt:z.string().nullable(),format:z.string()})).min(1).max(SOURCE_BATCH_LIMIT),
 });

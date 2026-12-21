@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import {apiFetch} from "./session";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography, useMediaQuery, IconButton, Tooltip, Menu, MenuItem } from "@mui/material";
@@ -30,7 +31,7 @@ export function SourceRows({workspace:w,sources,onSelect,onRead,maxHeight}:{
         const id=source.versionId;
         const checked=w.selected.includes(id);
         const title=source.title||source.url;
-        const disabled=w.loading||w.opportunities.busy||(!checked&&w.selected.length>=4);
+        const disabled=w.loading||w.opportunities.busy||(!checked&&w.selected.length>=SOURCE_BATCH_LIMIT);
         return <SelectableDocumentRow
           key={id}
           checked={checked}
@@ -70,7 +71,7 @@ export function LocalSources({workspace:w,onSelect,onRead,onSearch}:{
     {!w.refreshing && !w.error && !w.sources.length && <Typography variant="body2" sx={{color:"text.secondary"}}>获取网页全文后，可以在这里选择资料。</Typography>}
     {w.sources.length>0 && <Box>
       <Typography className="property-label">
-        {showAll?"资料库 "+w.sources.length+" 份，最多选 4 份":"已选来源"}
+        {showAll?"资料库 "+w.sources.length+" 份，最多选 "+SOURCE_BATCH_LIMIT+" 份":"已选来源"}
       </Typography>
       <SourceRows workspace={w} sources={showAll?w.sources:current} onSelect={onSelect} onRead={id=>onRead([id])}
         maxHeight={showAll && w.sources.length>6 ? "min(52dvh, 420px)" : undefined}/>

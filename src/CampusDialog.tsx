@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import {apiFetch,inTrial} from "./session";
 import {useEffect, useRef, useState} from "react";
 import {Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
@@ -58,7 +59,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
     const canUseModel=modelAvailable && results.allowExternalModel===true;
     const question=query.trim()||searched||results.results.find(s=>s.url===urls[0])?.title||"校内资料";
     const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview && canUseModel && allowModel ? {useModel:true} : {})});
-    if(!input.success){setError("请输入 300 字以内的问题，并选择 1 至 4 份资料。");return;}
+    if(!input.success){setError("请输入 300 字以内的问题，并选择 1 至 "+SOURCE_BATCH_LIMIT+" 份资料。");return;}
     void request("read",input.data,raw=>{
       const brief=Brief.parse(raw);
       if(brief.reading?.campus?.snapshot!==input.data.snapshot || brief.choices.length!==urls.length ||
@@ -101,7 +102,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
               {searched?"找到 "+results.total+" 份资料":"最近发布"}
               {results.total>results.results.length?"，显示前 "+results.results.length+" 份":""}
             </Typography>
-            <Typography variant="caption" color="text.secondary">已选 {selected.length} / 4</Typography>
+            {selected.length>0 && <Typography variant="caption" color="text.secondary">已选 {selected.length} / {SOURCE_BATCH_LIMIT}</Typography>}
           </Stack>
           {!results.total && <Typography variant="body2">校内快照中没有匹配项。可缩短关键词，或到学校官网核对。</Typography>}
           {results.results.length>0 && <SelectableDocumentList maxHeight={mobile?"none":"min(48vh,420px)"}>
@@ -110,7 +111,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
               return <SelectableDocumentRow
                 key={r.providerResultId}
                 checked={checked}
-                disabled={loading||(!checked&&selected.length>=4)}
+                disabled={loading||(!checked&&selected.length>=SOURCE_BATCH_LIMIT)}
                 onToggle={()=>setSelected(checked?selected.filter(v=>v!==r.url):[...selected,r.url])}
                 title={r.title}
                 meta={r.author}
@@ -125,7 +126,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
     </DialogContent>
     <DialogActions>
       <Button color="inherit" onClick={onClose}>返回</Button>
-      {selected.length>0 && <Button variant="contained" disabled={loading} onClick={()=>read(selected)}>对照原文（{selected.length}/4）</Button>}
+      {selected.length>0 && <Button variant="contained" disabled={loading} onClick={()=>read(selected)}>对照原文（{selected.length}/{SOURCE_BATCH_LIMIT}）</Button>}
     </DialogActions>
   </Dialog>;
 }

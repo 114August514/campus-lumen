@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT, addToSelection } from "./source-batch";
 import {apiFetch} from "./session";
 import { SourceRows } from "./SourceAnalysis";
 import { useEffect, useRef, useState } from "react";
@@ -34,7 +35,7 @@ export function useComparison() {
     opportunities.reset(); cancel(); listRequest.current?.abort(); setRefreshing(false); setSources([]); setSelected([]); setResults([]);
     setEvaluatedRequirements([]); setError(""); setOpen(false);
   }
-  async function refresh(preselect?: string[]) {
+  async function refresh(additions: string[] = []) {
     listRequest.current?.abort();
     const controller = new AbortController(); listRequest.current = controller;
     setRefreshing(true); setError("");
@@ -44,13 +45,14 @@ export function useComparison() {
       const data = ComparisonSources.parse(await response.json());
       if (!controller.signal.aborted) {
         setSources(data.sources);
-        setSelected(old => (preselect ?? old).filter(id => data.sources.some(s => s.versionId === id)).slice(0,4));
+        const available = new Set(data.sources.map(s=>s.versionId));
+        setSelected(old => addToSelection(old.filter(id=>available.has(id)), additions.filter(id=>available.has(id))));
       }
     } catch { if (!controller.signal.aborted) setError("无法读取候选资料。"); }
     finally { if (!controller.signal.aborted) setRefreshing(false); }
   }
   function toggle(id: string) {
-    setSelected(old => old.includes(id) ? old.filter(x => x !== id) : old.length < 4 ? [...old, id] : old);
+    setSelected(old => old.includes(id) ? old.filter(x => x !== id) : addToSelection(old,[id]));
   }
   async function run(requirements: Requirement[]) {
     const chosen = sources.filter(s => selected.includes(s.versionId));
@@ -133,7 +135,7 @@ export function ComparisonPanel({workspace:w,requirements,onConditions}:{
   return <Stack spacing={2}>
     <Box>
       <Stack className="property-header" direction="row">
-        <Typography component="h2" variant="subtitle2">比较对象　{chosen.length} / 4</Typography>
+        <Typography component="h2" variant="subtitle2">比较对象{chosen.length>0 && `　${chosen.length} / ${SOURCE_BATCH_LIMIT}`}</Typography>
         <Button color="inherit" size="small" disabled={w.refreshing||w.loading} onClick={()=>{
           if (!picking||!chosen.length) void w.refresh();
           setPicking(!picking||!chosen.length);

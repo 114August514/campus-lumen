@@ -1,3 +1,4 @@
+import { SOURCE_BATCH_LIMIT, addToSelection } from "./source-batch";
 import {apiFetch} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Alert,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,IconButton,LinearProgress,
@@ -44,7 +45,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
       const item=ProjectFile.parse(await r.json());
       signal.throwIfAborted();
       replace([item,...files.filter(v=>v.versionId!==item.versionId)]);
-      setIds(old=>[...new Set([item.versionId,...old])].slice(0,4));
+      setIds(old=>addToSelection(old,[item.versionId]));
     });
   }
   function toggleModel(checked:boolean){
@@ -82,7 +83,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
         {files && files.length>0 && <Box>
           <Stack direction="row" sx={{alignItems:"baseline",justifyContent:"space-between",mb:0.75}}>
             <Typography variant="subtitle2" component="h2">选择文件</Typography>
-            <Typography variant="caption" color="text.secondary">已选 {ids.length} / 4</Typography>
+            {ids.length>0 && <Typography variant="caption" color="text.secondary">已选 {ids.length} / {SOURCE_BATCH_LIMIT}</Typography>}
           </Stack>
           <SelectableDocumentList maxHeight={mobile?"none":"min(38vh,340px)"}>
             {files.map(file=>{
@@ -90,7 +91,7 @@ export function ProjectFiles({project,initial,modelAvailable=false,onClose,onPre
               return <SelectableDocumentRow
                 key={file.versionId}
                 checked={checked}
-                disabled={!!busy||(!checked&&ids.length>=4)}
+                disabled={!!busy||(!checked&&ids.length>=SOURCE_BATCH_LIMIT)}
                 onToggle={()=>setIds(old=>old.includes(file.versionId)?old.filter(v=>v!==file.versionId):[...old,file.versionId])}
                 title={file.title}
                 meta={`${file.text.length} 字符 · ${file.status==="partial"?"部分解析":"已解析"}`}

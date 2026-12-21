@@ -151,3 +151,62 @@ test("saving a method from a brief submits only its reviewed example and leaves 
   const saved=await page.evaluate(()=>localStorage.getItem("campus-lumen.workflows.v1"));
   expect(saved).toContain("核实场馆");expect(saved).not.toContain("私有笔记");expect(saved).not.toContain(prompt);
 });
+
+test("reopening a six-source brief lets the student narrow the batch without losing the original",async({page})=>{
+  const sources=Array.from({length:6},(_,i)=>({...source,title:"参观说明 "+(i+1),versionId:String(i+1).repeat(64),url:source.url+i}));
+  const choices=sources.map(s=>({name:s.title,members:[{source:s,findings:[],incomplete:false,
+    excerpts:[{sourceVersionId:s.versionId,start:0,end:quote.length,quote}]}]}));
+  const original={...result,investigation:{queries:["校史馆预约"],gaps:[]},choices};
+  const submitted:string[][]=[];
+  await page.route("**/api/comparison/sources",r=>r.fulfill({json:{sources:[source,...sources]}}));
+  await page.route("**/api/brief/read",r=>{
+    submitted.push(r.request().postDataJSON().versionIds);
+    return r.fulfill({json:{...result,id:"f5026915-09b0-4ad4-848d-28120d19b891",choices:choices.slice(0,4)}});
+  });
+  await page.goto("/");
+  await page.evaluate(b=>localStorage.setItem("campus-lumen.saved-briefs.v1",JSON.stringify([b])),original);
+  await page.reload();
+  await page.getByRole("button",{name:"已保存",exact:true}).click();
+  await page.locator(".source-panel").getByRole("button",{name:prompt,exact:true}).click();
+  await page.getByRole("button",{name:"修改问题和来源"}).click();
+  const form=page.getByRole("dialog",{name:"问资料"});
+  const submit=form.getByRole("button",{name:"生成清单"});
+  await expect(form.getByText(/取消勾选至少 2 份/)).toBeVisible();
+  await expect(form.getByRole("checkbox",{checked:true})).toHaveCount(6);
+  await expect(submit).toBeDisabled();
+  await form.getByRole("checkbox",{name:/参观说明 6/}).uncheck();
+  await expect(form.getByText(/取消勾选至少 1 份/)).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await form.getByRole("checkbox",{name:/参观说明 5/}).uncheck();
+  await expect(form.getByRole("checkbox",{name:/校史馆参观指南/})).toBeDisabled();
+  expect(submitted).toHaveLength(0);
+  await submit.click();
+  await expect(page.getByRole("dialog",{name:"操作清单"})).toBeVisible();
+  expect(submitted).toEqual([sources.slice(0,4).map(s=>s.versionId)]);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("campus-lumen.saved-briefs.v1")!)[0].choices.length)).toBe(6);
+});
+
+test("a fifth import stays available without replacing any selected project file",async({page})=>{
+  await page.route("**/api/health",r=>r.fulfill({json:{status:"ok",fileImport:true}}));
+  let parsed=0;
+  await page.route("**/api/files/parse",r=>{
+    parsed++;
+    return r.fulfill({json:{title:"文件"+parsed+".txt",versionId:String(parsed).repeat(64),
+      text:"测试内容"+parsed,format:"txt",status:"complete",acquiredAt:source.acquiredAt}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"项目文件",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"项目文件"});
+  const check=(n:number)=>dialog.getByRole("checkbox",{name:new RegExp("文件"+n+".txt")});
+  for(let n=1;n<=5;n++){
+    await dialog.locator("input[type=file]").setInputFiles({name:"文件"+n+".txt",mimeType:"text/plain",buffer:Buffer.from("测试内容"+n)});
+    await expect(check(n)).toBeVisible();
+    if(n===1){await check(n).uncheck();await check(n).check();}
+  }
+  for(let n=1;n<=4;n++)await expect(check(n)).toBeChecked();
+  await expect(check(5)).not.toBeChecked();
+  await expect(check(5)).toBeDisabled();
+  await check(2).uncheck();
+  await check(5).check();
+  await expect(check(5)).toBeChecked();
+});

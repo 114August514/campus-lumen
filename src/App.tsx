@@ -469,7 +469,7 @@ function Workspace({projects}: {projects:Projects}) {
       setBatchResults(previous => [...new Map([...previous, ...payload.results].map(item => [canonicalSearchResultKey(item.url), item])).values()]);
       setSelectedSearchIds([]);
       const acquired=payload.results.flatMap(item => item.source ? [item.source.sourceVersionId] : []);
-      if (acquired.length) await comparison.refresh([...new Set([...acquired,...comparison.selected])]);
+      if (acquired.length) await comparison.refresh(acquired);
     } catch (error) {
       if (!controller.signal.aborted) setBatchError(error instanceof Error ? error.message : "批量获取未完成。");
     } finally {
@@ -614,7 +614,9 @@ function Workspace({projects}: {projects:Projects}) {
                   batch={batchResults} busy={batchLoading} error={batchError}
                   onToggle={toggleSearchResult} onCapture={analyzeSelectedSources}
                   onCancel={()=>{activeBatch.current?.abort();setBatchLoading(false);setBatchError("已取消。已保存的快照会保留。");}}
-                  onSelect={setSelectedSource} onRead={()=>readSources()} onCompare={()=>reveal("comparison")}/>}
+                  onSelect={setSelectedSource}
+                  onRead={()=>readSources([...new Set(batchResults.flatMap(r=>r.source?[r.source.sourceVersionId]:[]))])}
+                  onCompare={()=>reveal("comparison")}/>}
                 {(brief.canOpportunity || brief.canSource || brief.active) && <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",gap:1,mt:1}}>
                   {brief.canOpportunity && <Button variant="contained" onClick={()=>brief.create("opportunity")}>生成机会简报</Button>}
                   {brief.canSource && <Button variant="outlined" onClick={()=>brief.create("source")}>生成资料简报</Button>}
