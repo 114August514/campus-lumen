@@ -1,10 +1,12 @@
+import {createHash} from "node:crypto";
+import {ReadingDraft,type Researcher} from "../research";
 import {Hono} from "hono";
 import {z} from "zod";
 import {existsSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {capturePublicSource,createSourceVersionFromText,type FetchPage} from "../acquisition";
-import {directPages,personalQuery,personalResults,personalSites,type PersonalQuery} from "../channels";
+import {directPages,personalAnalysis,personalQuery,personalResults,personalSites,type PersonalQuery} from "../channels";
 import {candidateSource} from "./comparison";
 import type {SourceStore} from "./source-store";
 
@@ -50,7 +52,10 @@ const errors=["NEED_LOGIN","NEED_SETUP","TIMEOUT","RATE_LIMITED","PLATFORM_BLOCK
 const code=(error:unknown)=>typeof error==="string"&&errors.includes(error)?error:"UNAVAILABLE";
 const directRequest=z.strictObject({approved:z.literal(true),url:z.string()});
 const allowed=new Set(directPages.filter(s=>!s.render).map(s=>s.url));
-export function channelRoutes(access:ChannelAccess,store?:SourceStore){
+const fingerprint=(text:string)=>createHash("sha256").update(text).digest("hex");
+export function channelRoutes(access:ChannelAccess,store?:SourceStore,researcher?:Researcher){
+  // Loopback only. Keep a short-lived single-use fingerprint, never account text or cookies.
+  const reviews=new Map<string,{digest:string;checkedAt:string}>();
   const app=new Hono();
   app.use("*",async(c,next)=>{
     c.header("Cache-Control","no-store");
@@ -87,15 +92,42 @@ export function channelRoutes(access:ChannelAccess,store?:SourceStore){
       const response=z.object({items:personalResults.shape.items.optional(),error:z.string().optional()})
         .parse(await access.reach(req.data,c.req.raw.signal));
       if(!response.items)return c.json({error:code(response.error)},502);
+      const checkedAt=new Date().toISOString();
       const items=response.items.map((item,i)=>{
         const u=item.url && URL.canParse(item.url)?new URL(item.url):null;
         const url=u&&u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&
           site.domains.some(domain=>u.hostname===domain||u.hostname.endsWith("."+domain))?u.origin+u.pathname:null;
-        return {title:item.title,date:item.date,url,...(req.data.detail&&i===0?
+        let reviewId:string|undefined;
+        if(i===0 && req.data.detail && researcher && url && item.excerpt && item.allowExternalModel!==false && !item.error){
+          const id=crypto.randomUUID();
+          reviews.set(id,{digest:fingerprint(item.excerpt),checkedAt});
+          setTimeout(()=>reviews.delete(id),600_000).unref();
+          reviewId=id;
+        }
+        return {title:item.title,date:item.date,url,reviewId,...(req.data.detail&&i===0?
           {excerpt:item.excerpt,error:item.error?code(item.error):undefined}:{})};
       });
-      return c.json({items,site:site.id,checkedAt:new Date().toISOString()});
+      return c.json({items,site:site.id,checkedAt});
     }catch{return c.json({error:"UNAVAILABLE"},502)}
+  });
+  app.post("/personal/analyze",async c=>{
+    const input=personalAnalysis.safeParse(await c.req.json().catch(()=>null));
+    if(!input.success||!access.reach||!researcher)return c.json({error:"DENIED"},403);
+    const {reviewId,original,excerpt,question}=input.data;
+    const review=reviews.get(reviewId);
+    if(!review||review.digest!==fingerprint(original))return c.json({error:"INVALID_SCOPE"},403);
+    reviews.delete(reviewId);
+    try{
+      const answer=ReadingDraft.parse(await researcher({question,format:"answer",documents:[
+        {id:"D1",title:"所选摘录",acquiredAt:review.checkedAt.slice(0,10),text:excerpt},
+      ]},c.req.raw.signal));
+      for(const p of answer.passages)for(const ref of p.citations){
+        const start=ref.start??excerpt.indexOf(ref.quote);
+        if(ref.document!=="D1"||start<0||!excerpt.startsWith(ref.quote,start))throw new Error("Invalid quote");
+      }
+      if(!answer.passages.length&&!answer.unanswered.length)throw new Error("Empty response");
+      return c.json(answer);
+    }catch{return c.json({error:"UNAVAILABLE"},502);}
   });
   return app;
 }

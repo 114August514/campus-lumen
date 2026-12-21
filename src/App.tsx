@@ -53,6 +53,7 @@ import { RequirementDetails, useRequirementWorkspace } from "./RequirementWorksp
 import { SourceAnalysisDialog, type SelectedSource } from "./SourceAnalysis";
 import type { SearchDiscoveryResponse, DiscoverySearchResult } from "./server/search-discovery";
 import type { SourceAnalysisBatchResponse } from "./server/source-analysis-batch";
+import { WEB_FIRST_LIMIT, WEB_EXPANSIONS } from "./search/types";
 import { canonicalSearchResultKey, mergeDiscoveryResults } from "./search/merge-results";
 
 type SearchState = "idle" | "loading" | "success" | "error";
@@ -177,6 +178,7 @@ function Workspace({projects}: {projects:Projects}) {
   const [selectedSource, setSelectedSource] = useState<SelectedSource | null>(null);
   const [searchConfirmOpen, setSearchConfirmOpen] = useState(false);
   const [pendingSearchQuery, setPendingSearchQuery] = useState("");
+  const [pendingLimit,setPendingLimit]=useState(WEB_FIRST_LIMIT);
   const [editingSearch,setEditingSearch]=useState(false);
   const composerRef = useRef<HTMLInputElement | null>(null);
   const activeSearch = useRef<AbortController | null>(null);
@@ -320,14 +322,21 @@ function Workspace({projects}: {projects:Projects}) {
     requirements.showDetails(composer.trim() || undefined);
   };
 
-  const requestSearchConfirmation = (input?: string,withCriteria=true) => {
+  const requestSearchConfirmation = (input?: string,withCriteria=true,limit=WEB_FIRST_LIMIT) => {
     const query = (input ?? composer).trim();
     if (searchState==="loading") return;
+    setPendingLimit(limit);
     setIncludeCriteria(withCriteria);
     setEditingSearch(query.length<2 || query.length>4000);
     setPendingSearchQuery(query);
     setSearchConfirmOpen(true);
   };
+
+  function continueSearch(){
+    const last=searchMeta?.lastSearch;
+    const limit=WEB_EXPANSIONS.find(n=>n>(last?.limit??WEB_FIRST_LIMIT));
+    requestSearchConfirmation(limit?(last?.query??searchMeta?.queries[0]?.query??""):"",false,limit);
+  }
 
   const sendMessage = () => {
     const content = composer.trim();
@@ -365,12 +374,12 @@ function Workspace({projects}: {projects:Projects}) {
         body: JSON.stringify({
           query,
           confirmedRequirements: activeCriteria,
-          limit: 8,
+          limit: pendingLimit,
         }),
       });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        const message = response.status === 503
+        const message = response.status===429 ? "联网额度不足或有请求正在处理，已保留原结果。" : response.status === 503
           ? "搜索服务尚未配置。可以先问资料库里已有的内容。"
           : response.status === 502
             ? "搜索服务暂时不可用，请稍后重试。"
@@ -385,8 +394,9 @@ function Workspace({projects}: {projects:Projects}) {
       const mergedResults = mergeDiscoveryResults(searchResults, result.results);
       const addedCount = mergedResults.length - searchResults.length;
       setSearchResults(mergedResults);
+      const lastSearch={query,limit:pendingLimit};
       setSearchMeta(previous => previous ? ({
-        provider: result.provider,
+        lastSearch, provider:result.provider,
         searchTimeMs: previous.searchTimeMs + result.searchTimeMs,
         warnings: [...new Set([...previous.warnings, ...result.warnings])],
         notices: [...new Set([...previous.notices, ...result.notices])],
@@ -395,7 +405,7 @@ function Workspace({projects}: {projects:Projects}) {
         queries: [...new Map([...previous.queries, ...result.queries].map(item => [item.query, item])).values()],
         costUsd: previous.costUsd === null || result.costUsd === null ? null : previous.costUsd + result.costUsd,
       }) : ({
-        provider: result.provider,
+        lastSearch, provider:result.provider,
         searchTimeMs: result.searchTimeMs,
         warnings: result.warnings,
         notices: result.notices,
@@ -612,6 +622,7 @@ function Workspace({projects}: {projects:Projects}) {
                 </Stack>
                 {searchResults.length>0 && <DiscoveryResults results={searchResults} meta={searchMeta} checked={selectedSearchIds}
                   batch={batchResults} busy={batchLoading} error={batchError}
+                  onMore={continueSearch} searching={searchState==="loading"}
                   onToggle={toggleSearchResult} onCapture={analyzeSelectedSources}
                   onCancel={()=>{activeBatch.current?.abort();setBatchLoading(false);setBatchError("已取消。已保存的快照会保留。");}}
                   onSelect={setSelectedSource}
@@ -689,7 +700,10 @@ function Workspace({projects}: {projects:Projects}) {
         <DialogTitle>确认发送检索请求</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={1.5}>
-            <Typography variant="body2">将发送至 Exa</Typography>
+            <Typography variant="body2">将发送至 Exa{inTrial?" · 消耗 1 次联网额度":""}</Typography>
+            {pendingLimit>WEB_FIRST_LIMIT && <Typography variant="body2">
+              重新检索最多 {pendingLimit} 个网页，重复网址会合并。{!inTrial&&"本次请求可能产生额外费用。"}
+            </Typography>}
             {editingSearch ?
               <TextField autoFocus multiline label="本次检索描述" value={pendingSearchQuery}
                 onChange={e=>setPendingSearchQuery(e.target.value)} slotProps={{htmlInput:{maxLength:4000}}}

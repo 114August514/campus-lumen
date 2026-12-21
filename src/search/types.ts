@@ -5,10 +5,16 @@ const domain = z.string().trim().min(1).max(253).regex(
   "Expected a domain name without scheme or path",
 );
 
+// Only an explicit discovery continuation uses the larger, single-query windows.
+export const WEB_FIRST_LIMIT=8;
+export const WEB_EXPANSIONS=[16,32] as const;
+const searchLimit=z.int().min(1).max(10).default(WEB_FIRST_LIMIT);
+export const discoveryLimit=z.union([searchLimit,z.literal(WEB_EXPANSIONS)]);
+
 export const SearchRequestSchema = z.object({
   query: z.string().trim().min(2).max(4000),
   objective: z.string().trim().max(4096).optional(),
-  limit: z.number().int().min(1).max(10).default(8),
+  limit: searchLimit,
   includeDomains: z.array(domain).max(20).optional(),
   excludeDomains: z.array(domain).max(20).optional(),
   publishedAfter: z.union([z.iso.date(), z.iso.datetime({ offset: true })]).optional(),

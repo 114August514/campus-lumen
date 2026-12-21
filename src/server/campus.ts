@@ -16,28 +16,28 @@ import { FileSourceStore, type SourceStore } from "./source-store";
 
 const digest=z.string().regex(/^[a-f0-9]{64}$/);
 const item=z.object({
-  canonical_url:CampusUrl,document_id:z.string().regex(/^[a-f0-9]{16}$/),title:z.string().min(1),
+  allowExternalModel:z.boolean().optional(),canonical_url:CampusUrl,document_id:z.string().regex(/^[a-f0-9]{16}$/),title:z.string().min(1),
   source_name:z.string(),format:z.string(),published_date:z.iso.date().nullable(),
   collected_at:z.iso.datetime({offset:true}),body_sha256:digest,
 });
 const full=item.extend({body:z.string().min(1),evidence:z.array(z.object({
   document_id:z.string(),body_sha256:digest,start:z.int().nonnegative(),end:z.int().positive(),quote:z.string().min(1),
 })).max(4),coverage:z.enum(["full","multi_part","partial","none"]).optional(),missing:z.array(z.string()).max(8).optional()});
-const reply=z.object({snapshot:digest,count:z.int().positive(),total:z.int().nonnegative(),allowExternalModel:z.boolean().default(false),items:z.array(item)});
+const reply=z.object({snapshot:digest,count:z.int().positive(),total:z.int().nonnegative().nullable(),nextOffset:z.int().positive().optional(),allowExternalModel:z.boolean().default(false),items:z.array(item)});
 type Job=({action:"search"}&z.infer<typeof CampusSearch>)|({action:"read"}&z.infer<typeof CampusRead>);
 type Invoke=(job:Job,signal?:AbortSignal)=>Promise<unknown>;
 
 export class CampusProvider implements SearchProvider,ContentProvider {
   readonly name="ustc-know";
   constructor(private invoke:Invoke,readonly store:SourceStore) {}
-  async search(request:SearchRequest) {
+  async search(request:SearchRequest & {offset?:number;snapshot?:string|undefined}) {
     const start=performance.now();
-    const {query,limit}=CampusSearch.parse({query:request.query,limit:request.limit});
-    const r=reply.parse(await this.invoke({action:"search",query,limit},request.signal));
+    const page=CampusSearch.parse({query:request.query,limit:request.limit,offset:request.offset,snapshot:request.snapshot});
+    const r=reply.parse(await this.invoke({action:"search",...page},request.signal));
     return {provider:this.name,requestId:crypto.randomUUID(),searchTimeMs:Math.round(performance.now()-start),
-      resolvedSearchType:"sqlite",costUsd:0,warnings:[],notices:[],snapshot:r.snapshot,total:r.total,count:r.count,
+      resolvedSearchType:"sqlite",costUsd:0,warnings:[],notices:[],snapshot:r.snapshot,total:r.total,nextOffset:r.nextOffset,count:r.count,
       allowExternalModel:r.allowExternalModel,
-      results:r.items.map((d,i)=>({rank:i+1,providerResultId:d.document_id,title:d.title,url:d.canonical_url,
+      results:r.items.map((d,i)=>({rank:page.offset+i+1,providerResultId:d.document_id,allowExternalModel:r.allowExternalModel && d.allowExternalModel!==false,title:d.title,url:d.canonical_url,
         author:d.source_name,publishedAt:d.published_date,providerScore:null,highlights:[]}))};
   }
   async getContents(request:ContentRequest&{query?:string;snapshot?:string}) {
@@ -47,7 +47,7 @@ export class CampusProvider implements SearchProvider,ContentProvider {
     const documents=output.items.map((d,i)=>{
       if(d.canonical_url!==input.urls[i]) throw new Error("Wrong document");
       const capture=createSourceVersionFromText({url:d.canonical_url,title:d.title,kind:"campus-local"},d.body,
-        {acquiredAt:d.collected_at,publishedAt:null,captureMethod:"direct-http"});
+        {acquiredAt:d.collected_at,publishedAt:null,captureMethod:"direct-http",preserveText:true});
       if(capture.contentHash!==d.body_sha256 || !verifiesCapture(capture)) throw new Error("Changed body");
       // USTC-Know addresses Unicode code points. V2 uses UTF-16 offsets.
       const chars=Array.from(d.body);
@@ -63,7 +63,7 @@ export class CampusProvider implements SearchProvider,ContentProvider {
         author:d.source_name,reportedPublishedAt:d.published_date,format:d.format,capture,excerpts,
         coverage:d.coverage,missing:d.missing??[]};
     });
-    return {provider:this.name,requestId:crypto.randomUUID(),costUsd:0,documents,unreturnedUrls:[],allowExternalModel:output.allowExternalModel};
+    return {provider:this.name,requestId:crypto.randomUUID(),costUsd:0,documents,unreturnedUrls:[],allowExternalModel:output.allowExternalModel && output.items.every(d=>d.allowExternalModel!==false)};
   }
 }
 
@@ -74,7 +74,8 @@ export function localCampus(project:string,root:string,storeDir=root+"/read-vers
     const envArgs=project==="embedded"?["--no-project","--python",process.env.LUMEN_PYTHON??"python3"]:["--no-sync","--project",project];
     const proc=Bun.spawn(["uv","run","--offline",...envArgs,"python","-B",helper,root],{
       stdin:new Blob([JSON.stringify(job)]),stdout:"pipe",stderr:"ignore",signal:abort,
-      env:{PATH:process.env.PATH,HOME:process.env.HOME,PYTHONNOUSERSITE:"1",UV_NO_PROGRESS:"1"},
+      env:{PATH:process.env.PATH,HOME:process.env.HOME,PYTHONNOUSERSITE:"1",UV_NO_PROGRESS:"1",
+        CAMPUS_LUMEN_PUBLIC_MODEL_SNAPSHOT:process.env.CAMPUS_LUMEN_PUBLIC_MODEL_SNAPSHOT},
     });
     const [code,body]=await Promise.all([proc.exited,new Response(proc.stdout).text()]);
     if(code!==0)throw new Error("Local retrieval unavailable");
@@ -90,7 +91,11 @@ export function campusRoutes(provider?:CampusProvider,researcher?:Researcher) {
     const input=CampusSearch.safeParse(await c.req.json().catch(()=>null));
     if(!input.success)return c.json({error:"Invalid local query"},400);
     if(!provider)return c.json({error:"Campus catalog unavailable"},503);
-    try{return c.json(CampusResult.parse(await provider.search({...input.data,signal:c.req.raw.signal})));}
+    try{
+      const result=CampusResult.parse(await provider.search({...input.data,signal:c.req.raw.signal}));
+      if(input.data.snapshot && input.data.snapshot!==result.snapshot)return c.json({error:"Campus snapshot changed"},409);
+      return c.json(result);
+    }
     catch{return c.json({error:"Cannot verify the local index"},503);}
   });
   api.post("/read",async c=>{
@@ -104,7 +109,7 @@ export function campusRoutes(provider?:CampusProvider,researcher?:Researcher) {
       }))};
       let result:Brief|undefined;
       let processing:ReadingProcessing="local-only";
-      // Dual authorization gate: BOTH corpus-level grant (allowExternalModel) AND explicit user consent (useModel).
+      // Recheck the whole selected set on read, independently of the browser search result.
       if(allowExternalModel && input.data.useModel && researcher) {
         try {
           const available=documents.map((d,i)=>({

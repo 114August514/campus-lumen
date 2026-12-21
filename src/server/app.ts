@@ -69,7 +69,7 @@ export type AppDependencies = {
 
 export function createApp(dependencies: AppDependencies = {}) {
   const app = new Hono();
-  if(dependencies.channels)app.route("/api/channels",channelRoutes(dependencies.channels,dependencies.sourceStore));
+  if(dependencies.channels)app.route("/api/channels",channelRoutes(dependencies.channels,dependencies.sourceStore,dependencies.researcher));
   app.route("/api/files",localFileRoutes(dependencies.fileProject,dependencies.researcher));
   app.route("/api/campus",campusRoutes(dependencies.campus,dependencies.researcher));
   const receipts = dependencies.scopeReceipts ?? scopeReceipts();

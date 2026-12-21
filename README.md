@@ -40,7 +40,7 @@ Basic campus searches and local excerpts do not use the external budget.
 
 侧栏「查找来源」可以把选定公开页保存成可核查的本机快照。静态页面直接读取，少量已核对的动态页使用隔离的 Chromium。已有 Exa 研究流程保持独立。
 
-配置本机 Agent Reach 后，另可逐次授权查询个人渠道。结果只在当前窗口显示，不自动进入资料库、历史、研究或外部模型。[配置、渠道、试验范围与限制](docs/experiments/source-lookup.md)。
+配置本机 Agent Reach 后，另可逐次授权查询个人渠道。结果只在当前窗口显示。来源允许外发时，可单独确认分析所选摘录。[配置、渠道、试验范围与限制](docs/experiments/source-lookup.md)。
 
 ## 工作流与引导追问
 
@@ -279,7 +279,7 @@ cases. Normal test runs do not contact the live provider.
 prepared selection of public pages and the installed USTC-Know V2 retrieval
 tools. When configured on loopback, use 校内资料 for on-device, cited
 excerpts. 搜索网页 is the separate Internet search with explicit review.
-The campus store is outside the model-enabled library.
+Campus browsing and pagination never call a model. With an approved public snapshot, selected documents can be analyzed after per-request confirmation. See [campus access](docs/experiments/campus-local.md). Web search uses a reviewed first query and lets the student request wider results (16, then 32) or change the query. Each trial search uses one unit.
 
 ## Questions about saved sources
 

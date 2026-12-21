@@ -47,8 +47,8 @@ test("campus-only reading checks the original and reopens without contacting a m
   await page.setViewportSize({width:1440,height:900});
   await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("预约");
   await page.getByRole("button",{name:"校内资料",exact:true}).click();
-  await expect(page.getByText(/仅获本机检索授权/)).toBeVisible();
-  await expect(page.getByText(/发给已配置模型整理回答/)).toHaveCount(0);
+  await expect(page.getByText(/仅在本机检索和摘录/)).toBeVisible();
+  await expect(page.getByRole("button",{name:"模型分析"})).toHaveCount(0);
   await page.getByRole("button",{name:"分析 "+source.title}).click();
   const reader=page.getByRole("dialog",{name:"校内资料摘录"});
   await expect(reader.getByText(/仅在本机处理/)).toBeVisible();
@@ -62,4 +62,61 @@ test("campus-only reading checks the original and reopens without contacting a m
   await reader.getByRole("button",{name:"核查引文 1.1"}).click();
   await expect(page.getByRole("dialog",{name:"核对原文"}).locator("mark")).toHaveText(quote);
   expect(calls).toEqual(["/api/campus/search","/api/campus/read"]);
+});
+
+test("campus continuation retries in place, retains cross-page selection and resets for a new query",async({page})=>{
+  const snapshot="c".repeat(64);
+  const q="大学生研究计划";
+  let attempts=0;
+  const rows=Array.from({length:13},(_,i)=>({title:"材料 "+(i+1),url:"https://example.ustc.edu.cn/"+i,
+    publishedAt:null,author:"教务处",providerResultId:String(i),allowExternalModel:i!==0}));
+  const reads:unknown[]=[];
+  await page.route("**/api/health",r=>r.fulfill({json:{campusAvailable:true,modelConfigured:true}}));
+  await page.route("**/api/campus/read",r=>{reads.push(r.request().postDataJSON());return r.fulfill({status:409,json:{}});});
+  await page.route("**/api/campus/search",r=>{
+    const data=r.request().postDataJSON();
+    if(data.offset){
+      expect(data).toEqual({query:q,offset:10,snapshot});
+      if(!attempts++)return r.fulfill({status:503,json:{}});
+    }
+    const items=data.query===q?rows:data.query==="无匹配"?[]:rows.slice(0,2);
+    const offset=data.offset??0,more=items.length>offset+10;
+    return r.fulfill({json:{snapshot,count:13,allowExternalModel:true,total:more?null:items.length,
+      ...(more?{nextOffset:10}:{}),results:items.slice(offset,offset+10)}});
+  });
+  await page.goto("/");
+  await page.getByRole("textbox",{name:"你的问题",exact:true}).fill(q);
+  await page.getByRole("button",{name:"校内资料",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"校内资料"});
+  const btn=(name:string)=>dialog.getByRole("button",{name,exact:true});
+  const checks=dialog.getByRole("checkbox");
+  await checks.first().check();
+  await btn("加载更多").click();
+  await expect(checks).toHaveCount(10);
+  await btn("重试加载").press("Enter");
+  await expect(checks.nth(10)).toBeFocused();
+  await expect(checks.first()).toBeChecked();
+  await expect(dialog.getByText("已显示全部 13 份资料")).toBeVisible();
+  await expect(btn("加载更多")).toHaveCount(0);
+  for(const i of [10,11,12])await checks.nth(i).check();
+  await expect(checks.nth(1)).toBeDisabled();
+  await expect(btn("模型分析")).toHaveCount(0);
+  await checks.first().uncheck();
+  await btn("模型分析").click();
+  const confirm=page.getByRole("dialog",{name:"分析所选资料"});
+  await expect(confirm.getByRole("button",{name:"确认发送"})).toBeDisabled();
+  await confirm.getByRole("checkbox").check();
+  expect(reads).toHaveLength(0);
+  await confirm.getByRole("button",{name:"确认发送"}).click();
+  await expect(dialog.getByText(/版本已变化/)).toBeVisible();
+  expect(reads).toEqual([{snapshot,query:q,urls:rows.slice(10).map(r=>r.url),useModel:true}]);
+  await btn("模型分析").click();
+  await expect(confirm.getByRole("checkbox")).not.toBeChecked();
+  await confirm.getByRole("button",{name:"取消"}).click();
+  const field=dialog.getByRole("textbox",{name:"检索校内资料"});
+  await field.fill("少量");await btn("搜索").click();
+  await expect(checks).toHaveCount(2);
+  await expect(dialog.getByRole("checkbox",{checked:true})).toHaveCount(0);
+  await field.fill("无匹配");await btn("搜索").click();
+  await expect(dialog.getByText(/没有匹配项/)).toBeVisible();
 });

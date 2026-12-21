@@ -111,7 +111,7 @@ def fts_fallback_ids(engine, query: str, limit: int, allowed_ids: frozenset[str]
     with closing(sqlite3.connect(engine.path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
         rows = conn.execute(
             "SELECT d.id FROM lex JOIN docs d ON lex.rowid=d.rowid "
-            "WHERE d.excluded=0 AND lex MATCH ? ORDER BY bm25(lex, 5.0, 1.0)",
+            "WHERE d.excluded=0 AND lex MATCH ? ORDER BY bm25(lex, 5.0, 1.0), d.id",
             (expr,),
         ).fetchall()
     authorized = [r[0] for r in rows] if allowed_ids is None else [r[0] for r in rows if r[0] in allowed_ids]

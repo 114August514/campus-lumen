@@ -1,3 +1,4 @@
+import { discoveryLimit } from "./search/types";
 import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import { AssessmentWorkspace, interruptRun, reconcileWorkspace, validWorkspace } from "./opportunity-assessment";
 import { z } from "zod";
@@ -56,6 +57,7 @@ export const DiscoveryCheckpoint=z.object({
   })),
   selected:z.array(z.string()).max(5),
   meta:z.object({
+    lastSearch:z.object({query:z.string().min(2).max(4000),limit:discoveryLimit}).optional(),
     provider:z.string(),searchTimeMs:z.number(),warnings:z.array(z.string()),notices:z.array(z.string()),
     strategy:z.enum(["model-expanded","direct","direct-fallback"]),
     queries:z.array(z.object({query:z.string(),purpose:z.string()})),costUsd:z.number().nullable(),

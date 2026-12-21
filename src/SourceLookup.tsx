@@ -4,6 +4,7 @@ import {Alert,Autocomplete,Box,Button,Checkbox,Dialog,DialogActions,DialogConten
   FormControlLabel,LinearProgress,MenuItem,Stack,Tab,Tabs,TextField,Typography,useMediaQuery} from "@mui/material";
 import {directPages,personalResults,personalSites,type PersonalResults} from "./channels";
 import type {SelectedSource} from "./SourceAnalysis";
+import {ReadingDraft} from "./research";
 import {CandidateSource} from "./comparison";
 
 function message(code:string){
@@ -28,11 +29,16 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
   const [detail,setDetail]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const [review,setReview]=useState<{id:string;original:string}>();
+  const [excerpt,setExcerpt]=useState("");
+  const [question,setQuestion]=useState("");
+  const [permitted,setPermitted]=useState(false);
+  const [answer,setAnswer]=useState<ReturnType<typeof ReadingDraft.parse>>();
   const [results,setResults]=useState<PersonalResults>();
   const active=useRef<AbortController|null>(null);
   useEffect(()=>()=>active.current?.abort(),[]);
   function clear(){
-    setResults(undefined);setError("");
+    setResults(undefined);setError("");setAnswer(undefined);setReview(undefined);setQuestion("");setExcerpt("");setPermitted(false);
   }
   function reset(){
     clear();setDetail(false);setQuery("");setSource(null);
@@ -64,7 +70,23 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
     }catch{if(!ctl.signal.aborted)setError("本次读取未完成，请检查本机服务。")}
     finally{if(!ctl.signal.aborted)setBusy(false)}
   }
-  return <Dialog open fullWidth fullScreen={mobile} maxWidth="sm" onClose={close} aria-labelledby="lookup-title">
+  async function analyze(){
+    if(!review||busy||!permitted)return;
+    const ctl=new AbortController();active.current=ctl;
+    setReview(undefined);setBusy(true);setError("");
+    try{
+      const response=await apiFetch("/api/channels/personal/analyze",{
+        method:"POST",signal:ctl.signal,cache:"no-store",credentials:"omit",
+        headers:{"Content-Type":"application/json","X-Lumen-Intent":"reviewed"},
+        body:JSON.stringify({reviewId:review.id,original:review.original,excerpt,question,useModel:true,permissionConfirmed:true}),
+      });
+      if(!response.ok)throw new Error();
+      const value=ReadingDraft.parse(await response.json());
+      if(!ctl.signal.aborted)setAnswer(value);
+    }catch{if(!ctl.signal.aborted)setError("未获得可核对的回答。请重新查询后再授权。");}
+    finally{if(!ctl.signal.aborted)setBusy(false);}
+  }
+  return <><Dialog open fullWidth fullScreen={mobile} maxWidth="sm" onClose={close} aria-labelledby="lookup-title">
     <DialogTitle id="lookup-title">查找来源</DialogTitle>
     {personal&&<Tabs variant="fullWidth" value={Number(privateMode)} aria-label="来源范围"
       onChange={(_,i)=>{reset();setPrivate(i===1)}}>
@@ -90,7 +112,7 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
             control={<Checkbox checked={detail} disabled={busy} onChange={e=>{clear();setDetail(e.target.checked)}}/>}/>}
         </>}
         <Typography variant="body2" sx={{color:"text.secondary"}}>
-          {privateMode?"本机查询"+site.name+"，最多 3 条。结果不入库、不发给模型，关闭即清空。平台可能要求登录或记录访问。":
+          {privateMode?"本机查询"+site.name+"，最多 3 条。不入库，关闭即清空。模型分析需另行确认。":
             <>{source?.render?"匿名浏览器读取本页可见正文":"仅读取所选网页"}，不调用模型。{inTrial?"存入当前账号的服务器资料库，扣 1 次额度。":"保存到本机资料库。"}</>}
         </Typography>
         {busy&&<><LinearProgress/><Typography role="status" variant="body2">正在读取…</Typography></>}
@@ -107,6 +129,16 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
             {item.excerpt&&<Typography variant="body2" sx={{whiteSpace:"pre-wrap",mt:1}}>{item.excerpt}</Typography>}
             {i===0&&detail&&!item.excerpt&&<Typography variant="body2">{item.error?message(item.error):"未取得首条详情。"}</Typography>}
             {item.url&&<Button size="small" href={item.url} target="_blank" rel="noreferrer noopener">访问原站</Button>}
+            {item.reviewId&&item.excerpt&&!answer&&!error&&<Button size="small" disabled={busy} onClick={()=>{
+              setReview({id:item.reviewId!,original:item.excerpt!});setExcerpt(item.excerpt!);setQuestion("");setPermitted(false);
+            }}>分析这段摘录</Button>}
+            {item.reviewId&&answer&&<Stack spacing={1}>
+              {answer.passages.map((p,j)=><Box key={j}>
+                <Typography variant="body2">{p.text}</Typography>
+                {p.citations.map((ref,k)=><Typography component="blockquote" className="excerpt" key={k}>{ref.quote}</Typography>)}
+              </Box>)}
+              {answer.unanswered.map((q,j)=><Typography variant="body2" key={j}>{q}</Typography>)}
+            </Stack>}
           </Box>)}
         </Stack>}
       </Stack>
@@ -117,5 +149,24 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
         {privateMode?"授权本次查询":"保存并查看原文"}
       </Button>
     </DialogActions>
-  </Dialog>;
+  </Dialog>
+  {review&&<Dialog open fullWidth maxWidth="xs" onClose={()=>setReview(undefined)} aria-labelledby="excerpt-review">
+    <DialogTitle id="excerpt-review">分析这段摘录</DialogTitle>
+    <DialogContent dividers>
+      <Stack spacing={2} sx={{pt:1}}>
+        <TextField label="问题" value={question} onChange={e=>{setQuestion(e.target.value);setPermitted(false);}}
+          size="small" slotProps={{htmlInput:{maxLength:300}}}/>
+        <TextField label="发给外部模型的摘录" multiline minRows={2} maxRows={6} value={excerpt}
+          onChange={e=>{setExcerpt(e.target.value);setPermitted(false);}} error={!review.original.includes(excerpt.trim())}
+          helperText="可删去首尾内容，只保留一段连续原文。模型只收到问题和这段文字。"/>
+        <FormControlLabel control={<Checkbox checked={permitted} onChange={e=>setPermitted(e.target.checked)}/>}
+          label="我有权阅读和外发这段内容，且不含第三方隐私或登录信息"/>
+      </Stack>
+    </DialogContent>
+    <DialogActions>
+      <Button color="inherit" onClick={()=>setReview(undefined)}>取消</Button>
+      <Button variant="contained" disabled={!permitted||!excerpt.trim()||!review.original.includes(excerpt.trim())||question.trim().length<2}
+        onClick={analyze}>确认发送</Button>
+    </DialogActions>
+  </Dialog>}</>;
 }

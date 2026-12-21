@@ -1,10 +1,12 @@
+import {WEB_EXPANSIONS} from "./search/types";
+import {useState} from "react";
 import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, Typography } from "@mui/material";
 import { canonicalSearchResultKey } from "./search/merge-results";
 import type { DiscoverySearchResult, SearchDiscoveryResponse } from "./server/search-discovery";
 import type { SourceAnalysisBatchResponse } from "./server/source-analysis-batch";
 import type { SelectedSource } from "./SourceAnalysis";
 
-export type SearchMeta=Pick<SearchDiscoveryResponse,"provider"|"searchTimeMs"|"warnings"|"notices"|"strategy"|"queries"|"costUsd">;
+export type SearchMeta=Pick<SearchDiscoveryResponse,"provider"|"searchTimeMs"|"warnings"|"notices"|"strategy"|"queries"|"costUsd"> & {lastSearch?:{query:string;limit:number}|undefined};
 type Batch=SourceAnalysisBatchResponse["results"];
 const states:Record<Batch[number]["status"],string>={
   done:"已获取全文并完成提取",
@@ -21,9 +23,19 @@ function webUrl(value:string) {
   } catch { /* Show the title without an unsafe link. */ }
 }
 
-export function DiscoveryResults({results,meta,checked,batch,busy,error,onToggle,onCapture,onCancel,onSelect,onRead,onCompare}:{
+function Highlights({items}:{items:string[]}) {
+  const [expanded,setExpanded]=useState(false);
+  return <>
+    {(expanded?items:items.slice(0,2)).map((p,i)=><Typography key={i} variant="body2" sx={{mt:0.75}}>{p}</Typography>)}
+    {items.length>2 && <Button size="small" color="inherit" aria-expanded={expanded}
+      onClick={()=>setExpanded(!expanded)}>{expanded?"收起摘要":"展开其余 "+(items.length-2)+" 段摘要"}</Button>}
+  </>;
+}
+
+export function DiscoveryResults({results,meta,checked,batch,busy,error,searching,onMore,onToggle,onCapture,onCancel,onSelect,onRead,onCompare}:{
   results:DiscoverySearchResult[];meta:SearchMeta|null;checked:string[];batch:Batch;busy:boolean;error:string;
   onToggle:(url:string)=>void;onCapture:()=>void;onCancel:()=>void;onSelect:(source:SelectedSource)=>void;
+  searching:boolean;onMore:()=>void;
   onRead:()=>void;onCompare:()=>void;
 }) {
   const acquired=batch.filter(item=>item.source).length;
@@ -86,7 +98,7 @@ export function DiscoveryResults({results,meta,checked,batch,busy,error,onToggle
             </Button>
           </Stack>
         </>:<>
-          {item.highlights.slice(0,2).map((p,i)=><Typography key={i} variant="body2" sx={{mt:0.75}}>{p}</Typography>)}
+          <Highlights items={item.highlights}/>
           <Stack direction="row" useFlexGap sx={{alignItems:"center",mt:0.5,gap:1,flexWrap:"wrap"}}>
             {item.matchedQueries.length>1&&<Typography variant="caption" sx={{color:"text.secondary"}}>{item.matchedQueries.length} 条查询命中</Typography>}
             {url?.protocol==="https:"?<Button size="small" onClick={()=>onSelect({kind:"search",source:item})}>查看来源详情</Button>:
@@ -95,6 +107,7 @@ export function DiscoveryResults({results,meta,checked,batch,busy,error,onToggle
         </>}
       </Box>;
     })}
+    <Button fullWidth disabled={busy||searching} onClick={onMore}>{searching?"正在搜索…":meta?.lastSearch?.limit===WEB_EXPANSIONS.at(-1)?"换词继续搜索":"继续搜索网页"}</Button>
     {meta && <Box component="details" sx={{mt:2,color:"text.secondary"}}>
       <Typography component="summary" variant="body2">检索详情</Typography>
       <Typography component="p" variant="caption" sx={{my:0.75}}>

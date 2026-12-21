@@ -4,8 +4,10 @@ Fast read-only SQLite FTS5 access without full-corpus JSONL deserialization on e
 """
 from collections import Counter
 from contextlib import closing
+from dataclasses import replace
 from datetime import date
 import json
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -13,7 +15,7 @@ from urllib.parse import urlsplit
 
 from ustc_know.knowledge.index import Knowledge
 from ustc_know.retrieval.analyzer import normalize
-from ustc_know.retrieval.contract import Query, Result
+from ustc_know.retrieval.contract import Query
 from ustc_know.retrieval.sqlite import (
     SQLiteRetrieval,
     connect_read,
@@ -44,11 +46,9 @@ def _open_local(root: Path):
     return engine, manifest, allowed_ids, allow_external, index
 
 
-def _search_authorized(engine: SQLiteRetrieval, query: Query, allowed_ids: frozenset[str]) -> Result:
+def _ranked_batches(engine: SQLiteRetrieval, query: Query, allowed_ids: frozenset[str]):
     """Run USTC-Know's native ranking strictly over allowed_ids and excluded=0 before counting or slicing."""
     clauses = plan_query(query.text)
-    if query.text.strip() and not clauses:
-        return Result(engine.context, 0, (), None)
     as_of = (query.as_of or date.today()).isoformat()
     values: list[object] = []
     if clauses:
@@ -57,20 +57,34 @@ def _search_authorized(engine: SQLiteRetrieval, query: Query, allowed_ids: froze
             "-bm25(lex,5.0,1.0) AS score FROM lex JOIN docs d ON lex.rowid=d.rowid WHERE lex MATCH ? AND d.excluded=0"
         )
         values.append(fts_expression(clauses))
-    else:
+    elif not query.text.strip():
         sql = (
             "SELECT d.id,d.source,d.title,d.format,d.published,d.collected,d.title_norm,'' AS body_norm,d.body_sha,"
             "0.0 AS score FROM docs d WHERE d.excluded=0"
         )
     candidates = []
-    with closing(connect_read(engine.path)) as conn:
-        for row in conn.execute(sql, values):
-            if row["id"] not in allowed_ids:
-                continue
-            candidate = rank_candidate(dict(row), clauses, query, as_of)
-            if candidate is not None:
-                candidates.append(candidate)
-    return finish(engine.context, query, candidates)
+    if clauses or not query.text.strip():
+        with closing(connect_read(engine.path)) as conn:
+            for row in conn.execute(sql, values):
+                if row["id"] not in allowed_ids:
+                    continue
+                candidate = rank_candidate(dict(row), clauses, query, as_of)
+                if candidate is not None:
+                    candidates.append(candidate)
+    if query.text and not candidates:
+        _, ids = fts_fallback_ids(engine, query.text, len(allowed_ids), allowed_ids)
+        for start in range(0, len(ids), query.limit):
+            yield engine.documents(ids[start:start + query.limit])
+        return
+
+    # USTC-Know limits document reads to 100. Reuse one ranked candidate set
+    # and its native cursor, independent of the smaller UI page size.
+    while True:
+        page = finish(engine.context, query, candidates)
+        yield engine.documents([hit.document_id for hit in page.hits])
+        if page.next_offset is None:
+            break
+        query = replace(query, offset=page.next_offset)
 
 
 def _check_public_row(row: dict) -> None:
@@ -100,50 +114,54 @@ def _rows_by_urls(index_path: Path, urls: list[str], allowed_ids: frozenset[str]
     return [by_url[u] for u in urls]
 
 
-def _dedupe_rows(rows: list[dict], limit: int, allowed_ids: frozenset[str]) -> list[tuple[dict, str]]:
-    """Derive readable titles for repeated/generic titles and collapse duplicate copies."""
-    authorized = [r for r in rows if r.get("document_id") in allowed_ids]
-    title_counts = Counter(normalize(r.get("title") or "") for r in authorized)
-    repeated = {t for t, c in title_counts.items() if t and c >= 2}
-    seen_body: set[str] = set()
-    seen_title: set[tuple[str, str]] = set()
-    selected: list[tuple[dict, str]] = []
-    for r in authorized:
-        _check_public_row(r)
-        if r["body_sha256"] in seen_body:
-            continue
-        title = readable_title(r, repeated)
-        title_key = (canonical_title_key(title), normalize(r.get("source_name") or ""))
-        if title_key in seen_title:
-            continue
-        seen_body.add(r["body_sha256"])
-        seen_title.add(title_key)
-        selected.append((r, title))
-        if len(selected) >= limit:
-            break
-    return selected
+def _unique_rows(batches, allowed_ids: frozenset[str]):
+    """Deduplicate across native batches, before counting visible rows."""
+    seen_body, seen_title, seen_url = set(), set(), set()
+    for batch in batches:
+        authorized = [r for r in batch if r.get("document_id") in allowed_ids]
+        counts = Counter(normalize(r.get("title") or "") for r in authorized)
+        repeated = {t for t, c in counts.items() if t and c >= 2}
+        for row in authorized:
+            _check_public_row(row)
+            url, digest = row["canonical_url"], row["body_sha256"]
+            if url in seen_url or digest in seen_body:
+                continue
+            title = readable_title(row, repeated)
+            key = (canonical_title_key(title), normalize(row.get("source_name") or ""))
+            if key in seen_title:
+                continue
+            seen_title.add(key)
+            seen_body.add(digest)
+            seen_url.add(url)
+            yield row, title
 
 
 def invoke(root: Path, request: dict):
     engine, manifest, allowed_ids, allow_external, index_path = _open_local(root)
     sid = manifest["snapshot_id"]
+    # A separate grant for this public snapshot never grants access to other snapshots.
+    selected_public = os.environ.get("CAMPUS_LUMEN_PUBLIC_MODEL_SNAPSHOT") == sid
     output = {"snapshot": sid, "count": len(allowed_ids), "total": 0, "allowExternalModel": allow_external, "items": []}
     if request["action"] == "search":
         raw_query = (request["query"] or "").strip()
-        fetch_limit = min(max(request["limit"] * 4, 30), 80)
-        matches = _search_authorized(
-            engine,
-            Query(text=raw_query, limit=fetch_limit, sort="relevance" if raw_query else "newest"),
-            allowed_ids,
-        )
-        if raw_query and matches.total == 0:
-            total, hit_ids = fts_fallback_ids(engine, raw_query, fetch_limit, allowed_ids)
-            output["total"] = total
-            raw_rows = engine.documents(hit_ids)
+        if request.get("snapshot", sid) != sid:
+            return output  # The server rejects the changed snapshot before appending.
+        offset = request.get("offset", 0)
+        query = Query(text=raw_query, limit=100, sort="relevance" if raw_query else "newest")
+        rows = _unique_rows(_ranked_batches(engine, query, allowed_ids), allowed_ids)
+        pairs = []
+        count = 0
+        for index, pair in enumerate(rows):
+            count = index + 1
+            if index < offset:
+                continue
+            if len(pairs) == request["limit"]:
+                output["nextOffset"] = index
+                output["total"] = None
+                break
+            pairs.append(pair)
         else:
-            output["total"] = matches.total
-            raw_rows = engine.documents([hit.document_id for hit in matches.hits])
-        pairs = _dedupe_rows(raw_rows, request["limit"], allowed_ids)
+            output["total"] = count
     elif request["action"] == "read" and request["snapshot"] == sid:
         selected_rows = _rows_by_urls(index_path, request["urls"], allowed_ids)
         for r in selected_rows:
@@ -157,6 +175,8 @@ def invoke(root: Path, request: dict):
     for r, display_title in pairs:
         item = {k: r[k] for k in ("document_id", "canonical_url", "source_name", "format",
                                   "published_date", "collected_at", "body_sha256")}
+        # Both entry paths checked the public row and the local selection above.
+        item["allowExternalModel"] = (allow_external or selected_public) and r.get("allowExternalModel", True) is True
         item["title"] = display_title
         if request["action"] == "read":
             item["body"] = r["body"]
@@ -166,6 +186,7 @@ def invoke(root: Path, request: dict):
             item["coverage"] = res["coverage"]
             item["missing"] = res["missing"]
         output["items"].append(item)
+    output["allowExternalModel"] = any(item["allowExternalModel"] for item in output["items"])
     return output
 
 

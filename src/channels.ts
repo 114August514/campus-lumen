@@ -16,8 +16,15 @@ export type PersonalQuery=z.infer<typeof personalQuery>;
 export const personalResults=z.object({
   items:z.array(z.object({
     title:z.string().min(1).max(180),date:z.string().max(60),url:z.string().nullable(),
+    reviewId:z.uuid().optional(),allowExternalModel:z.boolean().optional(),
     excerpt:z.string().max(2400).optional(),error:z.string().optional(),
   })).max(3),
   checkedAt:z.iso.datetime(),site:z.string(),
 });
 export type PersonalResults=z.infer<typeof personalResults>;
+
+export const personalAnalysis=z.strictObject({
+  reviewId:z.uuid(),useModel:z.literal(true),permissionConfirmed:z.literal(true),
+  original:z.string().min(1).max(2400),excerpt:z.string().trim().min(1).max(2400),
+  question:z.string().trim().min(2).max(300),
+}).refine(v=>v.original.includes(v.excerpt));

@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { Requirement } from "../domain";
+import { discoveryLimit, WEB_EXPANSIONS } from "../search/types";
+import { canonicalSearchResultKey } from "../search/merge-results";
 import type { SearchProvider, SearchProviderResponse, SearchProviderResult } from "../search/types";
 import { SearchPlanSchema, SearchPlanRequestSchema, directSearchPlan, type SearchPlan } from "../search/planning";
 
 export const SearchDiscoveryRequestSchema = SearchPlanRequestSchema.extend({
-  limit:z.number().int().min(1).max(10).default(8),
+  limit:discoveryLimit,
   timeoutMs:z.number().int().min(1000).max(30_000).default(15_000),
 }).strict();
 
@@ -31,11 +33,6 @@ export type SearchDiscoveryResponse = {
   results:DiscoverySearchResult[];
 };
 
-function canonicalUrl(value:string):string {
-  try { const url=new URL(value);url.hash="";return url.href; }
-  catch { return value; }
-}
-
 function normalizedPlan(query:string,plan:SearchPlan):SearchPlan {
   const seen=new Set<string>();
   const queries=plan.queries.filter(item=>{
@@ -54,7 +51,7 @@ function normalizedPlan(query:string,plan:SearchPlan):SearchPlan {
 /** Search the original wording plus at most two model-proposed complementary queries.
  * The original keeps its full requested budget; supplementary queries share an
  * additional budget of approximately the same size. Results are capped at twice
- * the original limit. At most two provider calls run concurrently. Duplicates are merged by canonical URL;
+ * the original limit. Wider follow-ups run a single confirmed query. At most two provider calls run concurrently. Duplicates are merged by canonical URL;
  * provider ranks are retained per query and never averaged into a synthetic score.
  */
 export async function discoverPublicSources(input:{
@@ -66,7 +63,7 @@ export async function discoverPublicSources(input:{
   const request=SearchDiscoveryRequestSchema.parse(input.request);
   const started=Date.now();
   let plan=directSearchPlan(request.query);
-  if(input.planner) {
+  if(input.planner && request.limit<WEB_EXPANSIONS[0]) {
     try {
       const candidate=await input.planner({
         query:request.query,
@@ -124,11 +121,12 @@ export async function discoverPublicSources(input:{
     for(const warning of outcome.response.warnings) warnings.push(warning);
     for(const notice of outcome.response.notices) notices.push(notice);
     for(const result of outcome.response.results) {
-      const key=canonicalUrl(result.url);
+      const key=canonicalSearchResultKey(result.url);
       const existing=merged.get(key);
       if(existing) {
         if(!existing.matchedQueries.includes(outcome.query)) existing.matchedQueries.push(outcome.query);
         existing.providerRanks.push(result.rank);
+        existing.result={...existing.result,highlights:[...new Set([...existing.result.highlights,...result.highlights])]};
       } else {
         merged.set(key,{result,matchedQueries:[outcome.query],providerRanks:[result.rank]});
       }

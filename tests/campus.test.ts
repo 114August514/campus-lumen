@@ -9,7 +9,7 @@ import type { Capture } from "../src/acquisition";
 const query="办理方式";
 const snapshot="4".repeat(64);
 const quote="办理方式见办事窗口。";
-const body="📝 校园示例\n"+quote;
+const body=" 📝 校园示例\r\n"+quote+"\n";
 const url="https://example.ustc.edu.cn/fixture.html";
 const item={document_id:"f".repeat(16),canonical_url:url,title:"测试说明",source_name:"合成资料",
   collected_at:"2026-12-18T09:00:00+00:00",published_date:"2026-09-01",format:"html",
@@ -164,7 +164,7 @@ test("campus read uses configured model only when both corpus and user authorize
 
 test("four campus sources preserve all twelve local excerpts and citations after a model fallback",async()=>{
   const rows=Array.from({length:4},(_,i)=>{
-    const quotes=["开放时间","预约方式","入馆要求"].map(t=>t+"见第"+(i+1)+"份说明。");
+    const quotes=["开放时间","预约方式","入馆要求"].map(t=>t+"见第"+(i+1)+"份说明。 ");
     const body=quotes.join("\n");
     const document_id=(i+1).toString().repeat(16);
     const body_sha256=createHash("sha256").update(body).digest("hex");
@@ -200,4 +200,22 @@ test("four campus sources preserve all twelve local excerpts and citations after
       expect(versions.get(evidence.sourceVersionId)!.version.content.slice(evidence.start,evidence.end)).toBe(p.text);
     }
   }
+});
+
+test("campus continuation pins the snapshot and a denied member prevents external reading of the batch",async()=>{
+  const other={...item,canonical_url:url+"2",allowExternalModel:false,evidence:[evidence]};
+  let calls=0;
+  const campus=new CampusProvider(async job=>({
+    snapshot,count:2,total:2,allowExternalModel:true,
+    items:job.action==="read"?[{...item,evidence:[evidence]},other]:job.offset?[other]:[item],
+  }),{get:async()=>null,save:async()=>({created:true})});
+  const app=createApp({campus,researcher:async()=>{calls++;throw Error("forbidden");}});
+  const post=(path:string,body:unknown)=>app.request("/api/campus/"+path,{method:"POST",body:JSON.stringify(body)});
+  expect((await post("search",{query,offset:1})).status).toBe(400);
+  expect((await post("search",{query,offset:1,snapshot:"b".repeat(64)})).status).toBe(409);
+  const page=await (await post("search",{query,offset:1,snapshot})).json();
+  expect(page.results[0]).toMatchObject({url:other.canonical_url,allowExternalModel:false});
+  const response=await post("read",{...selection,urls:[url,other.canonical_url],useModel:true});
+  expect(Brief.parse(await response.json()).reading?.processing).toBe("local-only");
+  expect(calls).toBe(0);
 });

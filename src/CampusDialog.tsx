@@ -3,12 +3,11 @@ import {apiFetch,inTrial} from "./session";
 import {useEffect, useRef, useState} from "react";
 import {Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControlLabel, LinearProgress, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
-import {CampusRead, CampusResult} from "./campus";
+import {CAMPUS_PAGE_SIZE, CampusRead, CampusResult} from "./campus";
 import {Brief} from "./brief";
 import type { SelectedSource } from "./SourceAnalysis";
 import { SelectableDocumentList, SelectableDocumentRow } from "./SelectableDocumentRow";
 
-const CAMPUS_MODEL_KEY="campus-lumen.campus-model.v1";
 
 export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPreview}:{
   initial:string;modelAvailable?:boolean;onClose:()=>void;onOpen:(brief:Brief)=>void;onPreview:(source:SelectedSource)=>void;
@@ -17,16 +16,18 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
   const [results,setResults]=useState<CampusResult>();
   const [searched,setSearched]=useState("");
   const [selected,setSelected]=useState<string[]>([]);
-  const [allowModel,setAllowModel]=useState(()=>{if(inTrial)return false;try{return localStorage.getItem(CAMPUS_MODEL_KEY)==="1";}catch{return false;}});
+  const [review,setReview]=useState<string[]>();
+  const [permitted,setPermitted]=useState(false);
   const [error,setError]=useState("");
+  const [pageError,setPageError]=useState("");
   const [loading,setLoading]=useState(false);
   const active=useRef<AbortController|null>(null);
   const mobile=useMediaQuery("(max-width:599px)");
-  async function request(endpoint:string,body:unknown,success:(raw:unknown)=>void) {
+  async function request(endpoint:string,body:unknown,success:(raw:unknown)=>void,fail=setError) {
     active.current?.abort();
     const ctl=new AbortController();
     active.current=ctl;
-    setLoading(true);setError("");
+    setLoading(true);setError("");setPageError("");
     try {
       const r=await apiFetch("/api/campus/"+endpoint,{method:"POST",headers:{"content-type":"application/json"},
         body:JSON.stringify(body),signal:ctl.signal});
@@ -35,7 +36,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
       const raw=await r.json();
       if (!ctl.signal.aborted) success(raw);
     } catch(e) {
-      if(!ctl.signal.aborted)setError(e instanceof Error && e.name==="Error"?e.message:"没有收到可核对的资料。");
+      if(!ctl.signal.aborted)fail(e instanceof Error && e.name==="Error"?e.message:"没有收到可核对的资料。");
     } finally {if(!ctl.signal.aborted)setLoading(false);}
   }
   function search(input:string) {
@@ -44,21 +45,37 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
     setResults(undefined);setSelected([]);
     void request("search",{query:value},raw=>{setResults(CampusResult.parse(raw));setSearched(value);});
   }
+  function loadMore(button:HTMLButtonElement,keyboard:boolean) {
+    if(!results?.nextOffset||loading)return;
+    const list=button.parentElement;
+    const offset=results.nextOffset;
+    void request("search",{query:searched,snapshot:results.snapshot,offset},raw=>{
+      const page=CampusResult.parse(raw);
+      if(page.snapshot!==results.snapshot)throw new Error("公开资料版本已变化，请重新搜索。");
+      setResults({...page,allowExternalModel:results.allowExternalModel||page.allowExternalModel,results:[...results.results,...page.results]});
+      if(keyboard)requestAnimationFrame(()=>{
+        const row=list?.querySelectorAll(".document-row")[offset];
+        row?.querySelector<HTMLElement>("input:enabled,button:enabled")?.focus({preventScroll:true});
+        row?.scrollIntoView({block:"nearest"});
+      });
+    },setPageError);
+  }
   useEffect(()=>{
     // Coalesce the development StrictMode mount/cleanup cycle before starting uv.
     const start=window.setTimeout(()=>search(initial),0);
     return ()=>{window.clearTimeout(start);active.current?.abort();};
   },[initial]);
-  function toggleModel(checked:boolean) {
-    setAllowModel(checked);
-    if(inTrial)return;
-    try{if(checked)localStorage.setItem(CAMPUS_MODEL_KEY,"1");else localStorage.removeItem(CAMPUS_MODEL_KEY);}catch{}
+  const canAnalyze=(urls:string[])=>modelAvailable && results?.allowExternalModel===true &&
+    urls.every(url=>results.results.some(r=>r.url===url&&r.allowExternalModel!==false));
+  function analyze(urls:string[]){
+    if(!canAnalyze(urls)){read(urls);return;}
+    setPermitted(false);setReview(urls);
   }
-  function read(urls:string[],preview=false) {
+  const questionFor=(urls:string[])=>query.trim()||searched||results?.results.find(s=>s.url===urls[0])?.title||"校内资料";
+  function read(urls:string[],preview=false,useModel=false) {
     if(!results || loading)return;
-    const canUseModel=modelAvailable && results.allowExternalModel===true;
-    const question=query.trim()||searched||results.results.find(s=>s.url===urls[0])?.title||"校内资料";
-    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview && canUseModel && allowModel ? {useModel:true} : {})});
+    const question=questionFor(urls);
+    const input=CampusRead.safeParse({snapshot:results.snapshot,query:question,urls,...(!preview && useModel && permitted && canAnalyze(urls) ? {useModel:true} : {})});
     if(!input.success){setError("请输入 300 字以内的问题，并选择 1 至 "+SOURCE_BATCH_LIMIT+" 份资料。");return;}
     void request("read",input.data,raw=>{
       const brief=Brief.parse(raw);
@@ -69,7 +86,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
       onPreview({kind:"local",source:{...s,kind:"campus-local",characters:0},preview:true});
     });
   }
-  return <Dialog open fullScreen={mobile} fullWidth maxWidth="sm" onClose={onClose} aria-labelledby="local-title">
+  return <><Dialog open fullScreen={mobile} fullWidth maxWidth="sm" onClose={onClose} aria-labelledby="local-title">
     <DialogTitle id="local-title">校内资料</DialogTitle>
     <DialogContent dividers>
       <Stack spacing={1.5} sx={{pt:1.5}}>
@@ -81,30 +98,19 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
             <Button variant="contained" type="submit" disabled={loading||query.length>300}>搜索</Button>
           </Stack>
         </Box>
-        <Typography component="p" variant="caption" sx={{color:"text.secondary"}}>
-          {results && results.allowExternalModel!==true
-            ? `USTC-Know 校内快照 · ${results.count} 份公开资料。${inTrial?'服务器检索与摘录':'当前历史校内语料仅获本机检索授权'}，不发给外部模型。`
-            : modelAvailable && results?.allowExternalModel===true
-              ? `USTC-Know 校内快照 · ${results.count} 份公开资料。默认摘录原文，不外发。`
-              : `USTC-Know 校内快照${results?" · "+results.count+" 份公开资料":""}。检索和摘录不发给外部模型。`}
-        </Typography>
-        {modelAvailable && results?.allowExternalModel===true && <FormControlLabel sx={{m:0,alignItems:"flex-start"}}
-          control={<Checkbox size="small" sx={{p:0.5,mt:"-2px"}} checked={allowModel} disabled={loading}
-            onChange={e=>toggleModel(e.target.checked)}/>}
-          label={<Typography variant="caption" color="text.secondary" sx={{display:"block"}}>
-            {inTrial?"将问题和所选公开资料（每份前 16,000 字符）发给 Qoder 解读":"将问题和所选资料（每份前 16,000 字）发给已配置模型整理回答，记住偏好"}
-          </Typography>}/>}
+        {results?.allowExternalModel===false && <Typography variant="caption" color="text.secondary">
+          {inTrial?"仅提供原文和摘录。":"仅在本机检索和摘录。"}
+        </Typography>}
         {error && <Alert severity="warning">{error}</Alert>}
         {loading && <LinearProgress aria-label="正在读取本机索引"/>}
         {results && <>
           <Stack direction="row" sx={{alignItems:"baseline",justifyContent:"space-between",gap:1}}>
             <Typography variant="subtitle2" role="status">
-              {searched?"找到 "+results.total+" 份资料":"最近发布"}
-              {results.total>results.results.length?"，显示前 "+results.results.length+" 份":""}
+              {searched?"":"最近发布 · "}{results.nextOffset?"已显示 "+results.results.length+" 份":"共 "+results.results.length+" 份资料"}
             </Typography>
             {selected.length>0 && <Typography variant="caption" color="text.secondary">已选 {selected.length} / {SOURCE_BATCH_LIMIT}</Typography>}
           </Stack>
-          {!results.total && <Typography variant="body2">校内快照中没有匹配项。可缩短关键词，或到学校官网核对。</Typography>}
+          {!results.results.length && <Typography variant="body2">校内快照中没有匹配项。可缩短关键词，或到学校官网核对。</Typography>}
           {results.results.length>0 && <SelectableDocumentList maxHeight={mobile?"none":"min(48vh,420px)"}>
             {results.results.map(r=>{
               const checked=selected.includes(r.url);
@@ -116,17 +122,42 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
                 title={r.title}
                 meta={r.author}
                 date={r.publishedAt??"发布日期未知"}
+                onPreview={()=>read([r.url],true)} previewDisabled={loading} previewLabel="原文"
                 actions={<Button size="small" color="inherit" className="row-secondary-action" disabled={loading}
-                  aria-label={"分析 "+r.title} onClick={()=>read([r.url])}>分析</Button>}
+                  aria-label={"分析 "+r.title} onClick={()=>analyze([r.url])}>分析</Button>}
               />;
             })}
+            {pageError && <Alert severity="warning">{pageError}</Alert>}
+            {results.nextOffset ? <Button fullWidth disabled={loading} onClick={e=>query.trim()!==searched?search(query):loadMore(e.currentTarget,e.detail===0)}>
+              {query.trim()!==searched?"搜索新关键词":pageError?"重试加载":"加载更多"}
+            </Button> : results.results.length>CAMPUS_PAGE_SIZE && <Typography align="center" variant="body2" color="text.secondary" sx={{py:1}}>
+              已显示全部 {results.results.length} 份资料
+            </Typography>}
           </SelectableDocumentList>}
         </>}
       </Stack>
     </DialogContent>
     <DialogActions>
       <Button color="inherit" onClick={onClose}>返回</Button>
+      {selected.length>0 && canAnalyze(selected) && <Button disabled={loading} onClick={()=>analyze(selected)}>模型分析</Button>}
       {selected.length>0 && <Button variant="contained" disabled={loading} onClick={()=>read(selected)}>对照原文（{selected.length}/{SOURCE_BATCH_LIMIT}）</Button>}
     </DialogActions>
-  </Dialog>;
+  </Dialog>
+  {review && <Dialog open fullWidth maxWidth="xs" onClose={()=>setReview(undefined)} aria-labelledby="campus-confirm">
+    <DialogTitle id="campus-confirm">分析所选资料</DialogTitle>
+    <DialogContent dividers>
+      <Stack spacing={1.5}>
+        <Typography variant="body2">{questionFor(review)}</Typography>
+        {review.map(url=><Typography variant="body2" key={url}>{results?.results.find(r=>r.url===url)?.title}</Typography>)}
+        <Typography variant="body2">将问题、标题、获取时间和每份正文前 16,000 字符发给{inTrial?" Qoder，扣 1 次额度":"外部模型"}。</Typography>
+        <FormControlLabel control={<Checkbox checked={permitted} onChange={e=>setPermitted(e.target.checked)}/>}
+          label="我确认来源允许本次外发，内容不含第三方隐私"/>
+      </Stack>
+    </DialogContent>
+    <DialogActions>
+      <Button color="inherit" onClick={()=>setReview(undefined)}>取消</Button>
+      <Button onClick={()=>{setReview(undefined);read(review);}}>仅摘录原文</Button>
+      <Button variant="contained" disabled={!permitted} onClick={()=>{setReview(undefined);read(review,false,true);}}>确认发送</Button>
+    </DialogActions>
+  </Dialog>}</>;
 }

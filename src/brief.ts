@@ -22,9 +22,9 @@ const Member=z.object({
 export type BriefMember=z.infer<typeof Member>;
 const Choice=z.object({name:z.string(),members:z.array(Member).min(1).max(4)});
 export type Choice=z.infer<typeof Choice>;
-const answerSchema=(maxPassages:number)=>z.object({
+const answerSchema=(maxPassages:number,exact=false)=>z.object({
   passages:z.array(z.object({
-    text:z.string().trim().min(1).max(1000),
+    text:exact?z.string().max(1000).refine(t=>!!t.trim()):z.string().trim().min(1).max(1000),
     references:z.array(z.string().min(1).max(24)).min(1).max(8),
   }).strict()).max(maxPassages),
   unanswered:z.array(z.string().trim().min(1).max(500)).max(5),
@@ -73,7 +73,7 @@ export const Brief=z.object({
   }).strict().optional(),
   reading:z.object({
     format:ReadingFormat,
-    answer:answerSchema(MAX_LOCAL_PASSAGES),
+    answer:answerSchema(MAX_LOCAL_PASSAGES,true),
     files:z.literal(true).optional(),
     campus:CampusProvenance.optional(),
     processing:ReadingProcessing.optional(),

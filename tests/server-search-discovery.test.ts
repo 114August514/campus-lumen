@@ -1,3 +1,4 @@
+import {ExaSearchProvider} from "../src/search/exa-provider";
 import { describe, expect, test } from "bun:test";
 import { createApp } from "../src/server/app";
 import type { SearchProvider, SearchProviderResponse } from "../src/search/types";
@@ -144,4 +145,18 @@ describe("Hono multi-query public-source discovery",()=>{
     expect(result.status).toBe(502);
     expect(await result.text()).not.toContain("secret key");
   });
+});
+
+test("explicit web continuation makes one larger provider query, with no extra planning",async()=>{
+  const calls:number[]=[];
+  let plans=0;
+  const searchProvider=new ExaSearchProvider("test-only",{search:async(q,opts)=>{
+    calls.push(opts.numResults);
+    return {requestId:"r",results:[{id:"a",url:urls[0],title:q}]};
+  }});
+  const app=createApp({searchProvider,searchPlanner:async()=>{plans++;throw Error();}});
+  for(const limit of [16,32])expect((await app.request("/api/search/discover",req(original,{limit}))).status).toBe(200);
+  expect((await app.request("/api/search/discover",req(original,{limit:33}))).status).toBe(400);
+  expect(calls).toEqual([16,32]);
+  expect(plans).toBe(0);
 });

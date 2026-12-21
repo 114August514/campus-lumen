@@ -78,6 +78,8 @@ def search(site, query, detail):
                                   timeout=45, only_backend=backend)
                 if data["ok"] and data["items"]:
                     doc = data["items"][0]
+                    if row.get("allowExternalModel") is False or doc.get("allowExternalModel") is False:
+                        item["allowExternalModel"] = False
                     item["excerpt"] = plain(doc.get("text"), 2400)
                     item["date"] = plain(doc.get("published_at"), 60) or item["date"]
                 elif not data["ok"]:

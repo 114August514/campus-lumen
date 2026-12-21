@@ -66,3 +66,25 @@ test("public sources are pinned to one reviewed reader, never retry access failu
   expect(calls).toEqual([staticURL,staticURL,dynamicURL]);
   expect(directPages.every(entry=>!!entry.name)).toBe(true);
 });
+
+test("personal analysis is local-session only, single-use and limited to an approved excerpt",async()=>{
+  const original="开头。请先阅读课程大纲。尾注。";
+  const excerpt="请先阅读课程大纲。";
+  const received:unknown[]=[];
+  let deny=true;
+  const app=createApp({channels:{origin,reach:async()=>({items:[{title:"不外发标题",url:"https://www.bilibili.com/video/abc?private=1",date:"",excerpt:original,...(deny?{allowExternalModel:false}:{})}]})},
+    researcher:async input=>{received.push(input);return {passages:[{text:"先读大纲",citations:[{document:"D1",quote:excerpt}]}],unanswered:[]};}});
+  expect((await (await post(app,{...query,detail:true})).json()).items[0].reviewId).toBeUndefined();
+  deny=false;
+  const list=await (await post(app,{...query,detail:true})).json();
+  const reviewId=list.items[0].reviewId;
+  const data={reviewId,original,excerpt,question:"先做什么？",useModel:true,permissionConfirmed:true};
+  const analyze=(patch:object)=>post(app,{...data,...patch},"personal/analyze");
+  for(const bad of [{useModel:false},{permissionConfirmed:false},{reviewId:crypto.randomUUID()},{original:"伪造"+original},{excerpt:"未取得的内容"}]){
+    expect((await analyze(bad)).status).toBe(403);
+  }
+  expect(received).toHaveLength(0);
+  expect((await analyze({})).status).toBe(200);
+  expect((await analyze({})).status).toBe(403);
+  expect(received).toEqual([{question:data.question,format:"answer",documents:[{id:"D1",title:"所选摘录",text:excerpt,acquiredAt:list.checkedAt.slice(0,10)}]}]);
+});
