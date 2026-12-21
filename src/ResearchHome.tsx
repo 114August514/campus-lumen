@@ -4,8 +4,9 @@ import { TaskRows } from "./ProjectDialog";
 import type { Projects } from "./useProjects";
 import type { Task } from "./projects";
 import UnfoldMoreRounded from "@mui/icons-material/UnfoldMoreRounded";
-import { type ReactNode, type RefObject } from "react";
-import { Box, Button, IconButton, List, ListItemButton, ListItemIcon, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import CheckRounded from "@mui/icons-material/CheckRounded";
+import { useState, type ReactNode, type RefObject } from "react";
+import { Box, Button, IconButton, List, ListItemButton, ListItemIcon, Menu, MenuItem, Divider, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import AddRounded from "@mui/icons-material/AddRounded";
 import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
 import AccountBalanceOutlined from "@mui/icons-material/AccountBalanceOutlined";
@@ -38,9 +39,14 @@ const shortcuts=[
 
 export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,onTask,files,lookup}:{
   files:boolean;lookup:boolean;
-  projects:Projects;onProject:()=>void;onTask:(t:Task)=>void;
+  projects:Projects;onProject:(action:"create"|"edit"|Projects["current"])=>void;onTask:(t:Task)=>void;
   brief:BriefWorkspace;onNew:()=>void;onNavigate:(id:Navigation)=>void;onCollapse:()=>void;
 }) {
+  const [anchor,setAnchor]=useState<HTMLElement|null>(null);
+  function selectProject(value:"create"|"edit"|Projects["current"]){
+    setAnchor(null);
+    if(typeof value==="string"||value.id!==projects.current.id)onProject(value);
+  }
   const recent=(brief.library??[]).filter(item=>!(brief.dirty && brief.active?.id===item.id)).slice(0,5);
   // A saved result opened on its own already has an entry under recent work.
   const conversations=projects.tasks.filter(t=>t.messages.length || t.draft || !recent.some(item=>item.id===t.artifactId));
@@ -51,9 +57,21 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
       <Tooltip title="收起导航"><IconButton size="small" aria-label="收起导航" onClick={onCollapse}><ViewSidebarOutlined fontSize="small"/></IconButton></Tooltip>
     </Stack>
     <List disablePadding>
-      <ListItemButton onClick={onProject} aria-label={"项目与个人资料 "+projects.current.name} className="project-name">
+      <ListItemButton onClick={e=>setAnchor(e.currentTarget)} aria-label={"切换项目，当前为"+projects.current.name}
+        aria-haspopup="menu" aria-expanded={!!anchor} className="project-name">
         <Typography variant="body2" noWrap sx={{flex:1,fontWeight:600}}>{projects.current.name}</Typography><UnfoldMoreRounded fontSize="small"/>
       </ListItemButton>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={()=>setAnchor(null)}
+        anchorOrigin={{vertical:"bottom",horizontal:"left"}} slotProps={{paper:{sx:{width:anchor?.offsetWidth,maxHeight:"65dvh"}},list:{"aria-label":"项目"}}}>
+        {projects.items.map(item=><MenuItem key={item.id} selected={item.id===projects.current.id}
+          aria-current={item.id===projects.current.id} onClick={()=>selectProject(item)}>
+          <Typography variant="body2" sx={{flex:1,whiteSpace:"normal",overflowWrap:"anywhere"}}>{item.name}</Typography>
+          {item.id===projects.current.id&&<CheckRounded sx={{fontSize:18,ml:1}}/>}
+        </MenuItem>)}
+        <Divider/>
+        <MenuItem onClick={()=>selectProject("create")}><ListItemIcon><AddRounded fontSize="small"/></ListItemIcon>新建项目</MenuItem>
+        <MenuItem onClick={()=>selectProject("edit")}><ListItemIcon><SettingsOutlined fontSize="small"/></ListItemIcon>项目设置</MenuItem>
+      </Menu>
       <ListItemButton className="rail-new" onClick={onNew}><ListItemIcon><AddRounded/></ListItemIcon>新建对话</ListItemButton>
       {shortcuts.filter(s=>(s.id!=="files"||files)&&(s.id!=="lookup"||lookup)).map(s=><ListItemButton key={s.id} onClick={()=>onNavigate(s.id)}>
         <ListItemIcon>{s.icon}</ListItemIcon>{s.text}

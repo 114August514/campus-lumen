@@ -10,10 +10,11 @@ test("workflow reuse starts a separate task without copying a previous question 
   await page.goto("/");
   const btn=(name:string)=>page.getByRole("button",{name,exact:true});
   const box=page.getByRole("textbox",{name:"你的问题",exact:true});
-  await page.getByRole("button",{name:/项目与个人资料/}).click();
+  await page.getByRole("button",{name:/切换项目/}).click();
+  await page.getByRole("menuitem",{name:"项目设置"}).click();
   await page.getByLabel("我的背景").fill("旧背景");
   await page.getByRole("checkbox",{name:/一并发给模型/}).check();
-  await btn("确认保存").click();
+  await btn("保存").click();
   await box.fill("旧对话");await box.press("Enter");await btn("深度研究").waitFor();
   await btn("研究工作流").click();await btn("新建工作流").click();
   await page.getByLabel("工作流名称").fill("核查步骤");

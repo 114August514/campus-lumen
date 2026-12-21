@@ -105,7 +105,7 @@ function Workspace({projects}: {projects:Projects}) {
   const [restoreEpoch,setRestoreEpoch]=useState(0);
   const [researching,setResearching]=useState(false);
   const taskActions=useRef<HTMLDivElement>(null);
-  const [editingProject,setEditingProject]=useState(false);
+  const [editingProject,setEditingProject]=useState<"edit"|"create"|null>(null);
   const historyReady=useRef(false);
   const restoring=useRef(Boolean(initial));
   const lastWrite=useRef("");
@@ -515,7 +515,12 @@ function Workspace({projects}: {projects:Projects}) {
       <Drawer variant={isMobile?"temporary":"persistent"} open={isMobile?mobileNavOpen:navVisible}
         onClose={()=>setMobileNavOpen(false)} className="left-drawer"
         sx={{width:showNav?256:0,flexShrink:0,"& .MuiDrawer-paper":{width:isMobile?288:256}}}>
-        <Sidebar lookup={access.sources} files={canImport} projects={projects} onProject={()=>{setMobileNavOpen(false);setEditingProject(true);}} onTask={openTask} brief={brief} onNew={newConversation} onNavigate={navigate}
+        <Sidebar lookup={access.sources} files={canImport} projects={projects} onProject={action=>{
+          if(action!=="edit"&&!project.keepHistory&&brief.dirty&&!window.confirm("切换后将放弃未保存的成果，继续吗？"))return;
+          setMobileNavOpen(false);
+          if(typeof action==="string")setEditingProject(action);
+          else projects.update(action);
+        }} onTask={openTask} brief={brief} onNew={newConversation} onNavigate={navigate}
           onCollapse={()=>isMobile?setMobileNavOpen(false):setNavVisible(false)}/>
       </Drawer>
       <Box component="main" className={showPanel?"main-shell with-context":"main-shell"}>
@@ -537,7 +542,7 @@ function Workspace({projects}: {projects:Projects}) {
             {projects.warning && <Alert severity="warning">{projects.warning}</Alert>}
             {home ? (
               <ResearchHome brief={brief} onExample={fillPrompt}
-                feed={campusAvailable&&project.interests.length?<InterestFeed topics={project.interests} open={setCampus} edit={()=>setEditingProject(true)}/>:null}>{questionBox}</ResearchHome>
+                feed={campusAvailable&&project.interests.length?<InterestFeed topics={project.interests} open={setCampus} edit={()=>setEditingProject("edit")}/>:null}>{questionBox}</ResearchHome>
             ) : (
               <Box className="conversation-area">
                 <Stack spacing={2.2}>
@@ -648,7 +653,7 @@ function Workspace({projects}: {projects:Projects}) {
         setGuide([context,...requirements.confirmed.map(r=>r.description),shareProfile?profileText(project):"",workflow?instructions(workflow):""].filter(Boolean).join("\n"));
         requirements.setDetails(null);
       }} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
-      {editingProject && <ProjectDialog projects={projects} requirements={requirements} onClose={()=>setEditingProject(false)}/>}
+      {editingProject && <ProjectDialog fresh={editingProject==="create"} projects={projects} requirements={requirements} onClose={()=>setEditingProject(null)}/>}
 
       {lookup&&<SourceLookup render={access.render} personal={access.personal} onClose={()=>setLookup(false)}
         onOpen={source=>{setLookup(false);setSelectedSource(source);void comparison.refresh()}}/>}
