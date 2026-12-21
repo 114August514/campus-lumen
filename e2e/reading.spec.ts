@@ -107,6 +107,10 @@ test("home controls fit narrow screens and do not submit during text composition
   page.on("request",r=>{if(r.method()==="POST")outbound.push(r.url());});
   await page.goto("/");
   const field=page.getByRole("textbox",{name:"你的问题",exact:true});
+  await expect(page.locator("#research-disclosure")).toBeHidden();
+  await field.focus();
+  await expect(page.locator("#research-disclosure")).toContainText("发给模型");
+  await expect(page.locator("#research-disclosure")).toBeVisible();
   for (const width of [1440,1015,390,320]) {
     await page.setViewportSize({width,height:800});
     const controls=page.getByRole("form",{name:"提问"});
@@ -139,7 +143,7 @@ test("saving a method from a brief submits only its reviewed example and leaves 
   await btn("保存为工作流").click();
   expect(requests).toHaveLength(0);
   await page.getByLabel(/用于提炼的示例/).fill("核实预约方式");
-  await btn("仅发送示例给模型提炼方法").click();
+  await btn("用模型提炼示例").click();
   await expect(page.getByLabel("工作流名称")).toHaveValue("核实场馆");
   expect(requests).toEqual([{mode:"extract",text:"核实预约方式",turns:[]}]);
   await btn("保存工作流").click();await btn("关闭").click();

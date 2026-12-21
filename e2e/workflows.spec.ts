@@ -52,7 +52,7 @@ test("a skipped suggestion is not an answer and a reviewed draft never triggers 
   await btn("开始追问").click();await btn("跳过本轮").click();
   await expect(page.getByText("待查事实")).toBeVisible();
   await page.getByLabel("本次需求（可修改）").fill("只查公开课程");
-  await btn("使用本次需求").click();await expect(box).toHaveValue("只查公开课程");
+  await btn("填入对话框").click();await expect(box).toHaveValue("只查公开课程");
   expect(calls).toEqual(["/api/guide","/api/guide"]);
 });
 
@@ -81,5 +81,5 @@ test("guided choices follow earlier answers, clear requests do not require an in
   await btn("保存工作流").click();await btn("关闭").click();await btn("取消").click();
   await start("找数据");await expect(page.getByLabel("想研究什么主题？")).toBeVisible();
   await btn("取消").click();await start("列出具体的三个步骤");
-  await expect(btn("使用本次需求")).toBeVisible();expect(calls).toHaveLength(4);
+  await expect(btn("填入对话框")).toBeVisible();expect(calls).toHaveLength(4);
 });

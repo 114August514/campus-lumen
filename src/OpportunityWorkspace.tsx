@@ -50,7 +50,7 @@ function MentionEvidence({mention:m, workspace:w, onOpenSnapshot, allowAlias}: {
   return <Stack spacing={0.5}>
     <Typography component="a" variant="body2" href={m.source.url} target="_blank" rel="noopener noreferrer">{m.source.title}</Typography>
     {scope && <Typography variant="caption" color="text.secondary">
-      {scope.origin==="table-row"?"同一表格行":"正文引文，需核对归属"} · {scope.start}–{scope.end}
+      {scope.origin==="table-row"?"同一表格行":"正文引文，需核对归属"}
       {scope.fields.supervisor && " · 导师 "+scope.fields.supervisor.quote}
     </Typography>}
     <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap"}}>
@@ -95,7 +95,7 @@ export function OpportunityDialog({workspace:w,selected,sources,requirements,onO
       <Stack spacing={2} sx={{overflowWrap:"anywhere"}}>
         <Box component="details" sx={{color:"text.secondary"}}>
           <Typography component="summary" variant="body2">识别范围与限制</Typography>
-          <Typography variant="body2">每份快照每次最多 12 条。表格按行读取，正文由模型解读。资格和开放时间需核对原文。</Typography>
+          <Typography variant="body2">每份资料每次最多识别 12 条。表格按行读取，正文由模型解读。</Typography>
         </Box>
         {w.loading && <Alert severity="info">正在识别已选资料……</Alert>}
         {w.error && <Alert severity="warning">{w.error}</Alert>}
@@ -115,7 +115,7 @@ export function OpportunityDialog({workspace:w,selected,sources,requirements,onO
               <Stack spacing={1}>
                 <Typography variant="subtitle1" component="h3">{p.title} · {labels[p.mentions[0]!.kind]}</Typography>
                 {p.status==="possible-match" && !hasAlias && <>
-                  <Typography variant="caption" color="text.secondary">{decision==="same-opportunity"?"用户确认归并关系 · 不代表资格或时效已核实":decision==="keep-separate"?"用户选择保持来源分开":"可能是同一机会 · 尚待核验"}</Typography>
+                  <Typography variant="caption" color="text.secondary">{decision==="same-opportunity"?"已确认是同一机会":decision==="keep-separate"?"已分开":"是否为同一机会？"}</Typography>
                   <Stack direction="row" spacing={1} sx={{flexWrap:"wrap"}}>
                     <Button size="small" disabled={w.busy||decision==="same-opportunity"} onClick={()=>w.review(p.id,"same-opportunity")}>确认同一机会</Button>
                     <Button size="small" disabled={w.busy||decision==="keep-separate"} onClick={()=>w.review(p.id,"keep-separate")}>保持分开</Button>

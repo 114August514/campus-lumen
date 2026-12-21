@@ -1,5 +1,4 @@
 import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
-import {inTrial} from "./session";
 import TravelExploreOutlined from "@mui/icons-material/TravelExploreOutlined";
 import { TaskRows } from "./ProjectDialog";
 import type { Projects } from "./useProjects";
@@ -35,7 +34,6 @@ const shortcuts=[
   {id:"files",text:"项目文件",icon:<InsertDriveFileOutlined/>},
   {id:"methods",text:"研究工作流",icon:<AccountTreeOutlined/>},
   {id:"saved",text:"已保存",icon:<BookmarkBorderRounded/>},
-  {id:"recent",text:"最近对话",icon:<HistoryRounded/>},
 ] as const;
 
 export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,onTask,files,lookup}:{
@@ -61,10 +59,10 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
         <ListItemIcon>{s.icon}</ListItemIcon>{s.text}
       </ListItemButton>)}
     </List>
-    {conversations.length>0 && <Box sx={{mt:2.5}}>
-      <Typography variant="caption" sx={{pl:1.5,mb:0.5,color:"text.secondary"}} component="h2">继续研究</Typography>
+    <Box className="rail-history">
+      <ListItemButton onClick={()=>onNavigate("recent")}><ListItemIcon><HistoryRounded/></ListItemIcon>最近对话</ListItemButton>
       <TaskRows projects={projects} tasks={conversations} onOpen={onTask}/>
-    </Box>}
+    </Box>
     {(recent.length>0 || brief.dirty) && <Box sx={{mt:2.5}}>
       <Typography variant="caption" component="h2" sx={{pl:1.5,mb:0.5,color:"text.secondary"}}>最近成果</Typography>
       <List disablePadding>
@@ -77,7 +75,7 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
       </List>
     </Box>}
     <Box sx={{flex:1,minHeight:24}}/>
-    <List disablePadding>
+    <List disablePadding className="rail-footer">
       <ListItemButton onClick={()=>onNavigate("help")}><ListItemIcon><HelpOutlineRounded/></ListItemIcon>使用帮助</ListItemButton>
       <ListItemButton onClick={()=>onNavigate("settings")}><ListItemIcon><SettingsOutlined/></ListItemIcon>设置</ListItemButton>
     </List>
@@ -122,8 +120,8 @@ export function Composer({history,sharing,home,value,inputRef,onChange,onSubmit,
         </Tooltip>
       </Stack>
     </Box>
-    <Typography variant="caption" color="text.secondary" id="research-disclosure" component="p">
-      {inTrial?"请勿提交隐私内容。":""}回车将问题{home?"":"和当前对话"}{sharing?"及已授权的背景和偏好":""}发给模型。{history?"对话保存在此浏览器。":"对话不自动保存。"}
+    <Typography variant="caption" color="text.secondary" id="research-disclosure" className={!value.trim()&&history&&!sharing?"on-entry":undefined} component="p">
+      {home?"问题":"当前对话"}{sharing?"和已授权的背景偏好":""}发给模型。{history?"对话仅存此浏览器。":"不自动保存对话。"}
     </Typography>
   </Box>;
 }
@@ -133,21 +131,18 @@ const examples=[
     tag:"校内问答",
     icon:<AccountBalanceOutlined/>,
     title:"中科大图书馆的书能借多久？",
-    hint:"借阅册数、期限与续借规则",
     prompt:"中科大图书馆学生一次能借几本书、借多久？什么时候能续借？",
   },
   {
     tag:"资料整理",
     icon:<LibraryBooksOutlined/>,
     title:"怎么用 Zotero 和同学一起读论文？",
-    hint:"群组类型、附件权限与存储额度",
     prompt:"我们小组想用 Zotero 一起读论文。请整理小组类型、谁能编辑附件，以及存储额度记在谁名下。",
   },
   {
     tag:"机会探索",
     icon:<LanguageOutlined/>,
     title:"寻找适合本科生的暑期科研机会",
-    hint:"从官方实验室与学院来源开始",
     prompt:"帮我寻找适合本科生的暑期科研机会，先从官方实验室和学院来源开始。",
   },
 ];
@@ -169,7 +164,6 @@ export function ResearchHome({brief,onExample,children,feed}:{
       </Button>
     </Box>}
     {feed??<Box component="section" aria-label="示例问题" className="examples-section">
-      <Typography component="h2" variant="caption" className="examples-heading">试试这些问题</Typography>
       <Box className="examples-grid">
         {examples.map(example=><ListItemButton key={example.title} className="example-card" onClick={()=>onExample(example.prompt)}>
           <Box className="example-meta">
@@ -177,10 +171,7 @@ export function ResearchHome({brief,onExample,children,feed}:{
             <span>{example.tag}</span>
             <NorthEastRounded className="example-arrow"/>
           </Box>
-          <Box className="example-copy">
-            <Typography variant="body2" className="example-title">{example.title}</Typography>
-            <Typography variant="caption" className="example-hint">{example.hint}</Typography>
-          </Box>
+          <Typography variant="body2" className="example-title">{example.title}</Typography>
         </ListItemButton>)}
       </Box>
     </Box>}

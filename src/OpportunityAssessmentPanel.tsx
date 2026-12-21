@@ -20,7 +20,7 @@ export function SelectOpportunity({workspace:w,candidate}:{
   if (candidate.mentions.some(heldTableRow))
     return <Alert severity="warning">名额列可能错位，已暂停该行评估。请核对原件或使用更完整的快照。</Alert>;
   if (!w.value || !candidate.mentions.every(m=>targetFor(m,w.value!)))
-    return <Typography variant="caption">请展开证据并核对各来源引文，确认后可评估。</Typography>;
+    return <Typography variant="caption">确认引文后可评估。</Typography>;
   return <FormControlLabel sx={{m:0}} control={<Checkbox size="small" checked={checked}
     disabled={w.busy||(!checked&&selected.length>=4)} onChange={()=>w.assessment.toggle(candidate.id)}/>}
     label={candidate.identityStatus==="user-grouped"?"选择已归组机会":"选择此机会"}/>;
@@ -44,7 +44,6 @@ function SourceReason({mention, result, index, onOpenSnapshot}:{
         const e=evidenceOf(answer.request.target,key)!;
         return <Box key={key}>
           <Typography component="blockquote" className="excerpt">{e.quote}</Typography>
-          <Typography variant="caption">原文 {e.start}–{e.end}</Typography>
           <Button size="small" onClick={()=>onOpenSnapshot(mention.source,e)}>定位原文</Button>
         </Box>;
       })}
@@ -88,8 +87,8 @@ export function OpportunityAssessmentPanel({workspace:w,requirements,onOpenSnaps
   const stale=run && !sameInputs(run,selected,confirmed);
   return <Stack spacing={1} aria-label="机会级评估">
     <Typography variant="subtitle2">机会评估 · 已选 {selected.length} / 4 · 已确认 {confirmed.length} 项条件</Typography>
-    <Typography variant="body2">仅向模型发送所选名称、引文和确认条件。按来源分别判断，保留未知和冲突。</Typography>
-    {!confirmed.length && <Typography variant="caption">在「需求」确认硬性条件或偏好后可评估。未确定的问题保持未知，不发送。</Typography>}
+    <Typography variant="body2">模型仅接收所选名称、引文和已确认条件。</Typography>
+    {!confirmed.length && <Typography variant="caption">请先在「需求」确认条件或偏好。</Typography>}
     {confirmed.length>12 && <Alert severity="info">每次最多评估 12 项已确认条件。</Alert>}
     {assessment.error && <Alert severity="warning">{assessment.error}</Alert>}
     {run && w.value && <>

@@ -51,7 +51,6 @@ export function ProjectDialog({projects:p,requirements:w,onClose}:{
     <DialogContent dividers>
       <Stack spacing={2} sx={{pt:0.5}}>
         <Stack spacing={1.5}>
-          <Typography variant="subtitle2" component="h2">项目信息</Typography>
           <TextField select fullWidth label="切换或新建项目" size="small" value={fresh?"new":draft.id}
             onChange={e=>choose(p.items.find(v=>v.id===e.target.value)??makeProject(""))}>
             {p.items.map(v=><MenuItem key={v.id} value={v.id}>{v.name}</MenuItem>)}
@@ -63,7 +62,6 @@ export function ProjectDialog({projects:p,requirements:w,onClose}:{
         </Stack>
         <Divider/>
         <Stack spacing={1.5}>
-          <Typography variant="subtitle2" component="h2">个人背景与长期偏好</Typography>
           <TextField label="我的背景" size="small" multiline minRows={2} value={draft.background}
             placeholder="例如，中科大计算机专业大二学生" onChange={e=>setDraft({...draft,background:e.target.value})}
             slotProps={{htmlInput:{maxLength:1500}}}/>
@@ -79,19 +77,18 @@ export function ProjectDialog({projects:p,requirements:w,onClose}:{
         </Stack>
         <Divider/>
         <Stack spacing={1.5}>
-          <Typography variant="subtitle2" component="h2">授权与关注主题</Typography>
           <Box>
             <FormControlLabel sx={{display:"flex"}} control={<Checkbox checked={draft.useForChat} onChange={e=>setDraft({...draft,useForChat:e.target.checked})}/>}
               label="在本项目对话中，将背景和偏好一并发给模型"/>
             <FormControlLabel sx={{display:"flex"}} control={<Checkbox checked={draft.keepHistory} onChange={e=>setDraft({...draft,keepHistory:e.target.checked})}/>}
               label="在此浏览器保存本项目的对话和进度"/>
             <Typography component="p" variant="caption" sx={{color:"text.secondary",mt:0.5}}>
-              背景和偏好不会自动发给网页搜索服务。修改从下次提问生效，已有对话和成果需单独删除。
+              仅影响后续对话，网页搜索不自动附带。
             </Typography>
           </Box>
           <TextField label="关注主题" size="small" multiline minRows={2} value={interests}
             placeholder={"大学生研究计划\n暑期学校"} onChange={e=>setInterests(e.target.value)}
-            helperText="每行一个，最多 5 个。保存后在首页显示匹配的校内资料，仅在本机查找。"/>
+            helperText="每行一个，最多 5 个。首页仅匹配校内资料。"/>
         </Stack>
         {error && <Alert severity="warning">{error}</Alert>}
       </Stack>

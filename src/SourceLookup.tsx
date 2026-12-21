@@ -13,7 +13,7 @@ function message(code:string){
     case "RATE_LIMITED":case "PLATFORM_BLOCKED":return "平台限制了这次访问，已停止。";
     case "NOT_FOUND":return "未找到可读取的内容。";
     case "TIMEOUT":return "本次查询超时，已停止等待。";
-    default:return "本机工具未返回可读取的信息，请检查平台登录和访问权限。";
+    default:return "未读到内容，请检查登录和访问权限。";
   }
 }
 
@@ -77,7 +77,7 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
           onChange={(_,entry)=>{clear();setSource(entry)}}
           noOptionsText="没有匹配的公开入口" clearText="清除" openText="查看入口" closeText="收起"
           renderInput={params=><TextField {...params} label="可直接读取的网页" size="small"
-            helperText={source?.url??"选择一个公开页面，或输入网站名称"}/>}/>:<>
+            helperText={source?.url}/>}/>:<>
           <TextField select size="small" label="平台" value={site.id} disabled={busy}
             onChange={e=>{reset();setSite(personalSites.find(s=>s.id===e.target.value)!)}}
             helperText={site.topic+" · "+(site.adapter==="opencli"?"OpenCLI":"Agent Reach")+
@@ -90,11 +90,9 @@ export function SourceLookup({personal,render,onClose,onOpen}:{
             control={<Checkbox checked={detail} disabled={busy} onChange={e=>{clear();setDetail(e.target.checked)}}/>}/>}
         </>}
         <Typography variant="body2" sx={{color:"text.secondary"}}>
-          {privateMode?"使用本机工具，向"+site.name+"发起一次查询，最多显示 3 条。结果不入库、不发给模型，关闭后清空。平台可能要求登录或保留访问记录。":
-            source?.render?"用无登录浏览器读取本页可见正文，保存到当前资料库，不调用模型。":
-            "仅访问所选网页，正文快照保存到当前资料库，不调用模型。"}
+          {privateMode?"本机查询"+site.name+"，最多 3 条。结果不入库、不发给模型，关闭即清空。平台可能要求登录或记录访问。":
+            <>{source?.render?"匿名浏览器读取本页可见正文":"仅读取所选网页"}，不调用模型。{inTrial?"存入当前账号的服务器资料库，扣 1 次额度。":"保存到本机资料库。"}</>}
         </Typography>
-        {inTrial&&<Typography variant="caption">公开网页的快照保存在当前账号的服务器资料库，每次获取扣 1 次额度。</Typography>}
         {busy&&<><LinearProgress/><Typography role="status" variant="body2">正在读取…</Typography></>}
         {error&&<Alert severity="warning">{error}</Alert>}
         {results&&<Stack spacing={1.5} divider={<Divider/>}>

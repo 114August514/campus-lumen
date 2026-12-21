@@ -36,7 +36,7 @@ export function AuthorControls({brief,update}:{brief:Brief;update:BriefWorkspace
   }
   return <Stack spacing={1.5} sx={{py:2,borderBlock:"1px solid",borderColor:"divider"}}>
     <Typography variant="h4" component="h2">综合分析</Typography>
-    <Typography variant="body2">模型将使用以下背景、已确认条件和各候选的引文，不会收到笔记和追问。</Typography>
+    <Typography variant="body2">发给模型的内容包括背景、已确认条件和引文。</Typography>
     <TextField multiline minRows={2} maxRows={5} label="授权使用的背景与比较重点" value={text}
       onChange={e=>setText(e.target.value)} disabled={busy} slotProps={{htmlInput:{maxLength:8000}}}
       sx={{bgcolor:"background.paper",borderRadius:1}}/>
@@ -49,7 +49,7 @@ export function AuthorControls({brief,update}:{brief:Brief;update:BriefWorkspace
     </Box>
     {disabled && <Alert severity="info">有候选缺少有效证据或超出本次范围。可先阅读下方比较，或返回选择更少的候选。</Alert>}
     {error && <Alert severity="warning">{error}</Alert>}
-    {busy?<><LinearProgress/><Typography role="status" variant="body2">正在对照证据、分析取舍和安排下一步…</Typography>
+    {busy?<><LinearProgress/><Typography role="status" variant="body2">分析中…</Typography>
       <Button onClick={()=>{active.current?.abort();setBusy(false);}}>取消综合分析</Button></>:
       <Button variant="contained" sx={{alignSelf:"flex-start"}} disabled={disabled}
         onClick={generate}>{error?"重试综合分析":"确认并生成综合分析"}</Button>}

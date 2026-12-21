@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {Alert,Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,Stack,TextField,Typography,useMediaQuery} from "@mui/material";
+import {Alert,Box,Button,LinearProgress,Dialog,DialogActions,DialogContent,DialogTitle,Stack,TextField,Typography,useMediaQuery} from "@mui/material";
 import {type Guide,type GuideRequest,requestGuide} from "./workflows";
 
 export function GuidedQuestions({context,close,apply,save}:{
@@ -48,8 +48,8 @@ export function GuidedQuestions({context,close,apply,save}:{
           <Typography>{guide.summary}</Typography>}
         {!review&&guide?.questions.map((q,i)=><Box key={q.text}>
           <Typography component="label" htmlFor={"answer-"+i} variant="subtitle2">{q.text}</Typography>
-          {q.hint&&<Typography variant="body2" sx={{color:"text.secondary",my:0.5}}>建议 · {q.hint}</Typography>}
-          <TextField id={"answer-"+i} disabled={busy} size="small" multiline fullWidth placeholder="也可以暂时留空" value={answers[i]??""}
+          {q.hint&&<Typography variant="body2" sx={{color:"text.secondary",my:0.5}}>{q.hint}</Typography>}
+          <TextField id={"answer-"+i} disabled={busy} size="small" multiline fullWidth placeholder="可留空" value={answers[i]??""}
             slotProps={{htmlInput:{maxLength:1000}}} onChange={e=>setAnswers(old=>{const a=[...old];a[i]=e.target.value;return a})}/>
         </Box>)}
         {review&&guide&&<>
@@ -59,8 +59,8 @@ export function GuidedQuestions({context,close,apply,save}:{
           <Button sx={{alignSelf:"flex-start"}} onClick={()=>save(guide.method)}>预览可复用的方法</Button>
         </>}
         {error&&<Alert severity="warning">{error}</Alert>}
-        {busy&&<Typography role="status">正在梳理需求…</Typography>}
-        <Typography variant="caption" sx={{color:"text.secondary"}}>{review?"仅把编辑框内容带回输入框，确认后再发送。":"每轮将问题与之前的回答发给模型，不搜索网页。留空或跳过不会采纳建议。"}</Typography>
+        {busy&&<LinearProgress aria-label="整理需求"/>}
+        {!review&&<Typography variant="caption" sx={{color:"text.secondary"}}>问题和回答将发给模型。</Typography>}
       </Stack>
     </DialogContent>
     <DialogActions>
@@ -70,7 +70,7 @@ export function GuidedQuestions({context,close,apply,save}:{
         {guide&&<Button disabled={busy} onClick={()=>void ask(true)}>跳过本轮</Button>}
         <Button variant="contained" disabled={busy||!topic.trim()||topic.length>8000} onClick={()=>void ask()}>{guide?"继续追问":"开始追问"}</Button>
       </>}
-      {review&&<Button variant="contained" disabled={!topic.trim()||topic.length>8000} onClick={()=>apply(topic.trim())}>使用本次需求</Button>}
+      {review&&<Button variant="contained" disabled={!topic.trim()||topic.length>8000} onClick={()=>apply(topic.trim())}>填入对话框</Button>}
     </DialogActions>
   </Dialog>;
 }

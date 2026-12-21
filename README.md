@@ -46,7 +46,7 @@ Basic campus searches and local excerpts do not use the external budget.
 
 「研究工作流」按当前账号、浏览器和项目保存方法、来源偏好、轮次和成果形式。可以直接写方法，或在已有成果底部选择「保存为工作流」。从成果提炼时仅在确认后发送编辑框中的示例，请先删除不需要的个人信息。复用会打开空白对话，不继承旧对话、结论或上一次的外发授权。确认研究前仍可调整计划。
 
-输入问题后选「明确需求」→「引导追问」。可逐轮回答、跳过或结束。核对摘要后点「使用本次需求」，确认输入框中的文字再发送。每次请求模型都消耗试用额度，直接输入问题仍可跳过追问。
+输入问题后选「明确需求」→「引导追问」。可逐轮回答、跳过或结束。核对摘要后点「填入对话框」，确认输入框中的文字再发送。每次请求模型都消耗试用额度，直接输入问题仍可跳过追问。
 
 ## Continuing a research task
 
@@ -187,7 +187,8 @@ deterministic provider and model fixtures.
 
 ## Semantic multi-query discovery (Phase 1)
 
-The explicit 搜索公开来源 action calls the provider-neutral discovery endpoint.
+Query expansion defaults to off. Historical evaluation did not show a consistent benefit. See [the benchmark](docs/experiments/search-planning-benchmark.md).
+The explicit 搜索网页 action calls the provider-neutral discovery endpoint.
 When a model endpoint is configured and CAMPUS_LUMEN_SEARCH_PLANNER=1, the planner may add up to two complementary
 natural-language queries; the user's original wording is always searched too.
 Only confirmed hard conditions and soft preferences are sent to the planner.

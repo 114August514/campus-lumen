@@ -84,14 +84,14 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
           {results && results.allowExternalModel!==true
             ? `USTC-Know 校内快照 · ${results.count} 份公开资料。${inTrial?'服务器检索与摘录':'当前历史校内语料仅获本机检索授权'}，不发给外部模型。`
             : modelAvailable && results?.allowExternalModel===true
-              ? `USTC-Know 校内快照 · ${results.count} 份公开资料。检索与默认摘录均在资料库内完成；勾选下方授权后，可用已配置模型整理回答并定位原文。`
-              : `USTC-Know 校内快照${results?" · "+results.count+" 份公开资料":""}。检索与原文摘录均在资料库内完成，不发给外部模型。`}
+              ? `USTC-Know 校内快照 · ${results.count} 份公开资料。默认摘录原文，不外发。`
+              : `USTC-Know 校内快照${results?" · "+results.count+" 份公开资料":""}。检索和摘录不发给外部模型。`}
         </Typography>
         {modelAvailable && results?.allowExternalModel===true && <FormControlLabel sx={{m:0,alignItems:"flex-start"}}
           control={<Checkbox size="small" sx={{p:0.5,mt:"-2px"}} checked={allowModel} disabled={loading}
             onChange={e=>toggleModel(e.target.checked)}/>}
           label={<Typography variant="caption" color="text.secondary" sx={{display:"block"}}>
-            {inTrial?"允许将问题和所选校内公开资料（每份前 16,000 字符）发给 Qoder 解读":"允许将所选校内公开快照（每份前 16,000 字）发给已配置模型整理回答，并记住偏好"}
+            {inTrial?"将问题和所选公开资料（每份前 16,000 字符）发给 Qoder 解读":"将问题和所选资料（每份前 16,000 字）发给已配置模型整理回答，记住偏好"}
           </Typography>}/>}
         {error && <Alert severity="warning">{error}</Alert>}
         {loading && <LinearProgress aria-label="正在读取本机索引"/>}

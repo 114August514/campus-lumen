@@ -94,6 +94,9 @@ test("source review is editable on a phone and dispatches only the approved scop
   await expect(start).toHaveValue(/清华大学/);
   await start.focus();await start.press("Control+a");await start.press("Backspace");await start.press("Tab");
   await expect(start).toHaveValue("");
+  const options=panel.locator("summary").filter({hasText:"研究设置"});
+  await expect(panel.getByRole("combobox",{name:"检索轮次"})).toBeHidden();
+  await options.focus();await options.press("Enter");
   await panel.getByRole("combobox",{name:"检索轮次"}).click();
   await page.getByRole("option",{name:"1 轮"}).click();
   await expect(panel.getByRole("textbox",{name:/论文检索词/})).toHaveCount(0);

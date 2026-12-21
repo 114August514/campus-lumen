@@ -44,7 +44,7 @@ export function RequirementDetails({workspace:w,onSaved,onGuide}:{workspace:Requ
         </Box>}
         {tooLong && <Alert severity="warning">问题和补充内容合计不能超过 8,000 字，请精简后再保存。</Alert>}
         <Typography variant="caption" sx={{color:"text.secondary"}}>
-          保存修改只更新当前任务。生成建议会把问题、背景、回答和想了解的内容发给模型。已确认条件不会被改写。
+          生成建议时，以上问题、背景和回答将发给模型。
         </Typography>
       </Stack>
     </DialogContent>

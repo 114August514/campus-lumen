@@ -41,8 +41,8 @@ export function DiscoveryResults({results,meta,checked,batch,busy,error,onToggle
       </Stack>
       {busy && <LinearProgress sx={{my:1}} aria-label="正在获取全文"/>}
       <Typography variant="caption" component="p" sx={{color:"text.secondary",mt:0.5}}>
-        {checked.length?"将获取并保存所选公开网页，把正文和已确认条件发给模型。":
-          acquired?"已保存 "+acquired+" 份快照。"+(acquired<results.length?"其余搜索摘要尚未核验。":"") :"勾选要读的网页。搜索摘要尚未核验。"}
+        {checked.length?"保存所选网页，正文和已确认条件将发给模型。":
+          acquired?"已保存 "+acquired+" 份快照。"+(acquired<results.length?"其余摘要未核实。":"") :"摘要未核实。"}
       </Typography>
     </Box>
     {error && <Alert severity="warning">{error}</Alert>}
@@ -56,7 +56,7 @@ export function DiscoveryResults({results,meta,checked,batch,busy,error,onToggle
       return <Box component="article" className={selected?"search-result-card is-selected":"search-result-card"} key={canonicalSearchResultKey(item.url)}>
         <Stack direction="row" sx={{alignItems:"center",flexWrap:"wrap",gap:1,mb:0.5}}>
           <Typography variant="caption" sx={{color:"text.secondary",flex:1}}>
-            {url?.hostname??"无效网址"}{item.publishedAt?"　"+item.publishedAt.slice(0,10)+"（未核验）":""}
+            {url?.hostname??"无效网址"}{item.publishedAt?"　来源标注 "+item.publishedAt.slice(0,10):""}
           </Typography>
           {!source && url?.protocol==="https:" && <FormControlLabel sx={{m:0,gap:0.5}} control={
             <Checkbox size="small" sx={{p:0.4}} checked={selected} disabled={busy||(!selected&&checked.length>=5)}
@@ -88,9 +88,7 @@ export function DiscoveryResults({results,meta,checked,batch,busy,error,onToggle
         </>:<>
           {item.highlights.slice(0,2).map((p,i)=><Typography key={i} variant="body2" sx={{mt:0.75}}>{p}</Typography>)}
           <Stack direction="row" useFlexGap sx={{alignItems:"center",mt:0.5,gap:1,flexWrap:"wrap"}}>
-            <Typography variant="caption" sx={{color:"text.secondary"}}>
-              {!item.highlights.length?"没有摘要":item.matchedQueries.length+" 条查询命中"}
-            </Typography>
+            {item.matchedQueries.length>1&&<Typography variant="caption" sx={{color:"text.secondary"}}>{item.matchedQueries.length} 条查询命中</Typography>}
             {url?.protocol==="https:"?<Button size="small" onClick={()=>onSelect({kind:"search",source:item})}>查看来源详情</Button>:
               <Typography variant="caption">暂不支持全文获取：目前仅接受公开 HTTPS 链接。</Typography>}
           </Stack>

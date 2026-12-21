@@ -105,7 +105,7 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
             })}
           </SelectableDocumentList>}
           {filter && !available.length && <Typography variant="body2" sx={{py:1}}>未找到匹配的资料。换一个标题或网站试试。</Typography>}
-          {!refreshing && !failed && !sources.length && <Typography variant="body2">还没有资料。先搜索网页，再勾选要获取的全文。</Typography>}
+          {!refreshing && !failed && !sources.length && <Typography variant="body2">暂无资料，可先搜索网页并获取全文。</Typography>}
           {!refreshing && !selected.length && !sources.length && <Button size="small" sx={{mt:1}} disabled={busy||question.trim().length<2}
             onClick={()=>onSearch(question)}>搜索网页</Button>}
         </Box>
@@ -114,7 +114,7 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
     </DialogContent>
     <Box sx={{px:{xs:2,sm:3},pt:1.5}}>
       <Typography variant="caption" component="p" sx={{color:"text.secondary"}}>
-        仅发送问题、所选格式和公开快照给模型，每份最多 16,000 字符。不会搜索网页或发送笔记。
+        模型仅接收问题、格式和公开快照（每份最多 16,000 字符），不含笔记。
       </Typography>
       {busy && <><LinearProgress sx={{my:1}}/><Typography role="status" variant="body2">正在研读 {selected.length} 份资料并核对引文…</Typography></>}
       {error && <Alert severity="warning" sx={{mt:1}}>{error}</Alert>}
