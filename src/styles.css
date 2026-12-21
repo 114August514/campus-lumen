@@ -370,6 +370,20 @@ img.brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
   padding: 2px 4px 2px 0;
   cursor: pointer;
 }
+.selectable-row-main .document-preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.document-preview:hover { text-decoration: underline; }
+.document-preview:focus-visible { outline-offset: -2px; }
+.selectable-list [data-index] + [data-index] .document-row { border-top: 1px solid var(--rule); }
 .selectable-row-main .MuiCheckbox-root { padding: 3px; margin: 1px 6px 0 0; }
 .selectable-row-main .MuiFormControlLabel-label,
 .selectable-row-text {

@@ -40,6 +40,7 @@ export function SourceRows({workspace:w,sources,onSelect,onRead,maxHeight}:{
           title={title}
           meta={new URL(source.url).hostname}
           date={source.acquiredAt.slice(0,10)}
+          onPreview={onSelect?()=>open(source,true):undefined}
           actions={onSelect && <IconButton size="small" aria-haspopup="menu" aria-expanded={menu?.source===source}
             aria-label={"更多操作 "+title} onClick={e=>setMenu({anchor:e.currentTarget,source})}><MoreHorizRounded/></IconButton>}
         />;

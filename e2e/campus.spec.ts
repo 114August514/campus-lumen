@@ -49,7 +49,13 @@ test("campus-only reading checks the original and reopens without contacting a m
   await page.getByRole("button",{name:"校内资料",exact:true}).click();
   await expect(page.getByText(/仅在本机检索和摘录/)).toBeVisible();
   await expect(page.getByRole("button",{name:"模型分析"})).toHaveCount(0);
-  await page.getByRole("button",{name:"分析 "+source.title}).click();
+  const choose=page.getByRole("checkbox",{name:source.title});
+  await page.getByRole("button",{name:source.title}).click();
+  await expect(page.getByLabel("快照原文")).toContainText(quote);
+  await page.getByRole("dialog").last().getByRole("button",{name:"关闭",exact:true}).click();
+  await expect(choose).not.toBeChecked();
+  await choose.check();
+  await page.getByRole("button",{name:"对照原文（1/4）"}).click();
   const reader=page.getByRole("dialog",{name:"校内资料摘录"});
   await expect(reader.getByText(/仅在本机处理/)).toBeVisible();
   await expect(reader.getByRole("button",{name:"发送追问"})).toHaveCount(0);
@@ -61,7 +67,7 @@ test("campus-only reading checks the original and reopens without contacting a m
   await page.setViewportSize({width:390,height:844});
   await reader.getByRole("button",{name:"核查引文 1.1"}).click();
   await expect(page.getByRole("dialog",{name:"核对原文"}).locator("mark")).toHaveText(quote);
-  expect(calls).toEqual(["/api/campus/search","/api/campus/read"]);
+  expect(calls).toEqual(["/api/campus/search","/api/campus/read","/api/campus/read"]);
 });
 
 test("campus continuation retries in place, retains cross-page selection and resets for a new query",async({page})=>{
@@ -91,7 +97,8 @@ test("campus continuation retries in place, retains cross-page selection and res
   const btn=(name:string)=>dialog.getByRole("button",{name,exact:true});
   const checks=dialog.getByRole("checkbox");
   await checks.first().check();
-  await btn("加载更多").click();
+  await expect(btn("加载更多")).toBeVisible();
+  await dialog.locator(".selectable-list").evaluate(el=>{el.scrollTop=el.scrollHeight;});
   await expect(checks).toHaveCount(10);
   await btn("重试加载").press("Enter");
   await expect(checks.nth(10)).toBeFocused();

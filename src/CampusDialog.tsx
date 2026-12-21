@@ -1,3 +1,4 @@
+import {Virtuoso} from "react-virtuoso";
 import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import {apiFetch,inTrial} from "./session";
 import {useEffect, useRef, useState} from "react";
@@ -6,12 +7,14 @@ import {Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, Dial
 import {CAMPUS_PAGE_SIZE, CampusRead, CampusResult} from "./campus";
 import {Brief} from "./brief";
 import type { SelectedSource } from "./SourceAnalysis";
-import { SelectableDocumentList, SelectableDocumentRow } from "./SelectableDocumentRow";
+import { SelectableDocumentRow } from "./SelectableDocumentRow";
 
 
 export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPreview}:{
   initial:string;modelAvailable?:boolean;onClose:()=>void;onOpen:(brief:Brief)=>void;onPreview:(source:SelectedSource)=>void;
 }) {
+  const [dialog,setDialog]=useState<HTMLDivElement|null>(null);
+  const [list,setList]=useState<HTMLDivElement|null>(null);
   const [query,setQuery]=useState(initial);
   const [results,setResults]=useState<CampusResult>();
   const [searched,setSearched]=useState("");
@@ -45,20 +48,23 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
     setResults(undefined);setSelected([]);
     void request("search",{query:value},raw=>{setResults(CampusResult.parse(raw));setSearched(value);});
   }
-  function loadMore(button:HTMLButtonElement,keyboard:boolean) {
+  function loadMore(keyboard=false) {
     if(!results?.nextOffset||loading)return;
-    const list=button.parentElement;
     const offset=results.nextOffset;
     void request("search",{query:searched,snapshot:results.snapshot,offset},raw=>{
       const page=CampusResult.parse(raw);
       if(page.snapshot!==results.snapshot)throw new Error("公开资料版本已变化，请重新搜索。");
       setResults({...page,allowExternalModel:results.allowExternalModel||page.allowExternalModel,results:[...results.results,...page.results]});
       if(keyboard)requestAnimationFrame(()=>{
-        const row=list?.querySelectorAll(".document-row")[offset];
+        const row=list?.querySelector(`[data-index="${offset}"] .document-row`);
         row?.querySelector<HTMLElement>("input:enabled,button:enabled")?.focus({preventScroll:true});
         row?.scrollIntoView({block:"nearest"});
       });
     },setPageError);
+  }
+  function scroll(e:React.UIEvent<HTMLDivElement>){
+    const el=e.currentTarget;
+    if(!pageError && !error && query.trim()===searched && el.scrollTop>0 && el.scrollHeight-el.clientHeight-el.scrollTop<=2)loadMore();
   }
   useEffect(()=>{
     // Coalesce the development StrictMode mount/cleanup cycle before starting uv.
@@ -67,10 +73,6 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
   },[initial]);
   const canAnalyze=(urls:string[])=>modelAvailable && results?.allowExternalModel===true &&
     urls.every(url=>results.results.some(r=>r.url===url&&r.allowExternalModel!==false));
-  function analyze(urls:string[]){
-    if(!canAnalyze(urls)){read(urls);return;}
-    setPermitted(false);setReview(urls);
-  }
   const questionFor=(urls:string[])=>query.trim()||searched||results?.results.find(s=>s.url===urls[0])?.title||"校内资料";
   function read(urls:string[],preview=false,useModel=false) {
     if(!results || loading)return;
@@ -86,9 +88,18 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
       onPreview({kind:"local",source:{...s,kind:"campus-local",characters:0},preview:true});
     });
   }
+  function row(r:CampusResult["results"][number]){
+    const checked=selected.includes(r.url);
+    return <SelectableDocumentRow key={r.providerResultId}
+      checked={checked} disabled={loading||(!checked&&selected.length>=SOURCE_BATCH_LIMIT)}
+      onToggle={()=>setSelected(checked?selected.filter(v=>v!==r.url):[...selected,r.url])}
+      title={r.title} meta={r.author} date={r.publishedAt??"发布日期未知"}
+      onPreview={()=>read([r.url],true)} previewDisabled={loading}/>;
+  }
+  const parent=mobile?dialog:list;
   return <><Dialog open fullScreen={mobile} fullWidth maxWidth="sm" onClose={onClose} aria-labelledby="local-title">
     <DialogTitle id="local-title">校内资料</DialogTitle>
-    <DialogContent dividers>
+    <DialogContent dividers ref={setDialog} onScroll={mobile?scroll:undefined}>
       <Stack spacing={1.5} sx={{pt:1.5}}>
         <Box component="form" onSubmit={e=>{e.preventDefault();search(query);}}>
           <Stack direction="row" spacing={1} sx={{alignItems:"flex-start"}}>
@@ -111,35 +122,25 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
             {selected.length>0 && <Typography variant="caption" color="text.secondary">已选 {selected.length} / {SOURCE_BATCH_LIMIT}</Typography>}
           </Stack>
           {!results.results.length && <Typography variant="body2">校内快照中没有匹配项。可缩短关键词，或到学校官网核对。</Typography>}
-          {results.results.length>0 && <SelectableDocumentList maxHeight={mobile?"none":"min(48vh,420px)"}>
-            {results.results.map(r=>{
-              const checked=selected.includes(r.url);
-              return <SelectableDocumentRow
-                key={r.providerResultId}
-                checked={checked}
-                disabled={loading||(!checked&&selected.length>=SOURCE_BATCH_LIMIT)}
-                onToggle={()=>setSelected(checked?selected.filter(v=>v!==r.url):[...selected,r.url])}
-                title={r.title}
-                meta={r.author}
-                date={r.publishedAt??"发布日期未知"}
-                onPreview={()=>read([r.url],true)} previewDisabled={loading} previewLabel="原文"
-                actions={<Button size="small" color="inherit" className="row-secondary-action" disabled={loading}
-                  aria-label={"分析 "+r.title} onClick={()=>analyze([r.url])}>分析</Button>}
-              />;
-            })}
+          {results.results.length>0 && <Box ref={setList} className="selectable-list" onScroll={mobile?undefined:scroll}
+            sx={mobile?{}:{maxHeight:"min(48vh,420px)",overflowY:"auto",overscrollBehavior:"contain"}}>
+            {results.nextOffset || results.results.length>CAMPUS_PAGE_SIZE ?
+              parent && <Virtuoso customScrollParent={parent} data={results.results}
+                minOverscanItemCount={CAMPUS_PAGE_SIZE} computeItemKey={(_,r)=>r.providerResultId}
+                itemContent={(_,r)=>row(r)}/> : results.results.map(row)}
             {pageError && <Alert severity="warning">{pageError}</Alert>}
-            {results.nextOffset ? <Button fullWidth disabled={loading} onClick={e=>query.trim()!==searched?search(query):loadMore(e.currentTarget,e.detail===0)}>
+            {results.nextOffset ? <Button fullWidth disabled={loading} onClick={e=>query.trim()!==searched?search(query):loadMore(e.detail===0)}>
               {query.trim()!==searched?"搜索新关键词":pageError?"重试加载":"加载更多"}
             </Button> : results.results.length>CAMPUS_PAGE_SIZE && <Typography align="center" variant="body2" color="text.secondary" sx={{py:1}}>
               已显示全部 {results.results.length} 份资料
             </Typography>}
-          </SelectableDocumentList>}
+          </Box>}
         </>}
       </Stack>
     </DialogContent>
     <DialogActions>
       <Button color="inherit" onClick={onClose}>返回</Button>
-      {selected.length>0 && canAnalyze(selected) && <Button disabled={loading} onClick={()=>analyze(selected)}>模型分析</Button>}
+      {selected.length>0 && canAnalyze(selected) && <Button disabled={loading} onClick={()=>{setPermitted(false);setReview(selected);}}>模型分析</Button>}
       {selected.length>0 && <Button variant="contained" disabled={loading} onClick={()=>read(selected)}>对照原文（{selected.length}/{SOURCE_BATCH_LIMIT}）</Button>}
     </DialogActions>
   </Dialog>
