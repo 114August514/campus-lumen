@@ -151,9 +151,8 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
             <Button component="a" href={gated} target="_blank" rel="noreferrer noopener">访问原站</Button>}
           <Button onClick={close}>跳过此来源</Button>
         </Box>}
-        {!gated&&!results&&<Typography variant="body2" sx={{color:"text.secondary"}}>
-          {privateMode?"本机查询"+site.name+"，最多 3 条。不入库，关闭即清空。模型分析需另行确认。":
-            <>{links?"网址将交给 Vlab 匿名读取":source?.render?"匿名浏览器读取本页可见正文":"仅读取所选网页"}，不调用模型。{inTrial?"存入当前账号的服务器资料库，扣 1 次额度。":"保存到本机资料库。"}</>}
+        {privateMode&&!gated&&!results&&<Typography variant="body2" sx={{color:"text.secondary"}}>
+          本机查询{site.name}，最多 3 条。不入库，关闭即清空。模型分析需另行确认。
         </Typography>}
         {busy&&<><LinearProgress/><Typography role="status" variant="body2">正在读取…</Typography></>}
         {error&&<Alert severity="warning">{error}</Alert>}
@@ -184,6 +183,7 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
       </Stack>
     </DialogContent>
     <DialogActions>
+      {inTrial&&!privateMode&&!gated&&<Typography variant="caption" color="text.secondary" sx={{mr:"auto"}}>消耗 1 次额度</Typography>}
       <Button color="inherit" onClick={close}>{busy?"停止并关闭":"关闭"}</Button>
       {!gated&&(privateMode||!results)&&<Button variant="contained" disabled={busy||!valid} onClick={()=>void run()}>
         {privateMode?"授权本次查询":"保存并查看原文"}

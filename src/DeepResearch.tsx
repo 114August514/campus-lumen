@@ -193,7 +193,7 @@ export function DeepResearch({links,onAccess,requirements:w,initial,save,onReady
           </Typography>}
           <Stack spacing={0.75}>
             <Typography variant="caption" sx={{color:"text.secondary"}}>
-              {links?"网址交给 Vlab 匿名读取。":""}仅公开网页和题录，每份最多发给模型 16,000 字符。快照存入资料库。
+              仅公开网页和题录，每份最多发给模型 16,000 字符。快照存入资料库。
             </Typography>
             {state&&<Typography variant="caption" sx={{color:"text.secondary"}}>已发请求无法撤回，继续时可能重试。</Typography>}
           </Stack>
