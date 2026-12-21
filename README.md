@@ -42,6 +42,12 @@ Basic campus searches and local excerpts do not use the external budget.
 
 配置本机 Agent Reach 后，另可逐次授权查询个人渠道。结果只在当前窗口显示，不自动进入资料库、历史、研究或外部模型。[配置、渠道、试验范围与限制](docs/experiments/source-lookup.md)。
 
+## 工作流与引导追问
+
+「研究工作流」按当前账号、浏览器和项目保存方法、来源偏好、轮次和成果形式。可以直接写方法，或在已有成果底部选择「保存为工作流」。从成果提炼时仅在确认后发送编辑框中的示例，请先删除不需要的个人信息。复用会打开空白对话，不继承旧对话、结论或上一次的外发授权。确认研究前仍可调整计划。
+
+输入问题后选「明确需求」→「引导追问」。可逐轮回答、跳过或结束。核对摘要后点「使用本次需求」，确认输入框中的文字再发送。每次请求模型都消耗试用额度，直接输入问题仍可跳过追问。
+
 ## Continuing a research task
 
 Use the project selector in the rail to create a project, choose local

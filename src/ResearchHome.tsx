@@ -1,3 +1,4 @@
+import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
 import {inTrial} from "./session";
 import TravelExploreOutlined from "@mui/icons-material/TravelExploreOutlined";
 import { TaskRows } from "./ProjectDialog";
@@ -27,11 +28,12 @@ export function BrandMark({size=32}:{size?:number}) {
   return <img className="brand-mark" src="/campus-lumen-mark.svg" alt="" width={size} height={size}/>;
 }
 
-export type Navigation="workspace"|"lookup"|"library"|"files"|"saved"|"recent"|"help"|"settings";
+export type Navigation="workspace"|"methods"|"lookup"|"library"|"files"|"saved"|"recent"|"help"|"settings";
 const shortcuts=[
   {id:"lookup",text:"查找来源",icon:<TravelExploreOutlined/>},
   {id:"library",text:"资料库",icon:<LibraryBooksOutlined/>},
   {id:"files",text:"项目文件",icon:<InsertDriveFileOutlined/>},
+  {id:"methods",text:"研究工作流",icon:<AccountTreeOutlined/>},
   {id:"saved",text:"已保存",icon:<BookmarkBorderRounded/>},
   {id:"recent",text:"最近对话",icon:<HistoryRounded/>},
 ] as const;

@@ -1,3 +1,4 @@
+import {GuideRequest,type Guide} from "../workflows";
 import {channelRoutes, type ChannelAccess} from "./channels";
 import {localFileRoutes} from "./project-files";
 import { stream } from "hono/streaming";
@@ -62,6 +63,7 @@ export type AppDependencies = {
   opportunityAnalyzer?: OpportunityAnalyzer;
   localSources?: Pick<FileSourceStore, "list" | "get">;
   sourceAnalyzer?: SourceAnalyzer;
+  guide?:(input:GuideRequest,signal:AbortSignal)=>Promise<Guide>;
   intentAnalyzer?: (text: string, signal?: AbortSignal) => Promise<IntentProposalValue>;
 };
 
@@ -205,6 +207,14 @@ export function createApp(dependencies: AppDependencies = {}) {
       if (error instanceof InvalidOpportunityCursor) return context.json({error:"Invalid continuation"},400);
       return context.json({error:"Opportunity resolution failed"},502);
     }
+  });
+
+  app.post("/api/guide",async c=>{
+    if(!dependencies.guide)return c.json({error:"No model"},503);
+    const input=GuideRequest.safeParse(await c.req.json().catch(()=>null));
+    if(!input.success)return c.json({error:"Invalid question"},400);
+    try{return c.json(await dependencies.guide(input.data,c.req.raw.signal))}
+    catch{return c.json({error:"Guide unavailable"},502)}
   });
 
   app.post("/api/requirements/propose", async context => {

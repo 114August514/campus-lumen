@@ -1,3 +1,4 @@
+import {Workflow} from "./workflows";
 import {accountKey} from "./session";
 import { Investigation } from "./investigation";
 import { z } from "zod";
@@ -27,7 +28,7 @@ const saved=z.object({
   checkpoint:z.unknown().transform((value,ctx)=>{
     try{return restoreCheckpoint(value);}catch{ctx.addIssue({code:"custom",message:"Bad task data"});return z.NEVER;}
   }),
-  artifactId:z.uuid().optional(),draft:Brief.optional(),investigation:Investigation.optional(),
+  workflow:Workflow.optional(),artifactId:z.uuid().optional(),draft:Brief.optional(),investigation:Investigation.optional(),
 });
 export type Task=Omit<z.infer<typeof saved>,"checkpoint">&{checkpoint:WorkspaceCheckpoint};
 export const taskKey=(id:string)=>accountKey("campus-lumen.task.v1")+"."+id;

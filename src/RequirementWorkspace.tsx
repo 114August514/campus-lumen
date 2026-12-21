@@ -10,7 +10,7 @@ export {useRequirementWorkspace,type RequirementWorkspace} from "./useRequiremen
 const labels={hard:"必要条件",soft:"个人偏好",information:"想了解",unresolved:"待核实"};
 const groups=Object.keys(labels) as PropertyKind[];
 
-export function RequirementDetails({workspace:w,onSaved}:{workspace:RequirementWorkspace;onSaved?:()=>void}) {
+export function RequirementDetails({workspace:w,onSaved,onGuide}:{workspace:RequirementWorkspace;onGuide?:(context:string)=>void;onSaved?:()=>void}) {
   const mobile=useMediaQuery("(max-width:599px)");
   const draft=w.details;
   if (!draft) return null;
@@ -50,6 +50,7 @@ export function RequirementDetails({workspace:w,onSaved}:{workspace:RequirementW
     </DialogContent>
     <DialogActions>
       <Button color="inherit" onClick={()=>w.setDetails(null)}>取消</Button>
+      {onGuide&&<Button disabled={tooLong||w.loading} onClick={()=>onGuide(context)}>引导追问</Button>}
       <Button variant="outlined" color="inherit" disabled={tooLong} onClick={()=>save(false)}>保存修改</Button>
       <Button disabled={tooLong||!context.trim()||w.loading} variant="contained" onClick={()=>save(true)}>生成需求建议</Button>
     </DialogActions>

@@ -204,7 +204,8 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
   </Stack>;
 }
 
-export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
+export function BriefReader({brief,w,onOpen,onAdjust,onSearch,onMethod}:{
+  onMethod?:()=>void;
   onSearch:(query:string)=>void;
   brief:Brief;w:BriefWorkspace;onOpen:Open;onAdjust:()=>void;
 }) {
@@ -239,9 +240,10 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch}:{
     </>} panels={{
       sources:<Sources local={localOnly} sources={sources} selected={selected} onOpen={onOpen}
         toggle={n=>setSelected(old=>old.includes(n)?old.filter(i=>i!==n):[...old,n])}/>,
-      brief:<Reading brief={brief} sources={sources} update={w.update} onOpen={onOpen} wide={wide}
+      brief:<><Reading brief={brief} sources={sources} update={w.update} onOpen={onOpen} wide={wide}
         toggle={()=>{setPane("brief");setWide(!wide);}} locate={locate}
-        search={query=>{close();onSearch(query);}}/>,
+        search={query=>{close();onSearch(query);}}/>
+        {onMethod&&!wide&&<Button size="small" onClick={onMethod}>保存为工作流</Button>}</>,
       questions:localOnly?<Box sx={{pt:2,pb:4}}>
         <Button variant="outlined" color="inherit" onClick={()=>{close();onAdjust();}}>{brief.reading?.files?"继续查找项目文件":"继续检索校内资料"}</Button>
       </Box>:<BriefQuestions brief={brief} contexts={contexts} onQuote={locate}
