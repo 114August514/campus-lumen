@@ -8,14 +8,15 @@ import {Hono} from "hono";
 import {z} from "zod";
 import {existsSync} from "node:fs";
 import {join} from "node:path";
+import {homedir} from "node:os";
 import {fileURLToPath} from "node:url";
 import {capturePublicSource,createSourceVersionFromText,type FetchPage} from "../acquisition";
-import {directPages,personalAnalysis,personalLink,personalAction,closePersonal,personalResults,personalSites,type PersonalQuery} from "../channels";
+import {siteRequest,browserSite,type SiteRequest,directPages,personalAnalysis,personalLink,personalAction,closePersonal,personalResults,personalSites,type PersonalQuery} from "../channels";
 import {candidateSource} from "./comparison";
 import type {SourceStore} from "./source-store";
 
 type Reach=(request:PersonalQuery|z.infer<typeof personalLink>,signal:AbortSignal)=>Promise<unknown>;
-export type ChannelAccess={origin:string;reader?:PublicReader;reach?:Reach;closeSearch?:(id:string)=>void;fetchPage?:FetchPage;render?:(url:string,signal:AbortSignal)=>Promise<string>};
+export type ChannelAccess={origin:string;reader?:PublicReader;browser?:(request:SiteRequest,signal:AbortSignal)=>Promise<unknown>;reach?:Reach;closeSearch?:(id:string)=>void;fetchPage?:FetchPage;render?:(url:string,signal:AbortSignal)=>Promise<string>};
 
 async function render(url:string,signal:AbortSignal){
   const script=fileURLToPath(new URL("../../scripts/render-public.mjs",import.meta.url));
@@ -34,23 +35,33 @@ export function localChannels(home:string|undefined,origin:string|undefined):Cha
   const u=new URL(origin);
   if(origin!==u.origin||!["127.0.0.1","localhost","[::1]"].includes(u.hostname))return;
   const web={origin,...(process.env.CAMPUS_LUMEN_VLAB_READER==="1"?{reader:readViaVlab}:{}),...(process.env.CAMPUS_LUMEN_CHROMIUM?{render}:{})};
-  if(!home || !existsSync(join(home,".venv/bin/agent-reach")))return web;
-  const script=fileURLToPath(new URL("../../scripts/personal-query.py",import.meta.url));
-  const startWorker=()=>{
+  const reachHome=home&&existsSync(join(home,".venv/bin/agent-reach"))?home:undefined;
+  const chromium=process.env.CAMPUS_LUMEN_CHROMIUM;
+  const canOpen=chromium&&existsSync(chromium)&&(process.env.DISPLAY||process.env.WAYLAND_DISPLAY);
+  if(!reachHome&&!canOpen)return web;
+  const startWorker=(target?:string)=>{
+    const script=fileURLToPath(new URL(target?"../../scripts/site-browser.mjs":"../../scripts/personal-query.py",import.meta.url));
+    const home=target?homedir():reachHome!;
     // No model keys, inherited profile settings, user content in shell commands or stderr logs.
     const env:Record<string,string>={HOME:home,PATH:join(home,".venv/bin")+":"+join(home,".agent-reach/tools/npm-global/bin")+":/usr/local/bin:/usr/bin:/bin",
       UV_CACHE_DIR:join(home,"cache"),LANG:"C.UTF-8"};
     for(const key of ["DISPLAY","WAYLAND_DISPLAY","XDG_RUNTIME_DIR","DBUS_SESSION_BUS_ADDRESS","XAUTHORITY"]){
       if(process.env[key])env[key]=process.env[key]!;
     }
-    const proc=spawn("uv",["run","--offline","--no-project","--python",join(home,".venv/bin/python"),"python","-B",script],
+    if(target){
+      env.CAMPUS_LUMEN_CHROMIUM=chromium!;
+      env.LUMEN_SITE_DIR=join(home,".local/share/campus-lumen/sites");
+      env.PATH="/usr/bin:/bin";
+    }
+    const proc=spawn(target?"node":"uv",target?[script]:
+      ["run","--offline","--no-project","--python",join(home,".venv/bin/python"),"python","-B",script],
       {cwd:home,env,stdio:["pipe","pipe","ignore"]});
     const lines=createInterface({input:proc.stdout})[Symbol.asyncIterator]();
     proc.on("error",()=>proc.stdout.destroy());
     proc.stdin.on("error",()=>proc.kill());
-    return {proc,lines,busy:false,expiry:undefined as ReturnType<typeof setTimeout>|undefined};
+    return {target,proc,lines,busy:false,expiry:undefined as ReturnType<typeof setTimeout>|undefined};
   }
-  // Each dialog owns one short-lived adapter. Signed result URLs never leave Python.
+  // Each dialog owns one short-lived adapter. Chromium profiles stay local per origin.
   const workers=new Map<string,ReturnType<typeof startWorker>>();
   function closeSearch(id:string){
     const worker=workers.get(id);
@@ -59,12 +70,14 @@ export function localChannels(home:string|undefined,origin:string|undefined):Cha
     clearTimeout(worker.expiry);
     worker.proc.kill();
   }
-  return {...web,closeSearch,reach:async(request,signal)=>{
+  async function run(request:Parameters<Reach>[0]|SiteRequest,signal:AbortSignal){
     const id="session" in request?request.session:crypto.randomUUID();
-    if("action" in request && !workers.has(id))return {error:"EXPIRED"};
-    if(workers.get(id)?.busy)return {error:"BUSY"};
-    if("query" in request)closeSearch(id);
-    const worker=workers.get(id)??startWorker();
+    const target="url" in request && "action" in request?request.url:undefined;
+    const existing=workers.get(id);
+    if(existing?.busy)return {error:"BUSY"};
+    if("action" in request && request.action!=="open" && (!existing||existing.target!==target))return {error:"EXPIRED"};
+    if("query" in request||("action" in request&&request.action==="open"))closeSearch(id);
+    const worker=workers.get(id)??startWorker(target);
     workers.set(id,worker);
     worker.busy=true;
     clearTimeout(worker.expiry);
@@ -81,10 +94,11 @@ export function localChannels(home:string|undefined,origin:string|undefined):Cha
     finally{
       deadline.removeEventListener("abort",stop);
       worker.busy=false;
-      if("url" in request)stop();
+      if("url" in request&&!target)stop();
       else if(workers.get(id)===worker)worker.expiry=setTimeout(stop,600_000).unref();
     }
-  }};
+  }
+  return {...web,closeSearch,...(reachHome?{reach:run}:{}),...(canOpen?{browser:run}:{})};
 }
 
 const errors=["NEED_LOGIN","NEED_SETUP","TIMEOUT","RATE_LIMITED","PLATFORM_BLOCKED","NOT_FOUND","BUSY","EXPIRED"];
@@ -145,6 +159,24 @@ export function channelRoutes(access:ChannelAccess,store?:SourceStore,researcher
     for(const [id,review] of reviews)if(review.session===req.data.session)reviews.delete(id);
     return c.json({closed:true});
   });
+  app.post("/personal/site",async c=>{
+    const input=siteRequest.safeParse(await c.req.json().catch(()=>null));
+    if(!input.success||!access.browser||!["127.0.0.1","localhost","[::1]"].includes(new URL(access.origin).hostname))return c.json({error:"DENIED"},403);
+    const {session,url,action}=input.data;
+    try{
+      const value=await access.browser(input.data,c.req.raw.signal);
+      const error=z.object({error:z.enum(["DNS_CONFIRM","BLOCKED","LOGIN_PENDING","DIFFERENT_PAGE","CLOSED","EXPIRED","EMPTY","SELECT_TEXT","BUSY","UNAVAILABLE"])}).safeParse(value);
+      if(error.success)return c.json(error.data,409);
+      if(action!=="read"){
+        z.object({opened:z.literal(true)}).parse(value);
+        return c.json({opened:true});
+      }
+      const {title,excerpt,selected}=z.object({title:z.string(),excerpt:z.string().min(1),selected:z.boolean()}).parse(value);
+      const checkedAt=new Date().toISOString();
+      const reviewId=researcher?issueReview({digest:fingerprint(excerpt),checkedAt,session}):undefined;
+      return c.json({site:browserSite,checkedAt,items:[{title,excerpt,selected,reviewId,date:"",url}]});
+    }catch{return c.json({error:"UNAVAILABLE"},502);}
+  });
   app.post("/personal",async c=>{
     const req=z.union([personalAction,personalLink]).safeParse(await c.req.json().catch(()=>null));
     if(!req.success)return c.json({error:"INVALID"},400);
@@ -184,7 +216,7 @@ export function channelRoutes(access:ChannelAccess,store?:SourceStore,researcher
   });
   app.post("/personal/analyze",async c=>{
     const input=personalAnalysis.safeParse(await c.req.json().catch(()=>null));
-    if(!input.success||!access.reach||!researcher)return c.json({error:"DENIED"},403);
+    if(!input.success||(!access.reach&&!access.browser)||!researcher)return c.json({error:"DENIED"},403);
     const {reviewId,original,excerpt,question}=input.data;
     const review=reviews.get(reviewId);
     if(!review||review.digest!==fingerprint(original))return c.json({error:"INVALID_SCOPE"},403);

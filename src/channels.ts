@@ -11,7 +11,13 @@ export const directPages=[...staticPages,...renderedPages].map(url=>({
 }));
 export const personalSites=sites;
 const session={site:z.string().refine(id=>sites.some(s=>s.id===id)),session:z.uuid()};
-export const closePersonal=z.strictObject(session);
+export const browserSite="local-browser";
+export const closePersonal=z.strictObject({...session,site:z.union([session.site,z.literal(browserSite)])});
+export const siteRequest=z.strictObject({
+  session:z.uuid(),approved:z.literal(true),url:PublicLink,
+  action:z.enum(["open","read","return"]),secureDns:z.boolean().optional(),
+});
+export type SiteRequest=z.infer<typeof siteRequest>;
 const approved={...session,approved:z.literal(true)};
 export const personalQuery=z.strictObject({
   ...approved,
@@ -26,7 +32,7 @@ export const personalResults=z.object({
   items:z.array(z.object({
     title:z.string().min(1),date:z.string(),url:z.string().nullable(),itemId:z.uuid().optional(),
     reviewId:z.uuid().optional(),allowExternalModel:z.boolean().optional(),
-    summary:z.string().optional(),excerpt:z.string().optional(),error:z.string().optional(),
+    selected:z.boolean().optional(),summary:z.string().optional(),excerpt:z.string().optional(),error:z.string().optional(),
   })),
   more:z.enum(["page","expand","end","unsupported"]).optional(),
   checkedAt:z.iso.datetime(),site:z.string(),

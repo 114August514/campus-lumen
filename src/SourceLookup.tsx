@@ -1,9 +1,10 @@
+import {researchCatalog} from "./search/research-catalog";
 import {publicLink} from "./public-link";
 import {apiFetch,inTrial} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Alert,Autocomplete,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,Divider,
   FormControlLabel,LinearProgress,MenuItem,Stack,Tab,Tabs,TextField,Typography,useMediaQuery} from "@mui/material";
-import {directPages,PERSONAL_MODEL_LIMIT,personalResults,personalSiteFor,personalSites,type PersonalResults} from "./channels";
+import {browserSite,directPages,PERSONAL_MODEL_LIMIT,personalResults,personalSiteFor,personalSites,type PersonalResults} from "./channels";
 import type {SelectedSource} from "./SourceAnalysis";
 import {ReadingDraft} from "./research";
 import {CandidateSource} from "./comparison";
@@ -20,6 +21,16 @@ function message(code:string){
   }
 }
 
+// Group a separate view. Saved model recommendations use the original catalog indexes.
+const categoryOrder=[...new Set(researchCatalog.map(s=>s.category))];
+const catalogOptions=categoryOrder.flatMap(category=>researchCatalog.filter(s=>s.category===category));
+const siteKey="campus-lumen.personal-sites.v1";
+function savedSites():string[]{
+  try{
+    const data:unknown=JSON.parse(localStorage.getItem(siteKey)??"[]");
+    return Array.isArray(data)?data.filter(v=>typeof v==="string"&&publicLink(v)&&new URL(v).origin===v):[];
+  }catch{return [];}
+}
 const headers={"Content-Type":"application/json","X-Lumen-Intent":"reviewed"};
 
 function ranges(text:string){
@@ -43,15 +54,19 @@ function PersonalText({text}:{text:string}){
   </>;
 }
 
-export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
-  links:boolean;waiting:string|null;personal:boolean;render:boolean;onClose:()=>void;onOpen:(source:SelectedSource)=>void;
+export function SourceLookup({personal,browser,render,links,waiting,onClose,onOpen}:{
+  browser:boolean;links:boolean;waiting:string|null;personal:boolean;render:boolean;onClose:()=>void;onOpen:(source:SelectedSource)=>void;
 }){
   const mobile=useMediaQuery("(max-width:599px)");
   const [address,setAddress]=useState(waiting??"");
   const [gated,setGated]=useState(waiting);
   const [login,setLogin]=useState<"check"|"required"|"opened">("check");
   const [privateMode,setPrivate]=useState(false);
-  const [source,setSource]=useState<typeof directPages[number]|null>(null);
+  const [source,setSource]=useState<typeof researchCatalog[number]|null>(null);
+  const [custom,setCustom]=useState<string|null>(personal?null:browserSite);
+  const [saved,setSaved]=useState(savedSites);
+  const [windowState,setWindowState]=useState<"idle"|"dns"|"open"|"redirect">("idle");
+  const manual=privateMode&&custom!==null;
   const [site,setSite]=useState(personalSites[0]!);
   const [query,setQuery]=useState("");
   const session=useRef<{site:string;session:string}|null>(null);
@@ -76,15 +91,63 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
     return ()=>{window.removeEventListener("pagehide",dispose);dispose();};
   },[]);
   function clear(){
-    release();setGated(null);setLogin("check");setResults(undefined);setError("");setAnswers({});setReview(undefined);setQuestion("");setExcerpt("");setPermitted(false);
+    release();setWindowState("idle");setGated(null);setLogin("check");setResults(undefined);setError("");setAnswers({});setReview(undefined);setQuestion("");setExcerpt("");setPermitted(false);
   }
   function reset(){
-    clear();setAddress("");setQuery("");setSource(null);
+    clear();setCustom(personal?null:browserSite);setAddress("");setQuery("");setSource(null);
   }
   function close(){active.current?.abort();onClose()}
-  const url=source?.url??(links?publicLink(address):undefined);
+  const url=source?.url??publicLink(address);
+  const direct=directPages.find(p=>p.url===url);
+  const readable=links||(direct&&(!direct.render||render));
   const adapter=gated&&personal&&!new URL(gated).search?personalSiteFor(gated):undefined;
-  const valid=privateMode?query.trim().length>=2&&!query.trim().startsWith("-"):!!url;
+  const valid=privateMode?query.trim().length>=2&&!query.trim().startsWith("-"):!!url&&!!readable;
+  function saveSites(origins:string[]){
+    try{localStorage.setItem(siteKey,JSON.stringify(origins));setSaved(origins);}
+    catch{setError("浏览器未能保存网站地址。");}
+  }
+  function choosePlatform(id:string){
+    reset();
+    const entry=personalSites.find(s=>s.id===id);
+    if(entry){setSite(entry);setCustom(null);}
+    else {setCustom(id);setAddress(id===browserSite?"":id);}
+  }
+  function personalWebsite(target:string){
+    choosePlatform(browserSite);setAddress(target);setPrivate(true);
+  }
+  async function browse(action:"open"|"return"|"read"){
+    if(!manual||!browser||!url||busy)return;
+    if(action==="open"){release();session.current={site:browserSite,session:crypto.randomUUID()};}
+    if(!session.current)return;
+    const ctl=new AbortController();active.current=ctl;
+    setBusy(true);setError("");
+    try{
+      const r=await apiFetch("/api/channels/personal/site",{method:"POST",credentials:"omit",cache:"no-store",headers,
+        signal:ctl.signal,body:JSON.stringify({action,url,session:session.current.session,approved:true,secureDns:windowState==="dns"})});
+      const data=await r.json();
+      if(ctl.signal.aborted)return;
+      if(!r.ok){
+        if(data.error==="DNS_CONFIRM"){setWindowState("dns");return;}
+        if(data.error==="DIFFERENT_PAGE"){setWindowState("redirect");return;}
+        if(data.error==="LOGIN_PENDING"){setError("请先在网站完成登录或验证。");return;}
+        if(data.error==="SELECT_TEXT"){setError("请先在网站选中要读取的文字。");return;}
+        if(data.error==="EMPTY"){setError("页面还没有可读文字，请稍后重试。");return;}
+        release();setWindowState("idle");
+        setError(data.error==="BLOCKED"?"仅支持公开地址的 HTTPS 网站。":"窗口不可用，请检查网址后重新打开。");return;
+      }
+      if(action==="read"){
+        const output=personalResults.parse(data);
+        if(output.site!==browserSite||output.items.length!==1||output.items[0]?.url!==url)throw Error();
+        setResults(output);
+      }else{
+        setWindowState("open");
+        const origin=new URL(url).origin;
+        if(!saved.includes(origin))saveSites([...saved,origin]);
+        setCustom(origin);
+      }
+    }catch{if(!ctl.signal.aborted)setError("未能连接本机窗口，请稍后再试。");}
+    finally{if(!ctl.signal.aborted)setBusy(false);}
+  }
   async function resume(){
     if(!gated||!adapter||busy)return;
     const ctl=new AbortController();active.current=ctl;
@@ -170,48 +233,78 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
   }
   return <><Dialog open fullWidth fullScreen={mobile} maxWidth="sm" onClose={close} aria-labelledby="lookup-title">
     <DialogTitle id="lookup-title">查找来源</DialogTitle>
-    {personal&&<Tabs variant="fullWidth" value={Number(privateMode)} aria-label="来源范围"
+    {(personal||browser)&&<Tabs variant="fullWidth" value={Number(privateMode)} aria-label="来源范围"
       onChange={(_,i)=>{reset();setPrivate(i===1)}}>
       <Tab disabled={busy} label="公开资料"/><Tab disabled={busy} label="个人渠道"/>
     </Tabs>}
     <DialogContent dividers>
       <Stack spacing={2} sx={{pt:1}}>
-        {!privateMode?<Autocomplete freeSolo={links} inputValue={address}
+        {!privateMode?<Autocomplete freeSolo openOnFocus forcePopupIcon inputValue={address}
           onInputChange={(_,value,reason)=>{if(reason==="input"||reason==="clear"){clear();setAddress(value);setSource(null);}}}
-          options={directPages.filter(entry=>!entry.render||render)} disabled={busy} value={source}
+          options={catalogOptions} disabled={busy} value={source} groupBy={entry=>entry.category}
+          filterOptions={(options,{inputValue})=>{
+            const terms=inputValue.trim().toLowerCase().split(/\s+/);
+            return options.filter(entry=>{
+              const text=[entry.name,entry.category,new URL(entry.url).hostname,...entry.topics].join(" ").toLowerCase();
+              return terms.every(term=>text.includes(term));
+            });
+          }}
+          renderOption={({key,...props},entry)=><li key={key} {...props}><Box sx={{minWidth:0,overflowWrap:"anywhere"}}>
+            <Typography variant="body2">{entry.name}</Typography>
+            <Typography color="text.secondary" variant="caption">{new URL(entry.url).hostname}</Typography>
+          </Box></li>}
           getOptionKey={entry=>typeof entry==="string"?entry:entry.url} getOptionLabel={entry=>typeof entry==="string"?entry:entry.name}
           onChange={(_,entry)=>{clear();setSource(typeof entry==="string"?null:entry);setAddress(typeof entry==="string"?entry:entry?.name??"")}}
           noOptionsText="没有匹配的公开入口" clearText="清除" openText="查看入口" closeText="收起"
-          renderInput={params=><TextField {...params} label={links?"公开网址或站点名称":"可直接读取的网页"} size="small"
-            helperText={source?.url??(links&&address&&!url?"请输入不含登录信息的公开 HTTPS 网址，或选择推荐站点。":undefined)}/>}/>:<>
-          <TextField select size="small" label="平台" value={site.id} disabled={busy}
-            onChange={e=>{reset();setSite(personalSites.find(s=>s.id===e.target.value)!)}}>
-            {personalSites.map(s=><MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
+          renderInput={params=><TextField {...params} label="公开网址或站点名称" size="small"
+            helperText={url&&!readable?"此环境暂时无法读取该网址，可访问原站。":source?.url??(address.includes("://")&&!url?"请输入不含登录信息的公开 HTTPS 网址，或选择推荐站点。":undefined)}/>}/>:<>
+          <TextField select size="small" label="平台" value={custom??site.id} disabled={busy}
+            onChange={e=>choosePlatform(e.target.value)}>
+            {browser&&<MenuItem value={browserSite}>添加网站</MenuItem>}
+            {browser&&saved.map(origin=><MenuItem key={origin} value={origin}>{new URL(origin).hostname}</MenuItem>)}
+            {personal&&personalSites.map(s=><MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
           </TextField>
-          <TextField size="small" label="站内检索词" value={query} disabled={busy} autoComplete="off"
-            slotProps={{htmlInput:{maxLength:120}}} onChange={e=>{clear();setQuery(e.target.value)}}/>
+          {manual?<TextField size="small" label="网站网址" value={address} disabled={busy} autoComplete="off"
+            error={!!address&&!url} helperText={address&&!url?"请填写不含登录信息的 HTTPS 网址。":undefined}
+            onChange={e=>{
+              clear();setAddress(e.target.value);
+              const next=publicLink(e.target.value);
+              if(!next||new URL(next).origin!==custom)setCustom(browserSite);
+            }}/>:
+            <TextField size="small" label="站内检索词" value={query} disabled={busy} autoComplete="off"
+              slotProps={{htmlInput:{maxLength:120}}} onChange={e=>{clear();setQuery(e.target.value)}}/>}
+          {manual&&<Box>
+            <Typography variant="body2">{windowState==="dns"?"需要通过 Cloudflare DNS 解析网站和页面资源的域名。不会发送网页路径或登录信息。":
+              windowState==="redirect"?"当前页面与指定网址不同，未读取内容。登录后可返回目标页。":
+              windowState==="open"?"如需登录，请在新窗口中完成。可先选中文字，否则读取指定页面的可见正文。":
+              "仅保存网站域名。登录状态留在本机，读取内容不会自动入库或外发。"}</Typography>
+            {custom&&saved.includes(custom)&&<Button size="small" disabled={busy} onClick={()=>{
+              saveSites(saved.filter(v=>v!==custom));choosePlatform(browserSite);
+            }}>从列表移除</Button>}
+          </Box>}
         </>}
+        {!privateMode&&!gated&&url&&!readable&&<Button href={url} target="_blank" rel="noreferrer noopener">访问原站</Button>}
         {gated&&<Box>
-          <Typography variant="body2">{adapter?login==="check"?"此页需要账号，可授权本机工具读取这一页。":login==="required"?"请先登录该平台。":"登录后回到这里继续。":"此页需要登录，请到原站查看。"}</Typography>
-          {adapter?<Button disabled={busy} onClick={resume}>{login==="check"?"授权本机读取":login==="required"?"登录并继续":"我已登录，继续"}</Button>:
+          <Typography variant="body2">{adapter?login==="check"?"此页需要账号，可授权本机工具读取这一页。":login==="required"?"请先登录该平台。":"登录后回到这里继续。":browser?"此页需要登录，可在本机窗口打开。":"此页需要登录，请到原站查看。"}</Typography>
+          {adapter?<Button disabled={busy} onClick={resume}>{login==="check"?"授权本机读取":login==="required"?"登录并继续":"我已登录，继续"}</Button>:browser?<Button onClick={()=>personalWebsite(gated)}>登录并继续</Button>:
             <Button component="a" href={gated} target="_blank" rel="noreferrer noopener">访问原站</Button>}
           <Button onClick={close}>跳过此来源</Button>
         </Box>}
-        {privateMode&&!gated&&!results&&<Typography variant="body2" sx={{color:"text.secondary"}}>
+        {privateMode&&!manual&&!gated&&!results&&<Typography variant="body2" sx={{color:"text.secondary"}}>
           {site.detail?`先查看列表，点选后读取${site.detail}。发送给模型前会另行确认。`:"仅查询列表，详情请到原站查看。"}关闭后清空。
         </Typography>}
         {busy&&<><LinearProgress/><Typography role="status" variant="body2">正在读取…</Typography></>}
         {error&&<Alert severity="warning">{error}</Alert>}
         {results&&<Stack spacing={1.5} divider={<Divider/>}>
           <Typography variant="caption" sx={{color:"text.secondary"}} role="status">
-            {results.items.length?site.name+" · "+new Date(results.checkedAt).toLocaleString("zh-CN")+" 查询 · 线索待核实":"未取得可展示的结果。"}
+            {results.items.length?(manual&&url?new URL(url).hostname:site.name)+" · "+new Date(results.checkedAt).toLocaleString("zh-CN")+" 查询 · 线索待核实":"未取得可展示的结果。"}
           </Typography>
           {results.items.map((item,i)=>{
             const answer=item.reviewId?answers[item.reviewId]:undefined;
             return <Box key={item.itemId??i} sx={{overflowWrap:"anywhere"}}>
             <Typography variant="subtitle2">{item.title}</Typography>
             <Typography variant="caption" sx={{color:"text.secondary"}}>
-              {item.date||"发布时间未知"}{item.excerpt?" · "+site.detail:item.itemId?"":" · 仅列表"}
+              {manual?(item.selected?"所选文字":"页面正文"):item.date||"发布时间未知"}{manual?"":item.excerpt?" · "+site.detail:item.itemId?"":" · 仅列表"}
             </Typography>
             {item.summary&&!item.excerpt&&<Box component="details">
               <Typography component="summary" variant="body2">查看列表摘要</Typography>
@@ -221,7 +314,7 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
             {item.itemId&&!item.excerpt&&<Button size="small" disabled={busy} onClick={()=>run("read",item.itemId)}>
               读取{site.detail}
             </Button>}
-            {item.url&&<Button size="small" href={item.url} target="_blank" rel="noreferrer noopener">访问原站</Button>}
+            {item.url&&!manual&&<Button size="small" href={item.url} target="_blank" rel="noreferrer noopener">访问原站</Button>}
             {item.reviewId&&item.excerpt&&<Button size="small" disabled={busy} onClick={()=>{
               const parts=ranges(item.excerpt!);
               setReview({id:item.reviewId!,original:item.excerpt!,parts,part:0});setExcerpt(parts[0]!);setQuestion("");setPermitted(false);
@@ -234,16 +327,20 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
               {answer.unanswered.map((q,j)=><Typography variant="body2" key={j}>{q}</Typography>)}
             </Stack>}
           </Box>})}
-          {privateMode&&(results.more==="page"||results.more==="expand"?
+          {privateMode&&!manual&&(results.more==="page"||results.more==="expand"?
             <Button disabled={busy} onClick={()=>run("more")}>{results.more==="page"?"加载更多":"扩大检索范围"}</Button>:
             <Typography variant="caption" color="text.secondary">{results.more==="end"?"当前可读取的结果已显示。":"此平台暂不支持续查，可到原站继续查看。"}</Typography>)}
         </Stack>}
       </Stack>
     </DialogContent>
     <DialogActions>
-      {inTrial&&!privateMode&&!gated&&<Typography variant="caption" color="text.secondary" sx={{mr:"auto"}}>消耗 1 次额度</Typography>}
+      {inTrial&&!privateMode&&!gated&&readable&&<Typography variant="caption" color="text.secondary" sx={{mr:"auto"}}>消耗 1 次额度</Typography>}
       <Button color="inherit" onClick={close}>{busy?"停止并关闭":"关闭"}</Button>
-      {!gated&&(privateMode||!results)&&<Button variant="contained" disabled={busy||!valid} onClick={()=>void run()}>
+      {manual&&<Button variant="contained" disabled={busy||!url}
+        onClick={()=>browse(windowState==="open"?"read":windowState==="redirect"?"return":"open")}>
+        {windowState==="open"?"读取此页":windowState==="redirect"?"返回目标页":windowState==="dns"?"同意并打开":custom===browserSite?"添加并打开":"打开网站"}
+      </Button>}
+      {!manual&&!gated&&(privateMode||!results)&&<Button variant="contained" disabled={busy||!valid} onClick={()=>void run()}>
         {privateMode?"授权本次查询":"保存并查看原文"}
       </Button>}
     </DialogActions>

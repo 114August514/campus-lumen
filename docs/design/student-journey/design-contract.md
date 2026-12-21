@@ -244,6 +244,9 @@ verify an application deadline. No signed-in reference session or student trial 
 Use the existing Material dialog shell and list spacing. Keep the recipient, reading
 scope and save behavior beside the action. Keyboard and touch tests must verify
 no retrieval on opening, no stale personal result after closing and no clipping.
+Group the public directory by category in the existing autocomplete. Keep custom
+sites in the personal provider menu. Opening a local browser, reading one page
+and sending an excerpt for analysis each require a separate action.
 These are official walkthroughs and current local components, not signed-in Google captures.
 
 ## Integrated trial and reusable methods

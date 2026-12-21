@@ -40,7 +40,7 @@ Basic campus searches and local excerpts do not use the external budget.
 
 开启 Vlab 匿名读取后，「查找来源」和深度研究的首轮入口支持粘贴公开 HTTPS 网址。Exa 仍负责搜索。自填和检索发现的网页共用匿名读取路径，账号资料单独授权。
 
-配置本机 Agent Reach 后，另可逐次授权查询个人渠道。结果只在当前窗口显示。来源允许外发时，可单独确认分析所选摘录。[配置、渠道、试验范围与限制](docs/experiments/source-lookup.md)。
+本机「个人渠道」可使用 Agent Reach 逐次授权查询，也可在平台菜单选择「添加网站」，自行登录后读取指定页面。结果只在当前窗口显示。来源允许外发时，可单独确认分析所选摘录。[配置、渠道、试验范围与限制](docs/experiments/source-lookup.md)。
 
 ## 工作流与引导追问
 

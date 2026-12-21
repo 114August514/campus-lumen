@@ -823,7 +823,7 @@ test("restoring a saved checkpoint from Task A clears DeepResearch and brief sta
   await page.getByRole("button", { name: "开始研究" }).click();
   await expect(page.getByRole("heading", { name: "任务甲目标" })).toBeVisible();
   await page.getByRole("button", { name: "深度研究" }).click();
-  await page.getByRole("dialog", { name: "核对研究计划" }).getByRole("button", { name: "确认并开始研究" }).click();
+  await page.getByRole("dialog", { name: "确认调研方案" }).getByRole("button", { name: "确认并开始研究" }).click();
   await expect(page.getByText("任务甲首轮检索")).toBeVisible();
   await page.getByRole("button", { name: /^公开资料：/ }).click();
   const studyDialog = page.getByRole("dialog", { name: "问资料" });

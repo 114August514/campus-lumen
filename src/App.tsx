@@ -132,14 +132,14 @@ function Workspace({projects}: {projects:Projects}) {
   const [modelAvailable,setModelAvailable]=useState(false);
   const [campus,setCampus]=useState<string|null>(null);
   const [lookup,setLookup]=useState<boolean|string>(false);
-  const [access,setAccess]=useState({sources:false,personal:false,render:false,links:false});
+  const [access,setAccess]=useState({sources:false,personal:false,browser:false,render:false,links:false});
   const [canImport,setCanImport]=useState(false);
   const [fileQuery,setFileQuery]=useState<string|null>(null);
   useEffect(()=>{
     const ctl=new AbortController();
     void apiFetch("/api/health",{signal:ctl.signal}).then(r=>r.json()).then(data=>{
       if(ctl.signal.aborted)return;
-      setAccess({links:data.linkAvailable===true,sources:data.sourceAccess===true,personal:data.personalAccess===true,render:data.renderAvailable===true});
+      setAccess({browser:data.browserAccess===true,links:data.linkAvailable===true,sources:data.sourceAccess===true,personal:data.personalAccess===true,render:data.renderAvailable===true});
       setCampusAvailable(data.campusAvailable===true);
       setCanImport(data.fileImport===true);
       setModelAvailable(data.modelConfigured===true);
@@ -682,7 +682,7 @@ function Workspace({projects}: {projects:Projects}) {
       }} onSaved={()=>{setContextTab("requirements");setSourcesVisible(true);}}/>
       {editingProject && <ProjectDialog fresh={editingProject==="create"} projects={projects} requirements={requirements} onClose={()=>setEditingProject(null)}/>}
 
-      {lookup&&<SourceLookup links={access.links} waiting={typeof lookup==="string"?lookup:null} render={access.render} personal={access.personal} onClose={()=>setLookup(false)}
+      {lookup&&<SourceLookup browser={access.browser} links={access.links} waiting={typeof lookup==="string"?lookup:null} render={access.render} personal={access.personal} onClose={()=>setLookup(false)}
         onOpen={source=>{setLookup(false);setSelectedSource(source);void comparison.refresh()}}/>}
       {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery} modelAvailable={modelAvailable}
         onClose={()=>setFileQuery(null)} onPreview={setSelectedSource}
