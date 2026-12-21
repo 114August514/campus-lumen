@@ -47,7 +47,7 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
   const canSwitch=projects.items.length>1;
   const [anchor,setAnchor]=useState<HTMLElement|null>(null);
   const [switcher,setSwitcher]=useState<HTMLElement|null>(null);
-  const narrow=useMediaQuery("(max-width:499px)");
+  const narrow=useMediaQuery("(max-width:519px)");
   function closeMenu(){
     setSwitcher(null);
     setAnchor(null);
@@ -72,7 +72,7 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
       </ListItemButton>
       <Menu marginThreshold={12} anchorEl={anchor} open={!!anchor} onClose={closeMenu}
         anchorOrigin={{vertical:"bottom",horizontal:"left"}}
-        slotProps={{paper:{className:"project-menu"},list:{"aria-label":"项目"}}}>
+        slotProps={{paper:{className:"project-menu",sx:{width:anchor?.parentElement?.clientWidth}},list:{"aria-label":"项目"}}}>
         <MenuItem onMouseEnter={()=>setSwitcher(null)} onClick={()=>selectProject("create")}>新建项目</MenuItem>
         {canSwitch&&<MenuItem aria-haspopup="menu" aria-expanded={!!switcher}
           onPointerEnter={e=>{if(e.pointerType==="mouse"&&!narrow)setSwitcher(e.currentTarget);}}
@@ -86,7 +86,7 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
         onClose={()=>setSwitcher(null)} transitionDuration={100}
         anchorOrigin={narrow?{vertical:"bottom",horizontal:"left"}:{vertical:"top",horizontal:"right"}}
         sx={{pointerEvents:"none"}}
-        slotProps={{paper:{className:"project-menu project-choices",sx:{pointerEvents:"auto"}},
+        slotProps={{paper:{className:"project-menu project-choices",sx:{pointerEvents:"auto",width:narrow?anchor?.parentElement?.clientWidth:232}},
           list:{"aria-label":"切换项目",onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="ArrowLeft")setSwitcher(null);}}}}>
         {narrow&&<MenuItem onClick={()=>setSwitcher(null)}><ArrowBackRounded sx={{fontSize:16,mr:1}}/>返回</MenuItem>}
         {projects.items.map(item=><MenuItem key={item.id} aria-current={item.id===projects.current.id} onClick={()=>selectProject(item)}>

@@ -41,31 +41,30 @@ img.brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
 .rail-heading { height: 52px; flex: 0 0 52px; margin: 0 4px 10px; }
 .rail .project-name.MuiListItemButton-root {
   width: fit-content;
-  max-width: calc(100% - 8px);
+  max-width: 100%;
   min-height: 30px;
-  margin: 2px 4px 8px;
-  padding: 4px 8px;
+  margin: 2px 0 8px;
+  padding: 4px 8px 4px 12px;
   gap: 3px;
   border-radius: 6px;
 }
 .rail .project-name[aria-expanded="true"] { background-color: var(--surface-new); }
 .rail .project-name svg { font-size: 16px; }
 .project-menu.MuiPaper-root {
-  width: 176px;
   max-height: 65dvh;
   margin-top: 4px;
   border: 1px solid var(--rule);
   border-radius: 9px;
   box-shadow: 0 3px 12px rgb(16 32 60 / 10%);
 }
-.project-menu.project-choices { width: 232px; margin: -5px 0 0 4px; }
+.project-menu.project-choices { margin: -5px 0 0 4px; }
 .project-menu .MuiMenuItem-root {
   min-height: 34px;
   padding: 5px 10px;
   border-radius: 5px;
 }
 .project-menu .MuiMenuItem-root[aria-expanded="true"] { background-color: var(--surface-new); }
-@media (max-width: 499px) {
+@media (max-width: 519px) {
   .project-menu.project-choices { margin: 4px 0 0; }
 }
 @media (max-width: 599px), (pointer: coarse) {
