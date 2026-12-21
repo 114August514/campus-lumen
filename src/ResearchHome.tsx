@@ -63,13 +63,14 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
       </ListItemButton>
       <Menu anchorEl={anchor} open={!!anchor} onClose={()=>setAnchor(null)}
         anchorOrigin={{vertical:"bottom",horizontal:"left"}} slotProps={{paper:{sx:{width:anchor?.offsetWidth,maxHeight:"65dvh"}},list:{"aria-label":"项目"}}}>
+        <MenuItem onClick={()=>selectProject("create")}><ListItemIcon><AddRounded fontSize="small"/></ListItemIcon>新建项目</MenuItem>
+        <Divider/>
         {projects.items.map(item=><MenuItem key={item.id} selected={item.id===projects.current.id}
           aria-current={item.id===projects.current.id} onClick={()=>selectProject(item)}>
           <Typography variant="body2" sx={{flex:1,whiteSpace:"normal",overflowWrap:"anywhere"}}>{item.name}</Typography>
           {item.id===projects.current.id&&<CheckRounded sx={{fontSize:18,ml:1}}/>}
         </MenuItem>)}
         <Divider/>
-        <MenuItem onClick={()=>selectProject("create")}><ListItemIcon><AddRounded fontSize="small"/></ListItemIcon>新建项目</MenuItem>
         <MenuItem onClick={()=>selectProject("edit")}><ListItemIcon><SettingsOutlined fontSize="small"/></ListItemIcon>项目设置</MenuItem>
       </Menu>
       <ListItemButton className="rail-new" onClick={onNew}><ListItemIcon><AddRounded/></ListItemIcon>新建对话</ListItemButton>

@@ -284,4 +284,4 @@ matters. Omit pipeline narration, unconditional caveats and redundant acknowledg
 
 ### Project picker
 
-Use the existing Material anchored menu and [Notion’s workspace switcher](https://www.notion.com/help/create-delete-and-switch-workspaces) pattern. List projects first, mark the current one, and separate creation and settings from switching. Keep the existing sidebar position. A new project needs only a name and the browser history choice. Editing the current project must never switch it. Check Escape, long names, phone navigation and independent sharing choices.
+Use the existing Material anchored menu and [Notion’s workspace switcher](https://www.notion.com/help/create-delete-and-switch-workspaces) pattern. Place 新建项目 first, list projects with a check beside the current one, and keep 项目设置 at the bottom. Keep the existing sidebar position. A new project needs only a name and the browser history choice. Editing the current project must never switch it. Check Escape, long names, phone navigation and independent sharing choices.
