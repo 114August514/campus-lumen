@@ -1,3 +1,6 @@
+// Per-document model input budget. This does not bound local reading or storage.
+export const COMPARISON_TEXT_LIMIT = 16000;
+
 // One interactive reading/comparison batch. Catalog size and multi-round research are independent.
 export const SOURCE_BATCH_LIMIT = 4;
 

@@ -90,7 +90,7 @@ test("source review is editable on a phone and dispatches only the approved scop
   const box=page.getByRole("textbox",{name:"你的问题",exact:true});
   await box.fill("查找研究资料");await box.press("Enter");
   await page.getByRole("button",{name:"深度研究",exact:true}).click();
-  const panel=page.getByRole("dialog",{name:"核对研究计划"});
+  const panel=page.getByRole("dialog",{name:"确认调研方案"});
   await expect(panel.getByText(/4 个网页和 2 条题录/)).toBeVisible();
   const start=panel.getByRole("combobox",{name:/首轮优先阅读/});
   await expect(start).toHaveValue(/清华大学/);

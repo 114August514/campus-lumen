@@ -104,7 +104,7 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
         <Box component="form" onSubmit={e=>{e.preventDefault();search(query);}}>
           <Stack direction="row" spacing={1} sx={{alignItems:"flex-start"}}>
             <TextField size="small" fullWidth label="检索校内资料" autoFocus value={query} onChange={e=>setQuery(e.target.value)}
-              slotProps={{htmlInput:{maxLength:300}}} placeholder="转专业、缓考、大学生研究计划"
+              slotProps={{htmlInput:{maxLength:300}}}
               error={query.length>300} helperText={query.length>300?"请将检索词精简至 300 字以内。":undefined}/>
             <Button variant="contained" type="submit" disabled={loading||query.length>300}>搜索</Button>
           </Stack>

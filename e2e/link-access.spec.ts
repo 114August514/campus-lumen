@@ -1,3 +1,5 @@
+import {researchCatalog} from "../src/search/research-catalog";
+import {directPages} from "../src/channels";
 import {test,expect} from "@playwright/test";
 
 test("a user can skip a gated link or resume the same source after a personal login",async({page})=>{
@@ -62,4 +64,86 @@ test("a manually typed research starting point appears in the approved request a
   await expect(page.getByRole("button",{name:title})).toBeVisible();
   await expect(page.getByText(/需要账号/)).toHaveCount(0);
   expect(runs).toEqual([startUrl]);
+});
+
+test("public picker groups the full catalog and can submit an uncatalogued HTTPS link",async({page})=>{
+  const calls:string[]=[];
+  await page.route("**/api/health",r=>r.fulfill({json:{sourceAccess:true,linkAvailable:true}}));
+  await page.route("**/api/channels/public",r=>{
+    calls.push(r.request().postDataJSON().url);
+    return r.fulfill({status:502,json:{error:"BLOCKED"}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"查找来源"}).click();
+  const input=page.getByRole("combobox",{name:"公开网址或站点名称"});
+  await input.click();
+  const list=page.getByRole("listbox");
+  await expect(list.getByRole("option")).toHaveCount(researchCatalog.length);
+  for(const category of new Set(researchCatalog.map(s=>s.category))){
+    await expect(list.getByText(category,{exact:true})).toHaveCount(1);
+  }
+  const entry=researchCatalog.find(r=>r.name.includes("马普学会")&&!directPages.some(d=>d.url===r.url))!;
+  for(const keyword of [entry.name,new URL(entry.url).hostname,entry.topics[0]!]){
+    await input.fill(keyword);
+    await expect(list.getByText(entry.name,{exact:true})).toBeVisible();
+  }
+  await list.getByText(entry.name,{exact:true}).click();
+  expect(calls).toHaveLength(0);
+  const save=page.getByRole("button",{name:"保存并查看原文"});
+  await save.click();
+  await expect(page.getByText(/网页限制访问/)).toBeVisible();
+  await input.fill("https://example.org/guide");
+  await input.press("Tab");
+  await save.click();
+  await expect.poll(()=>calls).toEqual([entry.url,"https://example.org/guide"]);
+});
+
+test("a custom site opens privately, requires a separate read and retains only the origin",async({page})=>{
+  const url="https://campus.example.org/reading/article";
+  const posts:any[]=[];
+  await page.route("**/api/**",r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path==="/api/health")return r.fulfill({json:{sourceAccess:true,personalAccess:true,browserAccess:true}});
+    if(r.request().method()!=="POST")return r.abort();
+    const body=r.request().postDataJSON();posts.push({path,body});
+    if(path.endsWith("/close"))return r.fulfill({json:{closed:true}});
+    if(body.action==="open")return r.fulfill({json:{opened:true}});
+    if(posts.length===2)return r.fulfill({status:409,json:{error:"LOGIN_PENDING"}});
+    return r.fulfill({json:{site:"local-browser",checkedAt:new Date().toISOString(),items:[
+      {title:"个人页面",date:"",url,excerpt:"仅本人可见的合成资料",selected:true}
+    ]}});
+  });
+  await page.goto("/");
+  const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
+  async function menu(){
+    await click("查找来源");
+    await page.getByRole("tab",{name:"个人渠道"}).click();
+    await page.getByRole("combobox",{name:"平台"}).click();
+  }
+  await menu();
+  await page.getByRole("option",{name:"添加网站"}).click();
+  const field=page.getByLabel("网站网址");
+  await field.fill("https://127.0.0.1/");
+  await expect(page.getByRole("button",{name:"添加并打开"})).toBeDisabled();
+  await field.fill(url);
+  expect(posts).toHaveLength(0);
+  await click("添加并打开");
+  await expect(page.getByRole("button",{name:"读取此页"})).toBeVisible();
+  expect(posts).toHaveLength(1);
+  await click("读取此页");
+  await expect(page.getByText(/请先在网站完成登录/)).toBeVisible();
+  await click("读取此页");
+  await expect(page.getByText("仅本人可见的合成资料")).toBeVisible();
+  expect(posts.every(p=>p.path==="/api/channels/personal/site" && p.body.approved && p.body.url===url)).toBe(true);
+  await click("关闭");
+  await expect.poll(()=>posts.at(-1).path).toBe("/api/channels/personal/close");
+  const storage=await page.evaluate(()=>JSON.stringify(localStorage));
+  expect(storage).toContain("campus.example.org");
+  expect(storage).not.toContain("reading/article");
+  expect(storage).not.toContain("仅本人可见");
+  await menu();
+  await page.getByRole("option",{name:"campus.example.org"}).click();
+  await expect(field).toHaveValue(new URL(url).origin);
+  await click("从列表移除");
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain("campus.example.org");
 });
