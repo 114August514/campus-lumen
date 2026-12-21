@@ -21,6 +21,7 @@ export function fullContext({text,background,clarifications}:DetailDraft,informa
 }
 
 export function useRequirementWorkspace() {
+  const [direct,setDirect]=useState(false);
   const [text,setText]=useState("");
   const [proposal,setProposal]=useState<IntentProposal|null>(null);
   const [confirmed,setConfirmed]=useState<Requirement[]>([]);
@@ -36,12 +37,12 @@ export function useRequirementWorkspace() {
   useEffect(()=>()=>active.current?.abort(),[]);
   const profile=background??proposal?.background?.join("，")??"";
   const requested=information??proposal?.information??[];
-  const pending=proposal?.questions.filter(q=>!clarifications.some(a=>a.question===q))??[];
+  const pending=direct?[]:proposal?.questions.filter(q=>!clarifications.some(a=>a.question===q)).slice(0,1)??[];
   const context=fullContext({text,background:background??"",clarifications},information??[]);
 
   function cancel() {active.current?.abort();setLoading(false);}
   function reset() {
-    cancel();setText("");setProposal(null);setConfirmed([]);setError("");setBackground(undefined);
+    cancel();setDirect(false);setText("");setProposal(null);setConfirmed([]);setError("");setBackground(undefined);
     setInformation(undefined);setClarifications([]);setDetails(null);setEditing(null);setLegacyAnswers({});
   }
   function showDetails(initial?:string) {
@@ -50,11 +51,12 @@ export function useRequirementWorkspace() {
       ...clarifications,...extra,...pending.map(q=>({question:q,answer:legacyAnswers[proposal!.questions.indexOf(q)]??""})),
     ]});
   }
-  async function generate(input?:string,reviewedContext?:string) {
-    const parsed=IntentRequest.safeParse({text:reviewedContext??input??context});
+  async function generate(input?:string,reviewedContext?:string,skip=direct) {
+    const parsed=IntentRequest.safeParse({text:reviewedContext??input??context,...(skip?{direct:true}:{})});
     if (!parsed.success) {setError("请将问题和补充内容控制在 8,000 字以内。");return;}
     cancel();
     if (input!==undefined) setText(input);
+    setDirect(skip);
     const controller=new AbortController();
     active.current=controller;
     setLoading(true);setError("");
@@ -111,15 +113,15 @@ export function useRequirementWorkspace() {
     setEditing(null);return true;
   }
   function checkpoint():RequirementCheckpoint {
-    return {text,proposal,confirmed,manual:"",answers:legacyAnswers,background,information,clarifications};
+    return {text,direct,proposal,confirmed,manual:"",answers:legacyAnswers,background,information,clarifications};
   }
   function restore(value:RequirementCheckpoint) {
-    reset();setText(value.text);setProposal(value.proposal);setConfirmed(value.confirmed);
+    reset();setDirect(value.direct??false);setText(value.text);setProposal(value.proposal);setConfirmed(value.confirmed);
     setBackground(value.background);setInformation(value.information);setClarifications(value.clarifications??[]);
     setLegacyAnswers(value.answers);
     if (value.manual) setEditing({value:value.manual,kind:"hard"});
   }
-  return {checkpoint,restore,text,context,proposal,confirmed,loading,error,generate,cancel,reset,
+  return {checkpoint,restore,text,direct,context,proposal,confirmed,loading,error,generate,cancel,reset,
     profile,requested,clarifications,pending,details,showDetails,setDetails,applyDetails,
     editing,setEditing,discardProperty,storeProperty};
 }

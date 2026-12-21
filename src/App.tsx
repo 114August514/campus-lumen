@@ -293,17 +293,28 @@ function Workspace({projects}: {projects:Projects}) {
   useEffect(()=>{
     if((messages.length>1||researching) && !searchResults.length && !brief.open)taskActions.current?.scrollIntoView({block:"nearest"});
   },[messages.length,requirements.loading,researching]);
-  async function converse(goal:string,previous:Message[]) {
+  async function converse(goal:string,previous:Message[],skip=false,resume=false) {
     const now=Date.now();
     const turn:Message={id:now,role:"user",task:true,content:goal,conversational:true};
-    setComposer("");
-    setMessages([...previous,turn]);setContextTab("requirements");
+    if(!resume){
+      setComposer("");
+      setMessages([...previous,turn]);
+    }
+    setContextTab("requirements");
     const history=chatContext(previous,goal,{...project,useForChat:shareProfile},requirements.confirmed.filter(r=>r.importance!=="unresolved").map(r=>r.description),
       previous.length?requirements.text:"");
     const reviewed=workflow?JSON.stringify({latest:goal,workflow:instructions(workflow),rounds:workflow.rounds,
       format:workflow.format,context:history}):history;
-    const response=await requirements.generate(previous.length? [requirements.text,goal].filter(Boolean).join("\n").slice(-8000):goal,reviewed);
-    if(response?.reply)setMessages(old=>[...old,{id:now+1,role:"assistant",content:response.reply!,conversational:true}]);
+    const next=resume?requirements.text:previous.length?[requirements.text,goal].filter(Boolean).join("\n").slice(-8000):goal;
+    const direct=skip||requirements.direct;
+    const response=await requirements.generate(next,reviewed,direct);
+    if(response&&(response.reply||(!direct&&response.questions[0])))setMessages(old=>[...old,{id:now+1,role:"assistant",content:response.reply??"",conversational:true,
+      ...(!direct&&response.questions[0]?{clarification:response.questions[0]}:{})}]);
+  }
+  function directAnswer(){
+    setSourcesVisible(false);
+    const last=[...messages].reverse().find(m=>m.role==="user"&&m.conversational);
+    void converse(last?.content||requirements.context,messages,true,!!last);
   }
   const startInformationTask = (input?: string) => {
     const goal = (input ?? composer).trim();
@@ -500,7 +511,7 @@ function Workspace({projects}: {projects:Projects}) {
   const home=messages.length===0;
   const plan=requirements.proposal?.plan;
   const showPlan=messages.some(m=>m.task) && !researching && !searchResults.length && searchState!=="loading";
-  const workspace=<ContextPanel onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
+  const workspace=<ContextPanel onDirect={directAnswer} onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
     discovery={discovery}
@@ -556,7 +567,7 @@ function Workspace({projects}: {projects:Projects}) {
             ) : (
               <Box className="conversation-area">
                 <Stack spacing={2.2}>
-                  {messages.map((message) => (
+                  {messages.filter(m=>m.content||m!==messages.at(-1)).map((message) => (
                     <Stack key={message.id} direction="row" spacing={1.2} sx={{ justifyContent: message.role === "user" ? "flex-end" : "flex-start", alignItems: "flex-start" }}>
                       {message.role === "assistant" && <BrandMark />}
                       <Paper
@@ -568,6 +579,8 @@ function Workspace({projects}: {projects:Projects}) {
                             <Typography component="summary" variant="body2">查看原始问题</Typography>
                             <Typography sx={{mt:1}}>{message.content}</Typography>
                           </Box>:<Typography>{message.content}</Typography>}
+                        {message.clarification && messages.at(-1)!==message && message.clarification!==requirements.pending[0] &&
+                          <Typography>{message.clarification}</Typography>}
 
                       </Paper>
                     </Stack>
@@ -591,12 +604,12 @@ function Workspace({projects}: {projects:Projects}) {
                       {plan&&<Typography variant="body2" sx={{mt:0.5,color:"text.secondary"}}>{plan.approach}</Typography>}
                     </Box>)}
                   {requirements.error && <Alert severity="info">{requirements.error}</Alert>}
-                  {!!requirements.pending.length && (!showPanel || contextTab!=="requirements") &&
-                    <Stack direction="row" useFlexGap sx={{alignItems:"baseline",flexWrap:"wrap",gap:1}}>
-                      <Typography variant="body2" color="text.secondary">{requirements.pending[0]}</Typography>
-                      <Button size="small" sx={{minHeight:26,minWidth:0,px:0.75,py:0}} onClick={()=>requirements.showDetails()}>补充回答</Button>
-                    </Stack>}
                 </Stack>}
+                {!!requirements.pending.length&&!requirements.loading&&(!sourcesVisible||contextTab!=="requirements")&&
+                  <Stack direction="row" useFlexGap sx={{alignItems:"center",flexWrap:"wrap",gap:1}}>
+                    <Typography variant="body2">{requirements.pending[0]}</Typography>
+                    <Button size="small" onClick={directAnswer}>直接回答</Button>
+                  </Stack>}
                 <Stack className="task-options" direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
                   {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
                     key={restoreEpoch}
@@ -653,6 +666,7 @@ function Workspace({projects}: {projects:Projects}) {
         {workspace}
       </Drawer>}
       {guide!==null&&<GuidedQuestions context={guide}
+        direct={text=>{setGuide(null);setSourcesVisible(false);void converse(text,messages,true);}}
         close={()=>setGuide(null)} save={method=>setMethods({method})}
         apply={text=>{
           setGuide(null);requirements.setDetails(null);

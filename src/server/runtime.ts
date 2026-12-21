@@ -14,7 +14,6 @@ import { proposeOpportunities, type OpportunityAnalyzer } from "../ai/opportunit
 import { assessCandidate, type CandidateAnalyzer } from "../ai/comparison";
 import { proposeIntent } from "../ai/requirements";
 import { planSearchQueries } from "../ai/search-planning";
-import type { IntentProposal } from "../requirements";
 import type { SearchPlanner } from "./search-discovery";
 import { extractClaimProposals } from "../ai/extraction";
 import type { SourceAnalyzer } from "./source-analysis";
@@ -30,7 +29,7 @@ let candidateAnalyzer: CandidateAnalyzer | undefined;
 let opportunityAssessor: OpportunityAssessor | undefined;
 let opportunityAnalyzer: OpportunityAnalyzer | undefined;
 let sourceAnalyzer: SourceAnalyzer | undefined;
-let intentAnalyzer: ((text: string, signal?: AbortSignal) => Promise<IntentProposal>) | undefined;
+let intentAnalyzer: AppDependencies["intentAnalyzer"];
 let searchPlanner: SearchPlanner | undefined;
 if(model){
   researcher=(input,signal)=>readDocuments(model,input,signal);
@@ -42,7 +41,7 @@ if(model){
   candidateAnalyzer = (source, requirements, signal) => assessCandidate(model, source, requirements, signal);
   opportunityAssessor = (input,signal) => proposeScopedMatches(model,input,signal);
   opportunityAnalyzer = (source,signal) => proposeOpportunities(model,source,signal);
-  intentAnalyzer = (text, signal) => proposeIntent(model, text, signal);
+  intentAnalyzer = (text, signal, direct) => proposeIntent(model, text, signal, direct);
   if (process.env.CAMPUS_LUMEN_SEARCH_PLANNER === "1")
     searchPlanner = (input, signal) => planSearchQueries(model, input, signal);
   sourceAnalyzer = (source, subjectId, signal, confirmedRequirements) =>

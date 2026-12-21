@@ -1,9 +1,10 @@
+import {clarifyWhenNeeded} from "./guide";
 import {researchCatalog} from "../search/research-catalog";
 import {modelTaskSignal} from "./task-signal";
 import { generateText, Output, type LanguageModel } from "ai";
 import { groundIntentDraft, IntentRequest, type IntentProposal } from "../requirements";
 
-export async function proposeIntent(model: LanguageModel, text: string, signal?: AbortSignal): Promise<IntentProposal> {
+export async function proposeIntent(model: LanguageModel, text: string, signal?: AbortSignal, direct=false): Promise<IntentProposal> {
   const input = IntentRequest.parse({ text });
   const result = await generateText({
     model,
@@ -28,10 +29,13 @@ export async function proposeIntent(model: LanguageModel, text: string, signal?:
       "Keep goal a single short title about the subject, normally under 32 Chinese characters. background contains only the user's existing personal circumstances, never the current task, desired topic, future plan, or sought object. A topic, target period or scope that narrows the user's choices belongs in a selection suggestion. information contains only the facts the user explicitly asks to look up. Prefer the shortest meaningful verbatim noun phrase for each item. Each is an array of up to eight short verbatim excerpts from the input (under 200 characters each), or []. Neither is a selection criterion. Do not include contact details or identifiers.",
       "A request to report some fact is not a preference about its value. Only put genuine selection criteria in suggestions. State each in direct, brief user language preserving dates, exceptions and strength. Do not duplicate profile details, questions, or requests for information as preferences.",
       "Write a short and specific goal that restates the scope and expected output. For a lookup or explanation, do not force a comparison. Return empty suggestions if the user expressed no actual constraints.",
-      "Suggest only distinct criteria useful to this user (up to 12). Ask at most two concise clarifying questions if the answers would materially change what to research. Ask none if enough is known.",
+      "Suggest only distinct criteria useful to this user (up to 12).",
+      direct?"Answer now using available information. State important assumptions or missing evidence, without asking anything. Return questions: [].":clarifyWhenNeeded,
+      "Put any clarification only in questions, never in reply. If no clarification is needed, give a useful answer or a specific next step with the evidence needed.",
       "These are proposals only; never imply a requirement is confirmed. Do not search or call tools.",
     ].join("\n"),
     prompt: input.text,
   });
-  return groundIntentDraft(input.text,result.output);
+  const proposal=groundIntentDraft(input.text,result.output);
+  return {...proposal,questions:direct?[]:proposal.questions.slice(0,1)};
 }

@@ -13,9 +13,9 @@ const names={sources:"来源",requirements:"需求",comparison:"比较",artifact
 export type ContextTab=keyof typeof names;
 const tabs=Object.keys(names) as ContextTab[];
 
-export function ContextPanel({onInfo,onClose,onRead,onSelect,tab,onTabChange,searching,discovery,requirements,comparison,
+export function ContextPanel({onDirect,onInfo,onClose,onRead,onSelect,tab,onTabChange,searching,discovery,requirements,comparison,
   onRestoreWorkspace,brief,onSearchTask}:{
-  onInfo:()=>void;onClose:()=>void;onRead:(ids?:string[])=>void;onSelect:(source:SelectedSource)=>void;
+  onDirect:()=>void;onInfo:()=>void;onClose:()=>void;onRead:(ids?:string[])=>void;onSelect:(source:SelectedSource)=>void;
   tab:ContextTab;onTabChange:(tab:ContextTab)=>void;searching:boolean;discovery:DiscoveryCheckpoint;
   requirements:RequirementWorkspace;comparison:ComparisonWorkspace;brief:BriefWorkspace;
   onRestoreWorkspace:(saved:SavedCheckpoint)=>void;
@@ -43,6 +43,7 @@ export function ContextPanel({onInfo,onClose,onRead,onSelect,tab,onTabChange,sea
       {t===tab && t==="sources" && <LocalSources workspace={comparison} onRead={onRead} onSelect={onSelect} onSearch={onSearchTask}/>}
       {t===tab && t==="requirements" && <>
         <RequirementPanel workspace={requirements}/>
+        {!!requirements.pending.length&&<Button size="small" disabled={requirements.loading} onClick={onDirect}>直接回答</Button>}
         {!requirements.editing && requirements.text.trim().length>=2 && <Button fullWidth className="pane-action"
           variant="outlined" disabled={requirements.loading||searching} onClick={onSearchTask}>预览检索内容</Button>}
       </>}
