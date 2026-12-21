@@ -54,9 +54,10 @@ test("real SDK tool loop handles one remaining pass, keeps sources separate and 
     const model=createLanguageModel({baseURL:server.url.href+"v1",modelId:"test",apiKey:"fixture"});
     const run=investigator({model,store:{get:async id=>stored.get(id)??null,save:async c=>{stored.set(c.version.id,c);return {created:true};}},
       search:{name:"fixture",search:async req=>{
+        expect(req.objective).toBeUndefined();
         calls.push(req.query);
         return {provider:"fixture",requestId:"1",resolvedSearchType:null,searchTimeMs:1,costUsd:0,warnings:[],notices:[],
-          results:["https://www.xiaohongshu.com/explore/fixture",previous.source.url,next].map((url,i)=>({
+          results:["https://www.xiaohongshu.com/explore/fixture","https://qun.qq.com/example","https://www.bilibili.com./example",previous.source.url,next].map((url,i)=>({
             rank:i+1,providerResultId:String(i),url,author:null,providerScore:null,publishedAt:null,title:"公告",highlights:[],
           }))};
       }},content:{name:"fixture",getContents:async req=>{
@@ -74,4 +75,36 @@ test("real SDK tool loop handles one remaining pass, keeps sources separate and 
     expect(last?.kind).toBe("result");
     if(last?.kind==="result")expect(Brief.parse(last.result).reading!.answer.passages[0]!.references).toEqual(["1.1","2.1"]);
   }finally{server.stop(true);}
+});
+
+test("a reviewed starting point leaves room for discovery and the next pass can follow a returned lead",async()=>{
+  const snapshots=new Map<string,Capture>();
+  const start="https://nlp.ict.ac.cn/rczp/";
+  const [a,b,c]=["https://example.org/a","https://example.edu/b","https://example.net/c"] as const;
+  const batches:string[][]=[];
+  let step=0;
+  const server=Bun.serve({hostname:"127.0.0.1",port:0,fetch:async req=>{
+    const input=JSON.stringify(await req.json());
+    if(step)expect(input).toContain("example.edu");
+    const args={focus:"核实原文",gap:step?"其他机构":"",followId:step?1:null};
+    return Response.json({id:"test",object:"chat.completion",created:1,model:"test",
+      choices:[{index:0,finish_reason:"tool_calls",message:{role:"assistant",content:null,
+        tool_calls:[{type:"function",id:"pass"+(++step),function:{name:"searchAndRead",arguments:JSON.stringify(args)}}]}}]});
+  }});
+  try{
+    const run=investigator({model:createLanguageModel({baseURL:server.url.href+"v1",modelId:"test",apiKey:"fixture"}),
+      store:{get:async id=>snapshots.get(id)??null,save:async v=>{snapshots.set(v.version.id,v);return {created:true}}},
+      search:{name:"fixture",search:async req=>({
+        provider:"fixture",requestId:"1",resolvedSearchType:null,searchTimeMs:0,costUsd:0,warnings:[],notices:[],
+        results:(req.query==="搜索"?[start,a,b]:[a,c]).map((url,i)=>({rank:i+1,providerResultId:String(i),url,
+          author:null,providerScore:null,publishedAt:null,title:"资料",highlights:[]}))})},
+      content:{name:"fixture",getContents:async req=>{
+        batches.push(req.urls);
+        return {provider:"fixture",requestId:"2",unreturnedUrls:[],costUsd:0,
+          documents:req.urls.map(url=>({providerResultId:url,url,author:null,reportedPublishedAt:null,title:"资料",text:"原文",characterCount:2}))};
+      }},read:async()=>({passages:[{text:"结果",citations:[{document:"D1",quote:"原文"}]}],unanswered:[]})});
+    await run({plan:{goal:"查资料",startUrl:start,queries:["搜索","补查"],pages:2},completed:[],amendment:""},
+      async()=>{},new AbortController().signal);
+    expect(batches).toEqual([[start,a],[b,c]]);
+  }finally{server.stop(true)}
 });

@@ -88,7 +88,8 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
       <Divider/>
       {brief.investigation && <Box component="details">
         <Typography component="summary" variant="body2" sx={{color:"text.secondary"}}>查看检索与补查过程</Typography>
-        {brief.investigation.queries.map((q,i)=><Typography key={i} variant="body2" sx={{mt:1}}>第 {i+1} 轮　{q}</Typography>)}
+        {brief.investigation.startUrl&&<Typography variant="body2">指定起点　{brief.investigation.startUrl}</Typography>}
+        {brief.investigation.queries.map((q,i)=><Typography key={i} variant="body2" sx={{mt:1}}>第 {i+1} 轮 · {i===2&&brief.investigation?.literature?"Crossref 题录":"Exa"}　{q}</Typography>)}
         {brief.investigation.gaps.map((g,i)=><Typography key={i} variant="body2">补查原因　{g}</Typography>)}
       </Box>}
       {brief.openQuestions.map(q=><Alert key={q} severity="warning">{q}</Alert>)}

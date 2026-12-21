@@ -217,3 +217,18 @@ previews, and comparison headers were stretched by inline warning alerts.
     Chromium.
   - *Do not copy*: Colorful category pills, sparkle/AI icons, drop shadows,
     gradients or marketing slogans.
+
+## Research scope review
+
+A student can choose the starting point and the amount of reading before any retrieval.
+
+| Reference | Evidence | Keep | Adapt | Exclude |
+| --- | --- | --- | --- | --- |
+| [Gemini Deep Research](https://support.google.com/gemini/answer/15719111) | Observed in the official guide | Choose sources, edit plan, approve | One optional directory entry and visible query limits in the current dialog | Connected Google account services |
+| [Notebook source review](https://support.google.com/gemininotebook/answer/16215270) | Observed in the official guide | Review and deselect sources | Clear the suggestion or find a different public entry | Drive import and branding |
+| Existing Campus Lumen plan | Provided | Current Material UI dialog, compact selectors and pinned confirmation | Add a Crossref option with a metadata-only notice | Extra setup screens |
+
+Keep research navigation in the existing shell. Verify that long titles fit on phones,
+a selected entry is removable by keyboard, the budget changes before confirmation
+and finished queries are locked on resume. Reading a catalog page cannot by itself
+verify an application deadline. No signed-in reference session or student trial was used.

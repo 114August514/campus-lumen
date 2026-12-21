@@ -100,6 +100,24 @@
     {"category":"政策","name":"中国政府网 政策库","url":"https://www.gov.cn/zhengce/","origin":"新增","topics":["国家","政策文件"]},
     {"category":"政策","name":"国家法律法规数据库","url":"https://flk.npc.gov.cn/","origin":"新增","topics":["法律","法规"]},
     {"category":"政策","name":"学信网 学籍学历服务","url":"https://www.chsi.com.cn/","origin":"新增","topics":["学籍","学历","认证"]},
-    {"category":"政策","name":"国家自然科学基金委员会","url":"https://www.nsfc.gov.cn/","origin":"新增","topics":["科研","基金","资助"]}
+    {"category":"政策","name":"国家自然科学基金委员会","url":"https://www.nsfc.gov.cn/","origin":"新增","topics":["科研","基金","资助"]},
+    {"category":"科研","name":"清华大学 交互式人工智能课题组招募","url":"https://coai.cs.tsinghua.edu.cn/recruit","origin":"新增","topics":["人工智能","本科","对话系统"]},
+    {"category":"科研","name":"中科院计算所 自然语言处理课题组","url":"https://nlp.ict.ac.cn/rczp/","origin":"新增","topics":["自然语言处理","机器翻译","科研实习"]},
+    {"category":"科研","name":"西湖大学 机器智能实验室","url":"https://milab.westlake.edu.cn/contact.html","origin":"新增","topics":["人工智能","机器学习","导师"]},
+    {"category":"科研","name":"西安外国语大学 人工智能与语言认知神经科学重点实验室","url":"https://aicnl.xisu.edu.cn/","origin":"新增","topics":["心理学","语言学","认知科学","实习"]},
+    {"category":"科研","name":"中国科学院心理研究所","url":"https://psych.cas.cn/","origin":"新增","topics":["心理学","认知科学"]},
+    {"category":"科研","name":"中国人民大学 经济学院","url":"https://econ.ruc.edu.cn/","origin":"新增","topics":["经济学","发展经济学"]},
+    {"category":"科研","name":"南京大学 天文与空间科学学院","url":"https://astronomy.nju.edu.cn/","origin":"新增","topics":["天文学","天体物理"]},
+    {"category":"科研","name":"上海交通大学 生物医学工程学院","url":"https://bme.sjtu.edu.cn/","origin":"新增","topics":["生物医学","医工"]},
+    {"category":"科研","name":"国家基因组科学数据中心","url":"https://ngdc.cncb.ac.cn/","origin":"新增","topics":["生物信息学","基因组","数据集"]},
+    {"category":"科研","name":"清华大学 电子工程系","url":"https://www.ee.tsinghua.edu.cn/","origin":"新增","topics":["电子","通信","嵌入式"]},
+    {"category":"科研","name":"清华大学 材料学院","url":"https://www.mse.tsinghua.edu.cn/","origin":"新增","topics":["材料","能源"]},
+    {"category":"科研","name":"同济大学 建筑与城市规划学院","url":"https://caup.tongji.edu.cn/","origin":"新增","topics":["建筑学","城市规划","设计"]},
+    {"category":"文献","name":"Crossref 学术作品元数据","url":"https://www.crossref.org/","origin":"新增","topics":["跨学科","论文","作者"]},
+    {"category":"文献","name":"欧洲生物信息研究所","url":"https://www.ebi.ac.uk/","origin":"新增","topics":["生物信息学","数据集"]},
+    {"category":"文献","name":"国家青藏高原科学数据中心","url":"https://data.tpdc.ac.cn/","origin":"新增","topics":["地理","气候","中文","数据集"]},
+    {"category":"科研","name":"中国科学院合肥物质科学研究院","url":"https://www.hf.cas.cn/","origin":"新增","topics":["合肥","材料","能源","物理"]},
+    {"category":"科研","name":"复旦大学 生命科学学院","url":"https://life.fudan.edu.cn/","origin":"新增","topics":["生命科学","生物学","遗传"]},
+    {"category":"科研","name":"南京大学 环境学院","url":"https://hjxy.nju.edu.cn/","origin":"新增","topics":["环境","化学","生态学"]}
   ]
 }

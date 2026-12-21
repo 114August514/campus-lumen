@@ -1,3 +1,4 @@
+import {researchCatalog} from "./search/research-catalog";
 import { z } from "zod";
 import { Requirement } from "./domain";
 
@@ -9,6 +10,9 @@ const proposedImportance = z.enum(["hard", "soft", "unresolved"]);
 
 // Optional for existing saved tasks. The user reviews these before any external request.
 const researchPlan=z.object({
+  startUrl:z.string().url().optional(),
+  extraQuery:z.string().trim().min(2).max(300).optional(),
+  literature:z.boolean().optional(),
   verifyQuery:z.string().trim().min(2).max(300).optional(),
   publicQuery:z.string().trim().min(2).max(300),
   format:z.enum(["answer","digest","checklist","comparison"]),
@@ -21,7 +25,11 @@ const excerpts=z.array(z.string().trim().min(1).max(200)).max(8);
 const contextFields={reply:z.string().trim().min(1).max(1000).optional(),background:excerpts.optional(),information:excerpts.optional()};
 export const IntentDraft = z.object({
   ...contextFields,
-  plan:researchPlan.optional(),
+  plan:researchPlan.omit({startUrl:true}).extend({
+    sourceNumber:z.int().positive().optional().catch(undefined),
+    extraQuery:researchPlan.shape.extraQuery.catch(undefined),
+    literature:researchPlan.shape.literature.catch(undefined),
+  }).optional(),
   goal: z.string().trim().min(1).max(500),
   suggestions: z.array(z.object({
     description: z.string().trim().min(1).max(500),
@@ -78,6 +86,7 @@ function unescapedInputTexts(text: string): string[] {
 
 export function groundIntentDraft(text: string, value: unknown): IntentProposal {
   const draft = IntentDraft.parse(value);
+  const start=draft.plan?.sourceNumber?researchCatalog[draft.plan.sourceNumber-1]:undefined;
   const seen = new Set<string>();
   const sources = unescapedInputTexts(text);
   const contains = (fragment: string) => sources.some(src => src.includes(fragment));
@@ -87,7 +96,7 @@ export function groundIntentDraft(text: string, value: unknown): IntentProposal 
     ...(draft.information?{information:grounded(draft.information)}:{}),
     goal: draft.goal,
     ...(draft.reply?{reply:draft.reply}:{}),
-    ...(draft.plan ? { plan:draft.plan } : {}),
+    ...(draft.plan ? { plan:{...draft.plan,...(start?{startUrl:start.url}:{})} } : {}),
     suggestions: draft.suggestions.flatMap((item, index) => {
       if (seen.has(item.description)) return [];
       seen.add(item.description);

@@ -1,5 +1,6 @@
+import {catalogSource,researchCatalog} from "./search/research-catalog";
 import {useEffect,useRef,useState} from "react";
-import {Alert,Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,LinearProgress,MenuItem,
+import {Alert,Autocomplete,Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,LinearProgress,MenuItem,
   Stack,TextField,Typography,useMediaQuery} from "@mui/material";
 import {Investigation,ResearchUpdate,AuthorizedInvestigation} from "./investigation";
 import {briefSources,type Brief} from "./brief";
@@ -49,7 +50,8 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
   function review(){
     setDraft(state??{
       plan:{goal:[w.context,profile,...w.confirmed.filter(r=>r.importance!=="unresolved").map(r=>r.description)].filter(Boolean).join("\n"),
-        queries:[suggested?.publicQuery??"",suggested?.verifyQuery??""],pages:2},
+        queries:[suggested?.publicQuery??"",suggested?.verifyQuery??"",...(suggested?.extraQuery?[suggested.extraQuery]:[])],
+        startUrl:catalogSource(suggested?.startUrl)?.url,literature:!!(suggested?.extraQuery&&suggested.literature),pages:2},
       completed:[],amendment:"",
     });
   }
@@ -85,7 +87,16 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
     }finally{if(!controller.signal.aborted){setRunning(false);onBusy(false);}}
   }
   const valid=draft&&Investigation.safeParse(draft).success&&draft.plan.goal.trim().length+draft.amendment.trim().length<=3999;
-  const remaining=2-(draft?.completed.length??0);
+  const complete=draft?.completed.length??0;
+  const remaining=(draft?.plan.queries.length??0)-complete;
+  const papers=draft?.plan.literature && remaining>0 ? 1 : 0;
+  function setRounds(count:number){
+    if(!draft)return;
+    const queries=draft.plan.queries.slice(0,count);
+    if(queries.length<2 && count>=2)queries.push(suggested?.verifyQuery??"");
+    if(queries.length<3 && count===3)queries.push(suggested?.extraQuery??"");
+    setDraft({...draft,plan:{...draft.plan,queries,literature:count===3&&!!suggested?.literature}});
+  }
   const previous=state?.completed??[];
   return <>
     <Stack spacing={1.5} className="investigation" sx={{minWidth:0,flexBasis:state?"100%":"auto"}}>
@@ -96,13 +107,13 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
         </Stack>
         {running && <LinearProgress aria-label="深度研究进度"/>}
         {previous.map((r,i)=><Box key={i}>
-          <Typography variant="subtitle2">第 {i+1} 轮　{r.query}</Typography>
+          <Typography variant="subtitle2">第 {i+1} 轮 · {r.provider==="crossref"?"Crossref":"Exa"}　{r.query}</Typography>
           {r.gap && <Typography variant="body2" sx={{color:"text.secondary"}}>补查原因　{r.gap}</Typography>}
           {r.focus!==r.query && <Typography variant="body2">{r.focus}</Typography>}
           {r.pages.map(p=><Button key={p.versionId} size="small" onClick={()=>onPreview(p)}
             sx={{display:"block",maxWidth:"100%",textAlign:"left",overflowWrap:"anywhere"}}>{p.title}</Button>)}
-          {!r.pages.length&&<Typography variant="body2">本轮没有获得新的可读网页。</Typography>}
-          {r.skipped>0&&<Typography variant="caption">{r.skipped} 个网页未能获取。</Typography>}
+          {!r.pages.length&&<Typography variant="body2">本轮没有取得新资料。</Typography>}
+          {r.skipped>0&&<Typography variant="caption">{r.skipped} 条结果未纳入。</Typography>}
         </Box>)}
         {error && <Alert severity="warning">{error}</Alert>}
         <Stack direction="row" sx={{gap:1,flexWrap:"wrap"}}>
@@ -121,26 +132,51 @@ export function DeepResearch({requirements:w,initial,save,onReady,onPreview,onBu
             onChange={e=>setDraft({...draft,plan:{...draft.plan,goal:e.target.value}})}/>
           {state&&<TextField label="补充要求（发给模型）" multiline maxRows={4} size="small" value={draft.amendment}
             slotProps={{htmlInput:{maxLength:1000}}} onChange={e=>setDraft({...draft,amendment:e.target.value})}/>}
-          <Typography variant="body2">模型根据首轮资料找出缺口，再用第二条检索词补查。Exa 仅收到下列检索词和要读取的网址。</Typography>
+          <Autocomplete options={researchCatalog} size="small" disabled={complete>0}
+            value={catalogSource(draft.plan.startUrl)??null}
+            getOptionLabel={item=>item.name} getOptionKey={item=>item.url}
+            clearText="清除起点" openText="选择起点" closeText="关闭列表" noOptionsText="未找到入口，可直接搜索网页"
+            onChange={(_,entry)=>setDraft({...draft,plan:{...draft.plan,startUrl:entry?.url,pages:entry?2:draft.plan.pages}})}
+            renderInput={params=><TextField {...params} label="首轮优先阅读（可选）" placeholder="按学校、平台或机构名称查找"
+              helperText={draft.plan.startUrl?"起点占首轮两份中的一份 · "+draft.plan.startUrl:"不选时，从网页搜索结果开始。"}/>}/>
+          <Stack direction="row" spacing={1.5}>
+            <TextField fullWidth select label="检索轮次" size="small" value={draft.plan.queries.length}
+              disabled={complete===3} onChange={e=>setRounds(Number(e.target.value))}>
+              {[1,2,3].map(n=><MenuItem key={n} value={n} disabled={n<complete}>{n} 轮</MenuItem>)}
+            </TextField>
+            <TextField fullWidth select size="small" label="每轮最多读取" value={draft.plan.pages}
+              disabled={complete>0||!!draft.plan.startUrl}
+              onChange={e=>setDraft({...draft,plan:{...draft.plan,pages:Number(e.target.value)===1?1:2}})}>
+              <MenuItem value={1}>1 份</MenuItem><MenuItem value={2}>2 份</MenuItem>
+            </TextField>
+          </Stack>
+          {draft.plan.queries.length===3&&<TextField select size="small" label="第三轮来源" disabled={complete===3}
+            value={draft.plan.literature?"crossref":"exa"}
+            onChange={e=>setDraft({...draft,plan:{...draft.plan,literature:e.target.value==="crossref"}})}>
+            <MenuItem value="exa">继续搜索网页</MenuItem>
+            <MenuItem value="crossref">Crossref 论文题录</MenuItem>
+          </TextField>}
+          <Typography variant="body2">Exa 只接收网页检索词和读取的网址。可从搜索结果追读目录外的公开来源。</Typography>
           {draft.plan.queries.map((q,i)=><TextField key={i} size="small" multiline value={q} disabled={i<draft.completed.length}
-            label={(i===0?"首轮检索":"交叉核查")+(i<draft.completed.length?"（已完成）":"")}
+            label={(i===0?"首轮检索":i===1?"交叉核查":draft.plan.literature?"论文检索词（发给 Crossref）":"补充检索")+(i<draft.completed.length?"（已完成）":"")}
             slotProps={{htmlInput:{maxLength:300}}}
             onChange={e=>{const updated=structuredClone(draft);updated.plan.queries[i]=e.target.value;setDraft(updated);}}/>)}
-          {!state&&<TextField select size="small" label="每轮最多读取" value={draft.plan.pages}
-            onChange={e=>setDraft({...draft,plan:{...draft.plan,pages:Number(e.target.value)===1?1:2}})}>
-            <MenuItem value={1}>1 个网页</MenuItem><MenuItem value={2}>2 个网页</MenuItem>
-          </TextField>}
+          {draft.plan.literature&&<Typography variant="caption" sx={{color:"text.secondary"}}>
+            Crossref 只收到第三轮检索词，只查作者、题名等书目信息，不读全文。按主题查找可能返回不同论文。
+          </Typography>}
           <Stack spacing={0.75}>
-            <Typography variant="subtitle2">本次最多检索 {remaining} 次，读取 {remaining*draft.plan.pages} 个新网页，调用模型 {remaining+1} 次。</Typography>
             <Typography variant="caption" sx={{color:"text.secondary"}}>
-              只读取公开网页，每页最多发给模型 16,000 字符，快照保存在本机。不读取校内资料、项目文件或个人笔记。
+              每份公开资料最多发给模型 16,000 字符，快照保存在本机。不读取校内库、项目文件或个人笔记。
             </Typography>
             <Typography variant="caption" sx={{color:"text.secondary"}}>暂停无法撤回已发出的请求。继续时可能重试未完成的步骤。</Typography>
           </Stack>
-          {!valid && <Alert severity="info">请填写两个检索词（每条 2 至 300 字），目标与补充合计不超过 3,999 字。</Alert>}
+          {!valid && <Alert severity="info">请填写每轮检索词（每条 2 至 300 字），目标与补充合计不超过 3,999 字。</Alert>}
         </Stack>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{alignItems:"center"}}>
+        <Typography variant="body2" sx={{flex:{xs:"1 1 100%",sm:"1 1 260px"},color:"text.secondary"}} aria-live="polite">
+          最多检索 {remaining} 次，读取 {(remaining-papers)*draft.plan.pages} 个网页{papers?"和 "+draft.plan.pages+" 条题录":""}，调用模型 {remaining+1} 次。
+        </Typography>
         <Button color="inherit" onClick={()=>setDraft(undefined)}>返回</Button>
         <Button variant="contained" disabled={!valid} onClick={()=>void start(draft)}>{state?"确认并继续":"确认并开始研究"}</Button>
       </DialogActions>

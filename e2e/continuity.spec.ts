@@ -73,3 +73,37 @@ test("a stopped investigation retains finished work and requires confirmation be
   await expect(page.getByRole("button",{name:"调整并继续"})).toBeVisible();
   await expect(page.getByRole("button",{name:"第一份公告",exact:true})).toBeVisible();
 });
+
+test("source review is editable on a phone and dispatches only the approved scope",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const plan={approach:"核对材料",publicQuery:"第一轮检索",verifyQuery:"第二轮检索",format:"digest",
+    extraQuery:"文献检索",literature:true,startUrl:"https://coai.cs.tsinghua.edu.cn/recruit"};
+  await page.route("**/api/requirements/propose",r=>r.fulfill({json:{goal:"核对材料",plan,questions:[],suggestions:[]}}));
+  const runs:unknown[]=[];
+  await page.route("**/api/research/run",r=>{
+    runs.push(r.request().postDataJSON());
+    return r.fulfill({status:503,json:{error:"offline"}});
+  });
+  await page.goto("/");
+  const box=page.getByRole("textbox",{name:"你的问题",exact:true});
+  await box.fill("查找研究资料");await box.press("Enter");
+  await page.getByRole("button",{name:"深度研究",exact:true}).click();
+  const panel=page.getByRole("dialog",{name:"核对研究计划"});
+  await expect(panel.getByText(/4 个网页和 2 条题录/)).toBeVisible();
+  const start=panel.getByRole("combobox",{name:/首轮优先阅读/});
+  await expect(start).toHaveValue(/清华大学/);
+  await start.focus();await start.press("Control+a");await start.press("Backspace");await start.press("Tab");
+  await expect(start).toHaveValue("");
+  await panel.getByRole("combobox",{name:"检索轮次"}).click();
+  await page.getByRole("option",{name:"1 轮"}).click();
+  await expect(panel.getByRole("textbox",{name:/论文检索词/})).toHaveCount(0);
+  await panel.getByRole("combobox",{name:"每轮最多读取"}).click();
+  await page.getByRole("option",{name:"1 份"}).click();
+  await expect(panel.getByText(/1 个网页/)).toBeVisible();
+  expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  expect(runs).toHaveLength(0);
+  await panel.getByRole("button",{name:"确认并开始研究"}).click();
+  await expect.poll(()=>runs.length).toBe(1);
+  expect(runs[0]).toMatchObject({approved:true,plan:{pages:1,queries:["第一轮检索"],literature:false}});
+  expect(JSON.stringify(runs[0])).not.toContain("startUrl");
+});

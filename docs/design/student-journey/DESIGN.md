@@ -62,6 +62,10 @@ Use checkboxes for selection, normal links for original web pages and
 buttons for local actions. Keep native table semantics, sticky labels,
 expandable comparison, status text and accessible horizontal scrolling.
 
+Review research scope in the existing dialog. Keep optional directory selection
+clearable, show only active rounds, and place the exact outgoing limits directly
+above confirmation. Distinguish a paper record from full-text evidence.
+
 ## 7. Motion & Interaction
 
 Use a visible focus ring and respect reduced motion. Keep focus in modal
