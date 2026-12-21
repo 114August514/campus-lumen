@@ -98,6 +98,10 @@ Use short Chinese labels that tell students what will happen. Name the
 source, scope, evidence and missing facts at the point of use. Hide
 implementation detail behind an explicit disclosure.
 
+For general-purpose features, describe the action, what the feature can do,
+and any consequences that affect the user's decision. Leave the purpose,
+domain and intent to the user. Keep internal category labels out of helper text.
+
 ## 9. Anti-patterns
 
 No slogan above the question, duplicated title, fictional account, sample

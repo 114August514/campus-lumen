@@ -135,8 +135,7 @@ export function SourceLookup({personal,render,links,waiting,onClose,onOpen}:{
           renderInput={params=><TextField {...params} label={links?"公开网址或站点名称":"可直接读取的网页"} size="small"
             helperText={source?.url??(links&&address&&!url?"请输入不含登录信息的公开 HTTPS 网址，或选择推荐站点。":undefined)}/>}/>:<>
           <TextField select size="small" label="平台" value={site.id} disabled={busy}
-            onChange={e=>{reset();setSite(personalSites.find(s=>s.id===e.target.value)!)}}
-            helperText={site.topic}>
+            onChange={e=>{reset();setSite(personalSites.find(s=>s.id===e.target.value)!)}}>
             {personalSites.map(s=><MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>)}
           </TextField>
           <TextField size="small" label="站内检索词" value={query} disabled={busy} autoComplete="off"
