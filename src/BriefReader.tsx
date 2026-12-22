@@ -123,7 +123,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
           onChange={()=>update({completed:brief.completed.includes(i)?brief.completed.filter(x=>x!==i):[...brief.completed,i]})}/>}
         {format==="digest" && !brief.investigation && <Typography color="primary.main" sx={{minWidth:20,fontWeight:600}}>{i+1}.</Typography>}
         <Typography component="div" sx={{whiteSpace:"pre-wrap",lineHeight:1.85,fontSize:"1rem",minWidth:0}}>
-          {p.kind==="recommendation"&&<Typography component="span" color="primary" sx={{fontWeight:600}}>建议　</Typography>}
+          {p.kind==="recommendation"&&<Typography component="span" color="primary" sx={{fontWeight:600}}>下一步　</Typography>}
           {p.kind==="conclusion"?<strong>{p.text}</strong>:p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={locate}/>
         </Typography>
       </Stack>)}

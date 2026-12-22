@@ -43,7 +43,7 @@ export function briefMarkdown(brief:Brief) {
     if(brief.investigation)lines.push("## 综合结论","");
     for (const [i,p] of answer.passages.entries()) {
       const prefix=format==="checklist"?"- ["+(brief.completed.includes(i)?"x":" ")+"] ":format==="digest"?"- ":"";
-      lines.push(prefix+(p.kind==="recommendation"?"**建议**　":"")+plain(p.text)+" "+p.references.map(id=>"["+id+"]").join(" "),"");
+      lines.push(prefix+(p.kind==="recommendation"?"**下一步**　":"")+plain(p.text)+" "+p.references.map(id=>"["+id+"]").join(" "),"");
     }
     if (brief.openQuestions.length || answer.unanswered.length) {
       lines.push("## 还需核实","",...[...brief.openQuestions,...answer.unanswered].map(q=>"- "+plain(q)),"");

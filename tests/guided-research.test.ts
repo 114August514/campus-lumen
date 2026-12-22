@@ -62,6 +62,6 @@ test("six sources survive quote mapping, save, reload and Markdown export in an 
   saveBrief(brief,memory);
   const markdown=briefMarkdown(loadBriefs(memory)[0]!);
   expect(markdown).toContain("[6.1]");
-  expect(markdown).toContain("**建议**　证据1 [2.1]");
+  expect(markdown).toContain("**下一步**　证据1 [2.1]");
   expect(markdown).toContain("Crossref 题录");
 });
