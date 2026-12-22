@@ -7,7 +7,7 @@ or introduce a second provider abstraction.
 
 ## Deploy
 
-The supplied Compose file pins the tested Stable image (v0.1.6157). Create
+Use the pinned image in the [Compose file](../../compose.magpie.yaml). Create
 a private environment file outside Git with a randomly generated
 `MAGPIE_WEB_KEY` (at least 16 characters), then run:
 
@@ -29,7 +29,7 @@ The community adapter is not an official public Qoder inference API.
 Do not assume personal subscription entitlements cover shared deployments.
 
 Create a dedicated client gateway key in Magpie and set the untracked
-Campus Lumen environment (see .env.example). Fetch /v1/models after sign-in
+Campus Lumen environment (see the [configuration example](../../.env.example)). Fetch /v1/models after sign-in
 and use the returned provider/model ID, not a guessed display name.
 For Qoder CN, the initial catalog contained stale tier names and requests
 failed with HTTP 400 until the provider model list was refreshed.
@@ -55,7 +55,7 @@ bun run experiment:model-runtime
 
 ## Rollback
 
-The previously verified local bridge and VLab remain available as separate
-endpoints. Restore the authorized credential and matching model ID for that
+The local bridge and VLab were tested as separate endpoints. Verify the
+chosen endpoint before switching. Restore the authorized credential and matching model ID for that
 endpoint as well as the URL. Magpie client keys cannot authenticate a
 different provider. See [local Qoder gateway](local-qoder-gateway.md).

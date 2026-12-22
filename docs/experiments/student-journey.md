@@ -8,7 +8,7 @@ configured model and Exa. No account login or private record was used.
 
 ## Reproduction
 
-Start the local API and web client described in the README. Set a fresh
+Start the [local API and web client](../operations/development.md). Set a fresh
 ignored source store and use an isolated browser origin. Enter a goal,
 confirm suggested criteria, add clarification and edit the local eligibility
 condition. Inspect the outgoing search and approve it only if appropriate.
@@ -45,8 +45,7 @@ is inferred for those operations. Separate loopback testing returned a
 - [Westlake](https://en.westlake.edu.cn/admissions/summer_sessions/summer_graduate_research_internship/), version prefix 9b282c01c617.
 
 The first brief made the comparison inspectable, but repeated checklist
-items and placed synthesis behind a follow-up. The next step is an
-authorized, evidence-grounded decision summary and targeted gap searches.
+items and placed synthesis behind a follow-up. This check motivated a cited decision summary and targeted gap searches.
 The official pages may change. A matching title cannot substitute for
 the recorded version.
 
@@ -57,7 +56,7 @@ examples were opportunity searches. Submitting an open question first led to
 a condition editor. A saveable result depended on a prior comparison. The
 workbench now accepts a question and selected public documents directly.
 The comparison and scoped opportunity paths remain available. The product
-definition in CONTEXT.md applies across all of them.
+definition in [CONTEXT.md](../../CONTEXT.md) applies across all of them.
 
 An operator used an isolated Chromium profile on the local build, saved
 public snapshots and the configured model. Public web discovery was not
@@ -84,3 +83,18 @@ semantic accuracy, discovery recall, speed distributions or unassisted
 student benefit. Reproduction requires the public versions, which are kept
 outside Git. The authenticated university portal and private sources were
 not used.
+
+## Browser evidence for #42
+
+An isolated, data-free Morphic geometry check measured 256/288 px rails
+and 768/358 px question surfaces on desktop and phone. The first adapted
+pass exposed wrapping toolbar labels at 320 px. Hiding nonessential icons
+at the smallest width kept the text. The integrated home, picker and
+reader then used the real local library and live model on the public
+library page. A reading request and follow-up, quote check, save and
+reopen succeeded. No student participant was involved.
+
+Saved public opportunity results were separately restored in an isolated
+profile with outgoing POSTs intercepted. The original selection, review,
+comparison and exact citation were inspected in desktop and phone layouts.
+That is a replay of saved results, not another external discovery run.

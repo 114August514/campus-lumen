@@ -18,6 +18,8 @@ Campus Lumen is a general-purpose intelligent information and decision-support w
 
 ## Product invariants
 
+These principles describe the intended product. For available actions and deployment-specific limits, see the [user guide](docs/guide.md) and [trial operations](docs/operations/trial.md).
+
 - Acquisition is separable but first-class: public supply, on-demand search, authorized local reading, user import.
 - User-authored and AI-inferred information remain distinct; conflicting facts and temporal ambiguity are not collapsed into a score.
 - Default adaptive filtering exposes reasons, unknowns and exclusions; summaries are readable and important conclusions cite evidence.

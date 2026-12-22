@@ -1,5 +1,7 @@
 # Phase 0 — model runtime and Agent harness experiment
 
+For the current setup, see [local development](../operations/development.md) and the [Magpie gateway](../operations/magpie-gateway.md). The endpoints and model results below describe the recorded experiment.
+
 ## Decision under evaluation
 
 Use the Vercel AI SDK as the application-facing TypeScript model interface. Use its OpenAI-compatible provider for gateways such as VLab Qoder, Zod-validated JSON/tool inputs, and controlled multi-step tool execution. This reuses provider and orchestration code; Campus Lumen retains its own domain policies, access checks, task state and evidence model.
@@ -12,16 +14,11 @@ Use OMP as the developer coding harness when it helps. OMP is not the Campus Lum
 - For Campus Lumen's existing `LanguageModel` interface, use the VLab OpenAI-compatible gateway and select a model ID exposed by that gateway. The local development machine has verified `/v1/models` and `/v1/chat/completions` with `Qwen3.8-Flash`; the existing model-runtime smoke test also passed against it.
 - Keep the Agent SDK as a separate future integration option only if a product workflow explicitly needs Qoder's full Agent Harness. Do not embed the coding-agent runtime merely to access a model that is already reachable through VLab.
 - Exa is a search/content provider, not a model provider. Exa MCP is configured for Qoder CLI's public-web search and fetch tools; Campus Lumen's direct `exa-js` adapter remains a separate integration requiring `EXA_API_KEY`.
-- The local Exa direct API credential was subsequently configured in the git-ignored `.env`; the real search smoke test completed four scenarios (eight results each), and the content smoke test returned four non-empty documents. The paired six-scenario Qwen3.8-Flash + Exa run is recorded in `docs/experiments/search-planning-benchmark.md`.
+- The [paired search benchmark](search-planning-benchmark.md) records subsequent live Exa search and content probes.
 
 ## Local configuration
 
-The endpoint and credentials are supplied only through environment variables:
-
-- `CAMPUS_LUMEN_LLM_BASE_URL`
-- `CAMPUS_LUMEN_LLM_API_KEY`
-- `CAMPUS_LUMEN_LLM_MODEL`
-- `CAMPUS_LUMEN_LLM_STRUCTURED_OUTPUTS` (defaults to false; enable only after provider-specific verification)
+The experiment used [the server model configuration](../../src/ai/provider.ts). Enable structured output only after provider-specific verification.
 
 Example SSH tunnel for an operator who already has a configured host alias:
 
@@ -60,7 +57,7 @@ This is not a final model-quality ranking. Fixtures are synthetic; quote-fragmen
 
 ### Network path and direct-access finding
 
-Campus Lumen already calls a loopback endpoint (`127.0.0.1:18963/v1`) and the SSH local forward carries traffic to the VLab gateway (`127.0.0.1:8963` on VLab). A direct HTTP request to `vlab.ustc.edu.cn:8963` from the workstation had a reachable TCP socket but the HTTP peer closed the connection; the same authenticated `/v1/models` request through the SSH forward returned HTTP 200. Therefore:
+This run used a loopback endpoint (`127.0.0.1:18963/v1`) and the SSH local forward carries traffic to the VLab gateway (`127.0.0.1:8963` on VLab). A direct HTTP request to `vlab.ustc.edu.cn:8963` from the workstation had a reachable TCP socket but the HTTP peer closed the connection; the same authenticated `/v1/models` request through the SSH forward returned HTTP 200. Therefore:
 
 - Keep the existing SSH forward as the confirmed transport for this VLab endpoint.
 - Do not add a second local HTTP reverse proxy in front of the loopback endpoint; it would add a hop without removing VLab.

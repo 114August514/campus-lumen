@@ -1,6 +1,6 @@
 # 0006 — Retrieve full text only for selected sources
 
-Status: accepted for the Phase 1 selected-source acquisition slice; live API validation pending.
+Status: accepted for the Phase 1 selected-source acquisition slice; live validation was pending at decision time.
 
 ## Context
 
@@ -16,9 +16,9 @@ Search highlights are useful for discovery but are not sufficient for claim extr
 - Do not treat provider-reported publication dates as verified facts. Do not treat retrieved text as an Evidence record until it is versioned and exact offsets are checked.
 - Keep search and content retrieval separate so the system does not fetch every candidate.
 
-## Limitations
+## Limitations at decision time
 
-No local `EXA_API_KEY` is configured. The adapter is validated with deterministic mocks only; live crawl behavior, extraction quality, cost and availability remain unverified. The content provider returns extracted text, not original HTML or a complete archival snapshot.
+The first checks used deterministic fixtures. The provider returns extracted text, which may omit parts of the original page. See the [subsequent live probes](../experiments/search-planning-benchmark.md) for measured coverage.
 
 ## Phase 1 integration
 
@@ -32,5 +32,4 @@ No local `EXA_API_KEY` is configured. The adapter is validated with deterministi
   nothing is fetched merely because search results are displayed.
 - Tests cover URL bounds, duplicate rejection, provider omissions/failures,
   persistence, partial extraction failures and concurrency limits.
-- This remains a local-only flow. No live Exa key is configured; the provider
-  and model adapters have deterministic mock/protocol coverage only.
+- This decision initially covered the local flow. The [trial service](../operations/trial.md) has a separate authentication and quota boundary.

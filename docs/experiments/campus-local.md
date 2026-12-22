@@ -4,23 +4,11 @@
 [USTC-Know V2](https://github.com/114August514/ustc-know/tree/2f7b19e0c53a8a56716be81ec7185e8718fb0044)
 分别维护。后者的 main 已合入 rewrite/v2，本轮没有修改它的代码或数据。
 
-## 体验方式
+[使用与核对原文](../guide.md#找到可核对的资料) · [本机接入与授权](../operations/development.md#校内资料与项目文件)
 
-在首页输入“转专业”，点「校内资料」。标题打开对应版本，右侧的「分析」提取与问题相关的原句。
-勾选多份后点「对照原文」。点编号查看高亮位置。保存后可以在同一浏览器、同一端口打开，
-也可以下载 Markdown。搜索结果的发布日期、采集时间、原始链接和版本各有不同含义。
-旧规定不能代表现行规则。没有相关摘录时仍可查看原文。
+## 授权复用既有快照
 
-## 授权的本机复用版本
-
-#48 开始，项目负责人明确允许本机研究复用既有全量语料。使用 USTC-Know 自带工具对照快照、
-SQLite 2 与知识层 8。运行 `uv run --offline --no-sync --project "$KNOW" python -B scripts/prepare-campus.py "$KNOW/data" "$ID" "$DEST"`。
-选择原全量 ba39fd4d 的完整快照 ID 和独立、尚不存在的输出目录。原件和原索引保持只读。
-本机子集在索引前剔除受限记录、标有访问说明的记录、未完成或空的解析、不符合当前来源链接约束的文档。
-沿用原系统的语料转换、检索排序、去重、日期和原文定位。没有重新爬取这些网站。
-服务端 `CAMPUS_LUMEN_CAMPUS_STORE` 指向独立子集。检索、翻页和原文预览不调用外部模型。每页按去重后的可见位置续取，快照变更时重新搜索。首页关注主题只显示预览。
-
-历史子集默认禁止外发。获得独立授权后，可将 `CAMPUS_LUMEN_PUBLIC_MODEL_SNAPSHOT` 固定为获批公开快照的完整 ID。不要在启动时自动跟随新快照。保留原始授权文件和只读索引。服务端在读取时逐项复核公开范围及外发限制。选中任意禁止外发的记录时，整批只提供摘录。模型分析要求用户核对资料与问题并单次确认，网页检索和个人渠道另行授权。正文保留原有解析范围，不等于附件原件。
+[任务 #48](https://github.com/114August514/campus-lumen/issues/48) 获准在本机研究中复用既有语料。该轮使用原快照前缀 `ba39fd4d`、SQLite 索引版本 2 和知识层版本 8。通过 USTC-Know 核对原件后生成独立子集，未重新爬取站点。取样数和格式分布见[持续研究验证](continuous-research.md#复用及边界)。以下保底样本另行采集，不能与该子集相加。
 
 ## 保底版本的实际范围
 
@@ -32,29 +20,11 @@ collect_site、Article 正文提取、快照、SQLite、Knowledge 和 ask。
 39 份有可识别的发布日期，从 2014-06-26 到 2026-11-25。其余未推定日期。
 只读网页正文。没有接入附件原件、历史私库、校内认证内容或虚构课程演示数据。
 
-## 本机契约与复现
+## 保底样本的复现条件
 
-1. 在独立的 USTC-Know 项目准备已安装依赖的 uv 环境。本轮使用的提交见上。
-   保底版本只使用当时新选定的公开材料。网页可达性本身不授予再发布或模型权限。
-2. 对选定材料使用 USTC-Know 的 snapshot-build、index-build 和 knowledge-build，
-   保持各自的 full 快照目录布局。目录下分别为 snapshots、indexes、knowledge。
-   仅使用专用本机目录。lumen.json 保存 version 字段 campus-public-local-v1、
-   snapshot 字段的完整快照 ID、全量 document_id 列表 documents 和
-   allowExternalModel 字段 false。它仅限定本次本机选择，不能用作发布审批回执。
-   不得把历史材料、受限内容或虚构演示语料伪装成经审批的公开发布版本。
-3. 在 Campus Lumen V2 设置 CAMPUS_LUMEN_KNOW_PROJECT 和
-   CAMPUS_LUMEN_CAMPUS_STORE，分别指向上述项目和本机独立目录。
-   使用回环地址运行 bun run server:start、bun run build 和 bun run preview。
-   未配置时保留原有互联网检索路径。不要代理到公网。
-4. 运行 bun run check 与 bun run test:e2e。自动测试使用合成资料。
-   复测真实案例需要保留对应本机目录。Git 不包含语料、账户、机器配置或本机路径。
+该轮用 USTC-Know 的 snapshot-build、index-build 和 knowledge-build 生成独立的 full 快照、索引与知识层。保留原 `lumen.json` 和完整文档集合，`allowExternalModel` 为 false。没有接入 USTC-Know 的 FastAPI 发布入口。
 
-读取接口只通过标准输入传递查询与已选版本。受信任的本机进程在检索前核对
-完整快照、文档集合、索引和来源类型。使用现有检索库处理查询，没有启动新的常驻服务。
-USTC-Know 的正式 FastAPI 发布入口需要另外批准的投影和回执，本次没有接入该入口。
-本机摘录按文档、正文摘要和原文位置校验，转换 Unicode 码点和 JavaScript UTF-16 偏移。
-阅读版本单独保留，不进入外部模型的来源列表。校内请求不自动转给 Exa。
-浏览器的联网检索和普通模型研读仍各自独立。用户主动另行输入的文字遵循相应发送界面的提示。
+[读取工具](../../scripts/know-local.py)通过标准输入接收查询和所选版本。[服务端](../../src/server/campus.ts)按文档标识、正文摘要和原文范围校验摘录，将 Unicode 码点位置转换成 JavaScript 的 UTF-16 偏移。复测需要原资料目录，仓库只提供[合成回归测试](../../tests/campus.test.ts)。
 
 ## 核查记录
 

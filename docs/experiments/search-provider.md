@@ -37,10 +37,10 @@ bun run experiment:exa-search
 
 The smoke experiment runs four fixed task types: research, internship, competition and open-source. It prints provider metadata and source highlights. No API key is committed.
 
-## Current evidence and limitations
+## Evidence at the initial evaluation
 
 - The ChatGPT-connected Exa search integration found official USTC 2027 research/training pages with Chinese queries. This is a useful index-quality signal, not a local project API test.
-- No Exa/Tavily/Brave/Firecrawl API key is configured on the project machine. The local adapter has only been tested with deterministic mocked responses.
+- The first local adapter checks used deterministic fixtures. See the [subsequent live benchmark](search-planning-benchmark.md) for the authorized search and content probes.
 - The adapter tests validate mapping, filtering, cancellation and metadata. The UI now exposes an explicit public-source search action and labels returned highlights as unverified discovery snippets. It does not automatically search on every chat message. They do not establish recall, ranking quality, freshness or primary-source coverage.
 - Search highlights and provider scores must never be treated as verified facts or eligibility decisions.
 - The local keyword matcher remains a diagnostic baseline only; it is not the intended product search strategy.
@@ -65,25 +65,17 @@ Run the optional live probe after configuring `EXA_API_KEY`:
 bun run experiment:exa-content
 ```
 
-The provider-extracted text is not raw HTML, an immutable source archive, or verified Evidence. `createSourceVersionFromText` creates a deterministic SourceVersion and records `captureMethod: provider-extracted`; direct HTTP pilot captures are labeled separately. The selected-source integration is now available at POST /api/sources/analyze-batch: one to five user-selected URLs are retrieved in a single Contents API call, stored as immutable SourceVersion records, then passed through the existing model claim-proposal extractor with exact quote spans. Model extraction runs with a concurrency limit of two. Per-source failures remain visible, and a saved snapshot survives an extraction failure. No API key is currently configured, so the adapter and end-to-end path have only deterministic mock/protocol validation.
+The first test used deterministic fixtures. The provider returned extracted
+text, which can omit content from the original page. The [capture builder](../../src/acquisition.ts)
+distinguishes provider extraction from direct HTTP retrieval. The [batch handler](../../src/server/source-analysis-batch.ts)
+persists each version before model extraction, so an extraction failure
+leaves the saved version available for review. See [ADR 0006](../adr/0006-selected-source-content.md)
+for the scope decision and the [live verification](live-vertical-slice.md) for later results.
 
 ## Semantic query planning (Phase 1)
 
-The explicit search action now calls /api/search/discover. If a model is
-configured and CAMPUS_LUMEN_SEARCH_PLANNER=1, it proposes up to two complementary natural-language queries and
-the service always searches the original wording too. Only confirmed hard/soft
-conditions are provided to the planner; unresolved conditions are excluded.
-The original query is the safe fallback when the planner is unavailable or
-fails. Search calls run with a concurrency cap of two; duplicate URLs are
-merged while retaining per-query provider ranks and query matches. No synthetic
-relevance/confidence score is calculated.
-
-The UI displays the actual queries and their purposes after execution. External
-provider cost is shown separately and excludes model-planning cost. This
-expansion strategy is not yet benchmarked: the project has no authorized LLM token or Exa key configured (the local VLab
-model-list endpoint responds, but chat completions return HTTP 401 with a
-placeholder credential). Before relying on it, compare direct search against
-planned search on a small held-out set of Chinese USTC research, internship,
-competition, open-source, course and housing tasks; manually adjudicate
-primary-source relevance and duplicates. If expansion does not improve recall
-or diversity enough to justify additional cost/latency, keep direct search.
+The initial model probe returned HTTP 401 with a placeholder credential.
+The [paired benchmark](search-planning-benchmark.md) records the later live
+run and manual evaluation criteria. See [query planning and merging](../../src/server/search-discovery.ts)
+for the current implementation and [local setup](../operations/development.md)
+for the service configuration.

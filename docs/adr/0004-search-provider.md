@@ -27,9 +27,9 @@ The ChatGPT-connected Exa search integration found official USTC 2027 research a
 
 The official Exa JavaScript SDK is MIT-licensed and exposes typed search results, highlights, request metadata, cost and cancellation/timeout controls.
 
-## Limitations
+## Limitations at decision time
 
-- No live request has been made from the Campus Lumen application because `EXA_API_KEY` is not configured.
+- The application had no configured Exa credential during the initial evaluation.
 - Search quality on Chinese USTC opportunities, freshness, primary-source recall and cost remain unmeasured in the project.
 - Full source retrieval and exact Evidence creation are separate steps.
 - External provider terms, retention, user consent and service authorization must be checked before production use.
@@ -54,7 +54,7 @@ The UI warns that the goal and confirmed conditions may be sent to the configure
 model and that the generated queries are sent to the external search provider.
 
 This is a candidate query-expansion strategy, not a validated ranking algorithm. It is disabled by default and requires the explicit CAMPUS_LUMEN_SEARCH_PLANNER=1 flag.
-The local VLab tunnel exposes model metadata, but chat completions reject the placeholder credential with HTTP 401; no authorized model token or Exa key is configured in the project.
+The initial VLab catalog check succeeded, but chat rejected the placeholder credential. For subsequent live results see the [paired benchmark](../experiments/search-planning-benchmark.md).
 Representative scenario fixtures verify the contract, but query quality,
 Chinese USTC recall, source diversity, freshness, cost and latency still need a
 small adjudicated benchmark before enabling model expansion in real use.

@@ -13,7 +13,7 @@ This previously verified bridge is retained as a fallback. The current developme
 - Source revision: `6f7ecb5` (same revision deployed on VLab)
 - Python: 3.12 virtual environment in the source checkout
 - Bind address: loopback only (`127.0.0.1`)
-- Authentication: the OpenAI-compatible client's Bearer key is the Qoder PAT; Campus Lumen reads it from the ignored local `.env` file.
+- Authentication: the OpenAI-compatible client's Bearer key is the Qoder personal access token (PAT); Campus Lumen reads it from the ignored local `.env` file.
 
 The bridge does not launch `qoderclicn`, the Qoder Agent SDK, or a local Agent Runtime. It accepts OpenAI-compatible `/v1/models` and `/v1/chat/completions` requests and translates them to Qoder's native chat service. Incoming OpenAI messages, including caller-supplied system/developer/user messages, are mapped by the bridge. No CLI Agent prompt, workspace instructions, CLI tool loop, or CLI session is inserted.
 
@@ -29,10 +29,9 @@ systemctl --user start qoder2api-local.service
 journalctl --user -u qoder2api-local.service -f
 ```
 
-Health-check the model catalog without printing the PAT:
+From the repository root, check the model catalog without printing the PAT. Use only a credential intended for this local bridge.
 
 ```bash
-cd ~/Projects/campus-lumen-v2
 node --input-type=module <<'JS'
 import process from 'node:process';
 process.loadEnvFile('.env');
@@ -45,17 +44,17 @@ console.log({ status: response.status, models: body.data?.map((model) => model.i
 JS
 ```
 
-## Current verification
+## Verification on 2026-12-17
 
 - `qoder2api`: 25 unit tests passed.
 - `GET /v1/models`: HTTP 200; 13 live Qoder models returned.
 - `POST /v1/chat/completions`: streaming request through Qwen3.8-Flash returned the exact smoke-test response `LOCAL_PROXY_OK`.
 - Campus Lumen: `bun run check` passed (94 tests, 335 assertions); `bun run build` passed.
-- The local service is enabled in the user systemd manager and listens only on loopback.
+- The tested service ran under the user systemd manager and listened only on loopback.
 
 ## Rollback to VLab
 
-The existing VLab tunnel remains available at `http://127.0.0.1:18963/v1`. To roll Campus Lumen back, set `CAMPUS_LUMEN_LLM_BASE_URL` to that URL, `CAMPUS_LUMEN_LLM_MODEL` to a model ID returned by that gateway (e.g. `Qwen3.8-Flash`), and supply its authorized API key rather than the Magpie gateway key in the ignored local `.env`. Restart the Campus Lumen process. The local bridge can remain installed but stopped.
+If your authorized VLab tunnel is running at `http://127.0.0.1:18963/v1`, set `CAMPUS_LUMEN_LLM_BASE_URL` to that URL, `CAMPUS_LUMEN_LLM_MODEL` to a model ID returned by that gateway (e.g. `Qwen3.8-Flash`), and supply its authorized API key rather than the Magpie gateway key in the ignored local `.env`. Restart the Campus Lumen process. The local bridge can remain installed but stopped.
 
 ## Credential handling
 
