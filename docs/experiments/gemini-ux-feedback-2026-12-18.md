@@ -1,81 +1,31 @@
-# Gemini browser-test feedback and remediation — 2026-12-18
+# Gemini 浏览器走查与修复记录
 
-This is a historical review. Its fixes and gaps describe the reviewed build. See the [user guide](../guide.md) for current actions and [ADR 0009](../adr/0009-semantic-assessment.md) for the later semantic assessment policy.
+2026-12-18。以下是当时的界面、处理方法和未解决事项。现行操作见[使用指南](../guide.md)，旧的手写语义规则后来由 [ADR 0009](../adr/0009-semantic-assessment.md) 取代。
 
-## Test scope
+## 走查范围
 
-A simulated USTC computer-science undergraduate (sophomore, 2029 cohort) used the browser UI to search for 2027 summer AI/ML/data-science research opportunities. The run covered task creation, confirmation of 12 requirements, two discovery rounds, seven immutable source snapshots, comparison, workspace save and JSON export.
+由 AI 操作浏览器，模拟一名 2029 届中科大计算机专业大二学生，寻找 2027 年暑期人工智能、机器学习或数据科学科研机会。走查覆盖创建任务、确认 12 项需求、两轮检索、保存 7 份不可变快照、比较、保存工作区和导出 JSON。该次没有找到同时满足全部硬条件且仍在招募的机会。相关性、来源权威性及实际资格未经人工裁定。
 
-This is an AI-operated UX test, not a human-student usability study. Search relevance, source authority and actual eligibility still require human adjudication.
+## 当时的问题与处理
 
-## Product findings
+| 观察 | 该轮采取的措施 |
+| --- | --- |
+| 2026 年公告与 2027 年硬条件冲突，却只显示未知。FuSEP 提及国际参与者、护照与签证，却被判断适合本地学生。 | 当时先用显式年份和国际身份线索触发警告。缺少模型时保留可定位的提示，其他项目保持未知。身份线索只提示核对，不自动排除。此做法已被替代。 |
+| 已确认条件未参与直接检索。追加搜索覆盖旧候选。 | 先展示外发内容，只把确认过的约束和偏好交给 Exa 的 `objective`。按规范化网址合并，保留命中查询、成本和原始查询预算。设置页解释了查询扩展为何未默认开启。 |
+| 输入框返回模拟回答，只有 HTTP 的网址没有说明为何不能勾选。 | 首页回车进入真实任务，任务中的后续搜索需要确认。明确说明只允许 HTTPS 获取。 |
+| 主张太泛，缺少与决策相关的关键信息。 | 当时把已确认条件交给抽取步骤，增加可提取主张数量，重点核对适用范围、日期、方向、导师、费用、申请途径和工作量，保留原文位置。 |
+| 引用入口不明显，网址不能点击，本机资料库只列试验语料。 | 从抽取与比较结果都能定位到已保存原文，支持访问来源。资料库也列出新保存的快照。只对新取得的正文清理残留上下标和常见 HTML 实体。 |
+| 关闭比较或来源弹窗可能丢失手机来源抽屉的状态。 | 保留抽屉状态并加入浏览器回归。 |
 
-The highest-risk findings were:
+## 七份已保存资料的模型复测
 
-1. A 2026 summer notice was left as unknown against a hard 2027 summer requirement, without a visible historical-period warning.
-2. FuSEP 2027 appeared to match a local undergraduate profile despite text referring to international participants, passport data and visa application prerequisites.
-3. Confirmed requirements were not passed into direct Exa search as relevance context.
-4. A follow-up search replaced the previous candidate list, making prior results appear lost.
-5. The primary composer exposed a local fake assistant reply instead of a real task action.
-6. Extracted claims were too generic and missed decision-relevant eligibility, topic, dates, supervision and application details.
-7. Saved source snapshots had no obvious reader/quote-navigation path; comparison URLs were plain text.
-8. Unsupported HTTP sources silently lacked a full-text selection control.
-9. The local-source browser listed only the optional pilot corpus, not snapshots saved by live discovery.
-10. Closing comparison/source dialogs could discard the mobile source drawer state.
+当时选择 2027 年暑期、本地本科生资格、研究主题、导师、无参与费及机构范围六项条件。没有新增 Exa 搜索或正文请求，服务商未提供模型额度成本。
 
-The user did not find a currently advertised opportunity that satisfied every hard constraint. The 2026 notices remain historical references; international/visiting programs are not assumed to be open to local students.
+- 首次有五份资料完成定向抽取，每份得到 19 至 20 条有依据的主张。
+- FuSEP 抽取首次返回 HTTP 502，重试一次得到 20 条，覆盖 2027 年日期、本科生资格、两年学习经历、导师和申请路径、费用减免与资助条件。
+- 2026 年校方公告抽取出 16 条主张。比较模型返回 HTTP 502，当时的确定性逻辑仍返回 HTTP 200 和 `modelStatus=unavailable`，给出历史期次警告和时间冲突判断。
+- FuSEP 比较也返回 HTTP 200 和模型不可用状态。系统引用国际参与者、护照资料页和签证申请提示范围风险，本地学生资格保持未知。
 
-## Implemented remediation
+## 当时的验证边界
 
-### Decision-safety guardrails
-
-- Detect explicit summer-year conflicts between a confirmed requirement and source text. A hard 2027 requirement versus an explicit 2026 summer notice becomes violated with exact source offsets and a historical-reference explanation.
-- Detect high-signal international/visitor/passport/visa prerequisites when the user requires a local Chinese/USTC undergraduate profile. The affected assessment is downgraded to unknown, with exact quotes and an explicit request to verify eligibility with the organizer. This is a warning, not a claim that the student is definitely ineligible.
-- Compute deterministic warnings before model assessment. If the model is unavailable, return those warnings with modelStatus unavailable; other criteria remain unknown. Cancellation still propagates normally.
-- Make source URLs clickable in the comparison matrix and allow every cited quote to open the saved snapshot at its exact offset.
-
-### Search and task behavior
-
-- Show an explicit confirmation dialog before sending the task description and confirmed requirements to the external search service. Unconfirmed requirements are excluded.
-- Pass confirmed hard constraints and preferences through Exa's supported objective field. AI query expansion remains disabled; the original query and result budget are preserved.
-- Merge follow-up discovery results by canonical URL instead of replacing earlier candidates. Cumulative query metadata and costs are retained.
-- Replace the fake local chat response: Enter starts a real information task on the welcome screen, and in an active task it opens the confirmed follow-up search flow.
-- Explain why HTTP-only URLs cannot be selected for HTTPS full-text acquisition.
-
-### Evidence and snapshot UX
-
-- Pass confirmed requirements to extraction and prioritize eligibility, participant scope, year/date, topic, supervision, fees, application route and workload.
-- Raise the claim budget when confirmed requirements are supplied; preserve exact source offsets.
-- Add a snapshot reader and quote-location action from both extraction and comparison evidence.
-- List snapshots from the active workspace store as well as the optional pilot corpus.
-- Clean residual HTML superscript/subscript and common entities in newly acquired Exa text. Existing immutable snapshots are not rewritten.
-- Keep the mobile source drawer open while comparison/source dialogs are opened and closed.
-
-### Workspace settings
-
-The settings panel now explains the current search behavior and why query expansion remains opt-in. It does not offer a switch that would silently reverse the previous Benchmark decision.
-
-## Live re-analysis of the seven saved snapshots
-
-The saved snapshots were re-analyzed against six representative confirmed criteria: 2027 summer timing, local undergraduate eligibility, AI/ML/data-science topic, supervision, no participation fee and institution scope.
-
-- Five snapshots completed targeted extraction on the first pass, yielding 19–20 evidence-attached claims each.
-- The FuSEP extraction initially returned HTTP 502, then succeeded on one retry with 20 claims, including the 2027 dates, undergraduate eligibility, two-years-of-study prerequisite, supervisor/application route, waived tuition/registration/housing and fellowship conditions.
-- The 2026 USTC notice yielded 16 targeted claims. Its comparison model call returned HTTP 502, but the deterministic guardrail still returned HTTP 200 with modelStatus unavailable, a historical-period warning and a violated result for the 2027 timing requirement.
-- FuSEP comparison returned HTTP 200 with modelStatus unavailable, an eligibility-scope warning citing international participants, Passport Data Page and Visa Application, and an unknown result for local-student eligibility.
-- Re-analysis used existing snapshots only: zero new Exa search calls and zero new Exa contents calls. Model credits are not exposed by the provider and were not measured.
-
-The FuSEP retry demonstrates the new extraction focus; the remaining HTTP 502s exposed a dependency on model availability. The later policy distinguishes missing judgments from verified results retained during an outage.
-
-## Automated verification
-
-The regression suite at the time covered year conflicts, identity-scope warnings, model-unavailable fallback, confirmed-requirement propagation, Exa objective context, multi-round result merging, snapshot browsing and quote navigation, unsupported HTTP links, and mobile drawer continuity.
-
-## Gaps observed in the reviewed build
-
-- Natural-language conversational answers and final research-brief generation are not yet a complete real workflow; the composer now routes honestly to task/search actions rather than fabricating a reply.
-- Multi-source opportunity entity resolution and cross-document conflict aggregation remain incomplete.
-- The Artifacts tab templates remain prototypes; student-readable Markdown/PDF report generation is still needed.
-- Requirement inline editing/reclassification and undo remain product polish work.
-- Persistent server-side task lifecycle, authentication and multi-user data isolation remain release requirements.
-- The search results and extracted claims still need human relevance, freshness, authority and semantic-entailment review. A quote match proves text location, not that a claim is true or current.
+回归覆盖年份冲突、身份范围提示、模型不可用、确认条件传递、多轮合并、快照浏览和定位、HTTP 链接与手机抽屉。该次尚未打通对话与成稿，多来源归组与冲突聚合尚不完整，成果模板仍是原型。需求编辑与撤销、服务端任务持久化、认证和多人隔离仍是待办。该轮没有真人学生独立试用，也未逐条核验语义。

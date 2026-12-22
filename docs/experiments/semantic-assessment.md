@@ -1,77 +1,29 @@
-# Sprint 2.5 assessment checks
+# 语义评估 · Sprint 2.5
 
-2026-12-18 · [Decision 0009](../adr/0009-semantic-assessment.md) · #33
+2026-12-18 · [ADR 0009](../adr/0009-semantic-assessment.md) · #33
 
-The application uses the existing model via the AI SDK and Zod, with no
-search requests during these checks. The model interprets meaning. Code
-validates a closed evidence set, relation, applicability and support for
-adverse claims. The unit fixtures now inject semantic records, including
-previously grounded results in outage tests. Their assertions check the
-contract. They cannot demonstrate model accuracy. Old outcomes were also
-tested through the live model where semantic interpretation is required.
+本轮用已配置的模型解释条件，没有发起搜索。单元测试注入结构化语义记录，包含服务中断时复用的历史结果。它们验证契约，模型判断由单独实测检查。
 
-## Reproduce
+## 复现
 
-Start with the [local checks](../operations/development.md#验证). The [semantic test runner](../../experiments/semantic-assessment/live.test.ts) uses the following opt-in modes.
+先完成[本机检查](../operations/development.md#验证)。以下两种[评测模式](../../experiments/semantic-assessment/live.test.ts)使用合成输入，但会调用真实模型，需先确认外发与费用。
 
 ```sh
-# Explicit opt-in to configured model calls on synthetic material
 CAMPUS_LUMEN_SEMANTICS=regression bun run experiment:semantics
 CAMPUS_LUMEN_SEMANTICS=holdout bun run experiment:semantics
 ```
 
-For the public cases, use the [pinned inputs](opportunity-acceptance.md#inputs) and [live or offline run modes](opportunity-acceptance.md#run).
-Recordings under the ignored capture directory store the model ID, prompt
-contract hash and generation settings. There is no model credential in
-these files. Outputs may vary, even for unchanged prompts.
+公开场景使用[固定输入](opportunity-acceptance.md#固定输入)与[实测或回放方式](opportunity-acceptance.md#运行方式)。录制文件保存模型标识、提示词契约摘要和生成参数，不含模型凭据。相同提示词也可能产生不同结果。
 
-## What was checked
+## 结果
 
-- **Evidence integrity.** The complete public table yielded 55 positions
-  and 358 exact spans. The truncated snapshot yielded 49 complete rows and
-  317 spans, with one row held for verification. Rejected citations,
-  differently scoped inputs, duplicate answers, missing snapshots and
-  unfinished text windows are covered by synthetic tests.
-- **Known semantic cases.** The first prompt passed 29 of 31 scoped checks.
-  A second version still passed 29, with a different pair of mistakes.
-  The main failure was treating a named group as an exhaustive list.
-  The first run also missed a waiver and the source comparison failed
-  near its timeout. The final contract requires a cited contradiction
-  against the exact condition. It passed 31 of 31 checks and all four
-  source and extraction tests in one 19-case run (181 seconds). The
-  evaluator checks both the raw status and the returned status.
-- **Independent synthetic holdout.** The implementation and prompts were
-  frozen at `7d96b24` before a separate reviewer authored six cases without
-  viewing the code or prompts. The original file digest is
-  `9d2ecd64b149b9f2c7db39a2870267cd9604afb6448eb840014a39f4e0867860`.
-  All 18 scoped decisions passed in 75.59 seconds. The cases cover
-  a scholarship, exchange, graduate admission, rental, consumer product
-  and local service. Only the inputs, not the expected labels, went to the
-  model. This small set is now public regression material. It is not an
-  independent human benchmark or a measure of student benefit.
-- **Public run.** The first new-contract run lost a competition extraction
-  for an undiagnosed reason. Reusing 11 exact prior inputs and making 2
-  new calls passed all 17 checks. On the frozen version 13 calls took
-  80.709 seconds, including a 30-second timeout on one position. The other
-  seven results remained visible. The mixed run reused 12 responses and
-  made one new call in 12.504 seconds. All 17 checks and the subsequent
-  offline replay passed. The fresh run alone did not pass all checks.
-  Chromium also passed both opt-in public cases, including each source's
-  actual range and highlight. Model credit cost was unavailable.
-- **Student value.** These are engineering and operator checks. No ordinary
-  student's unassisted task completion has yet been observed.
+- **引用完整性**。完整表格有 55 个岗位、358 处准确位置。截断版有 49 个完整行、317 处位置，其中一行待核验。合成测试另查了无效引文、范围变化、重复回答、缺失快照和未完成的阅读窗口。
+- **已知语义样本**。前两版提示词都通过 29/31 项，错项不同。主要问题是把列举的群体误认为完整集合。第一轮还漏掉一项豁免，且来源比较接近超时时失败。改为要求逐条提供与原条件矛盾的引文后，一次 19 案例运行耗时 181 秒，31 项范围判断及 4 项来源与抽取测试均通过。评测同时检查原始状态和最终返回状态。
+- **独立编写的合成样本**。代码和提示词在 `7d96b24` 固定后，独立评审在未见实现和提示词的情况下编写了 6 例，涵盖奖学金、交流、研究生申请、租房、商品和本地服务。原始文件摘要为 `9d2ecd64b149b9f2c7db39a2870267cd9604afb6448eb840014a39f4e0867860`。仅输入发送给模型，预期标签未发送。18 项判断全部通过，耗时 75.59 秒。该集合随后公开用于回归，不能继续当作独立盲测或学生收益指标。
+- **公开案例**。新契约首轮漏掉一项竞赛抽取，原因未查明。复用 11 份匹配输入并新增 2 次调用后，通过 17 项检查。固定版本的全新运行调用 13 次，耗时 80.709 秒。一个岗位在 30 秒时超时，其余七项仍可见。混合运行复用 12 份答复，新增 1 次调用，耗时 12.504 秒。混合运行与其离线回放均通过 17 项，全新运行本身未全部通过。Chromium 还通过两项需主动启用的真实案例，检查了每个来源的引用范围及高亮。模型额度费用未知。
 
-## Recovery and limitations
+## 恢复与限制
 
-If no model or matching prior interpretation exists, plain prose alone
-cannot establish an offline semantic verdict. The API explicitly reports
-unavailability. During a failed comparison refresh the browser preserves
-the previous unchanged conditions for the same version. Explicit retries
-keep valid prior results. An invalid negative proof is retryable. A valid
-uncertain interpretation remains unknown. Cold-start model outages are a
-real loss of capability relative to the earlier rule-based warnings.
+当时未配置模型且没有匹配的历史解释时，接口报告不可用，无法仅凭正文产生新判断。刷新失败后，浏览器保留同版本未变条件的已有结果。显式重试仅补缺失或无效部分，有效的不确定解释仍为未知。与此前的规则提示相比，冷启动遇到模型中断会损失部分能力。
 
-The review identified conservative identity handling and the historical
-name of a time-warning code as follow-ups. A model can return a consistent
-but incorrect interpretation even with exact citations. Read the source
-before acting. No rule automatically excludes a candidate.
+评审还记录了身份处理偏保守和时间提示代码沿用历史名称的问题。模型可能给出内部一致但错误的解释。重要判断仍需核对原文。该轮没有普通学生无指导试用。

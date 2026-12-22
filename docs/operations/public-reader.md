@@ -1,6 +1,6 @@
 # 匿名网页读取
 
-[本机版](development.md#查找来源)和[试用版](trial.md)共用[匿名阅读器](../../scripts/anonymous-page.ts)。部署前先确认访问授权，备份要替换的程序。按[资料授权边界](../../CONTEXT.md#资料授权)只传递经校验的公开网址。
+[本机版](development.md#查找来源)和[试用版](trial.md)共用[匿名阅读器](../../scripts/anonymous-page.ts)。部署前先确认访问授权，备份要替换的程序。按[资料授权边界](../adr/0010-research-scope.md#资料授权)只传递经校验的公开网址。
 
 ## 生成阅读器
 

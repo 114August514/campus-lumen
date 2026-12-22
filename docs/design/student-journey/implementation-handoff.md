@@ -27,4 +27,4 @@
 
 在 Chromium 中核对桌面、平板和手机，包含 1440、1015、390 和 320 px。改变正文区宽度再测一次。窄屏可用 localStorage 与 sessionStorage 验证双列对齐，另测四个长标题、缺失项和展开后返回。点开引文后应能定位对应版本，关闭后焦点回到原位置。
 
-[运行测试](../../operations/development.md#验证)时使用隔离身份，私有场景用合成文件。证据按[验证约定](../../experiments/README.md#验证约定)记录，已有观察见[浏览器验证记录](../../experiments/student-journey.md)。
+[运行测试](../../operations/development.md#验证)时使用隔离身份，私有场景用合成文件。证据按[验证约定](../../operations/development.md#验证约定)记录，已有观察见[浏览器验证记录](../../experiments/student-journey.md)。

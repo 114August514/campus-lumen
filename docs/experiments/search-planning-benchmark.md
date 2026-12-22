@@ -1,18 +1,10 @@
-# Semantic search planning benchmark
+# 直接搜索与查询扩展对照
 
-## Purpose
+## 目的与复现
 
-Compare direct natural-language Exa search with the optional model-expanded
-strategy on paired public USTC/campus-information tasks. This is a small
-engineering acceptance set, not a general search benchmark and not a model
-leaderboard. It must be manually adjudicated before enabling
-CAMPUS_LUMEN_SEARCH_PLANNER in the application.
+在同一批中科大和校园公开任务上对比直接 Exa 检索与可选模型扩展。该小样本用于工程验收。开启扩展前仍需人工核对。实验独立于应用的查询扩展开关。
 
-## Scenarios
-
-The [benchmark runner](../../scripts/search-planning-benchmark.ts) defines the public scenarios and supported options. The [report builder](../../src/search/benchmark.ts) computes coverage and overlap.
-
-Run the default two scenarios first, one scenario by ID, or the full set:
+[运行程序](../../scripts/search-planning-benchmark.ts)包含样本与参数，[报告生成器](../../src/search/benchmark.ts)计算覆盖和重叠。先核对[搜索与模型配置](../operations/development.md#按需启用服务)。以下命令会访问真实服务，分别运行默认两例、指定一例、全部样本或指定输出路径。
 
 ```sh
 bun run benchmark:search-planning
@@ -21,89 +13,39 @@ bun run benchmark:search-planning -- --all
 bun run benchmark:search-planning -- --all --output /tmp/campus-lumen-search-planning.json
 ```
 
-Use the [local search and model configuration](../operations/development.md#按需启用服务). This live benchmark runs independently of the application's query expansion flag.
+每例运行一次模型规划，两组检索使用相同原始查询、条件、结果上限和服务。报告默认在 `/tmp` 下，包含实际计划、请求编号、延迟、检索费用、网址、提供方排名、命中查询、域名和人工复核字段。当时上游未报告模型规划费用。
 
-Each scenario runs the model planner once, then paired direct and expanded
-provider searches with the same query, requirements, result limit and provider.
-The report includes the actual query plan, request IDs, latency, external
-provider cost, URLs, provider ranks, matched queries, domain coverage and
-manual-review placeholders. The default output path is under /tmp. Model
-planning cost is not currently exposed by the provider and is not included.
+## 人工核对
 
-## Manual adjudication
+逐条打开原页，核实发布方和时效，不能只看摘要或分数。优先核查校方、实验室、主办方、雇主或项目原始页面。多条网址可能指向同一事项，仅凭同名不能合并不同期次或项目。
 
-For every direct and expanded result, fill:
+| 报告字段 | 记录方式 |
+| --- | --- |
+| `relevant`、`primarySource` | 相关性、一手来源分别标记 `yes`、`no` 或 `uncertain` |
+| `freshness` | `current`、`stale` 或 `unknown` |
+| `duplicateOf` | 确认重复时填写另一条结果的网址 |
+| `notes` | 说明对当前问题有何帮助或局限 |
 
-- relevant: yes / no / uncertain
-- primarySource: yes / no / uncertain
-- freshness: current / stale / unknown
-- duplicateOf: another result URL if both pages describe the same opportunity
-- notes: why it is or is not useful for the stated scenario
+检查新增查询是否保留实际目标和已确认条件，是否排除了未确定的限制，有没有虚构对象、时间或资格，是否泄露个人标识，以及能否补充原始措辞未覆盖的内容。
 
-Prefer official USTC departments/labs, organizers, employers and primary
-program pages. A search snippet or provider score is not evidence. Open the
-page before judging authority or freshness. Treat multiple URLs about the same
-opportunity as duplicates when appropriate, but do not merge distinct editions
-or programs merely because their names are similar.
+程序只统计数量、网址交集与差集、独立域名和新增域名。相关性、召回率、重复率和时效需要单独判断。该轮试验建议在六个场景中至少四个各增加一个相关的一手来源，关键来源无实质损失，且新增成本和等待可接受。这是工程验收建议，不能作为统计保证。
 
-Review the model's added queries for:
-- preservation of the user's actual goal and confirmed constraints
-- omission of unresolved constraints
-- invented entities, dates or eligibility criteria
-- leakage of personal identifiers into public queries
-- meaningful coverage beyond the original wording
+## 2026-12-17 实测
 
-## Metrics and decision rule
+本机确认存在 Exa 凭据，未打印凭据值。搜索探针完成四个场景，每例返回八条，费用 0.028 美元。正文探针选取四页，均返回非空正文，费用 0.004 美元。Qwen3.8-Flash 经 Vlab 兼容端点通过模型运行时试验，生成了六份检索方案。Qoder CLI 的 Exa MCP 工具与本应用的直接接口分开配置。
 
-The runner computes only descriptive set metrics: result counts, URL overlap,
-direct-only and expanded-only URLs, unique domains and newly surfaced domains.
-It deliberately does not calculate relevance, probability or a synthetic rank.
+六个场景中，机会查询指定 2027 年，租房使用近期信息。原报告路径为 `/tmp/campus-lumen-search-planning-2027-2026-12-17.json`。
 
-Compare manually judged primary-source relevance/recall, source diversity,
-duplicate rate, freshness, total external provider cost and end-to-end latency.
-Keep direct search as the default unless expansion consistently adds useful
-primary sources without dropping important direct-query coverage or introducing
-query distortion. A practical pilot gate is at least one additional relevant
-primary source in four of the six scenarios, no material loss of critical
-sources, and a cost/latency increase that is acceptable for the user task.
-This threshold is a project acceptance rule, not a statistical guarantee.
+| 指标 | 直接检索 | 模型扩展 |
+| --- | ---: | ---: |
+| Exa 请求 | 6 | 18 |
+| Exa 报告费用 | 0.042 美元 | 0.126 美元 |
+| 返回网址 | 30 | 26 |
+| 检索总耗时 | 8.3 秒 | 15.8 秒 |
+| 模型规划耗时 | 无 | 合计 64.2 秒，平均 10.7 秒 |
 
-Until the report has been manually adjudicated and original-query coverage is
-protected, CAMPUS_LUMEN_SEARCH_PLANNER remains disabled by default.
+两组重叠 16 个网址，扩展组新增 10 个，直接组另有 14 个未出现在扩展组。实习场景没有新增网址，扩展组只返回两条，直接组返回五条。其他场景出现了 2027 年竞赛通知、中科大暑研、FuSEP 和合肥租房资料，也出现 OSPP 2026 等较旧或外围结果。人工评定字段未填写，新增网址数无法证明质量提升。
 
+## 历史问题与后续修复
 
-## Live provider validation (2026-12-17)
-
-### Credential and adapter smoke tests
-
-- The local EXA_API_KEY was detected without printing or exposing its value.
-- `bun run experiment:exa-search`: four real search scenarios completed, eight results per scenario, provider-reported cost USD 0.028.
-- `bun run experiment:exa-content`: four selected public pages returned non-empty text, zero unreturned URLs, provider-reported cost USD 0.004.
-- Qwen3.8-Flash through the local VLab OpenAI-compatible endpoint passed the existing model-runtime experiment. The paired benchmark also successfully used it to produce six search plans.
-- Qoder CLI's Exa MCP integration is independent of the application's direct Exa API key and remains configured separately.
-
-### Date-aware paired run
-
-The six scenarios were rerun with 2027 in the opportunity queries (and a recent-listing query for housing). Model: Qwen3.8-Flash. Report: `/tmp/campus-lumen-search-planning-2027-2026-12-17.json`.
-
-| Measure | Direct | Model-expanded |
-|---|---:|---:|
-| Exa requests | 6 | 18 |
-| Provider-reported Exa cost | $0.042 | $0.126 |
-| Returned URLs | 30 | 26 |
-| Search time summed across scenarios | 8.3 s | 15.8 s |
-| Model planning time | — | 64.2 s total / 10.7 s average |
-
-Across the six paired scenarios, 16 URLs overlapped, expansion added 10 URLs, and 14 direct-only URLs were absent from the expanded result sets. Internship discovery added no new URL and returned only two results versus five for direct search. Other scenarios surfaced additional pages, including 2027 university competition notices, a USTC summer-research listing/profile, a FuSEP page whose current body references 2027, and USTC/Hefei housing resources. Some additions were older or peripheral (for example, OSPP 2026), so the added-URL count must not be interpreted as a relevance or quality gain.
-
-The runner's manual-review fields remain unfilled. This run is operational evidence, not a completed relevance/authority/freshness adjudication. The VLab gateway does not expose model-planning cost, so that cost is excluded.
-
-### Implementation finding
-
-The discovery implementation tested in this run divided the requested result limit evenly across all planned queries. With a limit of five and three queries, each query received only two results. Consequently, model expansion can omit direct-query results that would have appeared in the five-result direct run. This is visible in the 14 direct-only URLs.
-
-The [current discovery handler](../../src/server/search-discovery.ts) preserves
-the original query budget. A [regression test](../../tests/server-search-discovery.test.ts)
-checks that even when a planner lists the original query last. This change
-does not establish higher relevance or justify enabling expansion. The
-recorded results above have not been re-scored.
+当时实现把总预算平分给每条查询。总上限为五、查询数为三时，每条只取两项，可能挤掉直接搜索里的重要结果。[后续实现](../../src/server/search-discovery.ts)保留原始查询预算，[回归测试](../../tests/server-search-discovery.test.ts)覆盖了规划器把原始查询排在最后的情况。以上历史数据未经重新评分，修复本身不能证明扩展更相关。

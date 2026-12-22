@@ -8,5 +8,6 @@
 | 界面 | [0003 前端与品牌](0003-frontend-shell.md) · [后续设计契约](../design/student-journey/design-contract.md) |
 | 搜索和取证 | [0004 搜索服务](0004-search-provider.md) · [0005 本机服务边界](0005-local-api-boundary.md) · [0006 所选来源正文](0006-selected-source-content.md) |
 | 机会与通用评估 | [0007 证据范围](0007-opportunity-evidence.md) · [0008 逐项评估](0008-scoped-assessment.md) · [0009 语义判断与引用校验](0009-semantic-assessment.md) |
+| 跨渠道用户控制 | [0010 资料授权、处理预算与任务恢复](0010-research-scope.md) |
 
 阅读 0007、0008 时，请同时查看 0009 对语义解释和证据选择的修订。搜索服务的后续实测见[查询扩展对照](../experiments/search-planning-benchmark.md)。

@@ -1,50 +1,33 @@
-# Magpie gateway
+# Magpie 网关
 
-[ADR 0002](../adr/0002-ai-runtime.md) explains the gateway choice.
-Use this page to configure the development gateway. For the application
-itself, see [local development](development.md).
+[ADR 0002](../adr/0002-ai-runtime.md) 记录选型与职责。[本机开发](development.md)说明应用端如何配置。
 
-## Deploy
+## 启动和核对
 
-Use the pinned image in the [Compose file](../../compose.magpie.yaml). Create
-a private environment file outside Git with a randomly generated
-`MAGPIE_WEB_KEY` (at least 16 characters), then run:
+在仓库外准备私有环境文件，用至少 16 个字符的随机值设置 `MAGPIE_WEB_KEY`，替换以下示例路径。镜像、端口、持久卷和健康检查以 [Compose 文件](../../compose.magpie.yaml) 为准。
 
 ```sh
 docker compose --env-file /path/to/private/magpie.env -f compose.magpie.yaml up -d
 docker compose -f compose.magpie.yaml --env-file /path/to/private/magpie.env ps
 ```
 
-API: `http://127.0.0.1:3425/v1`. Admin UI: `http://127.0.0.1:3430`.
-The UI requires its web key, distinct from API client keys. Both ports are
-loopback-bound; the named volume persists configuration and sign-ins.
-For deployment across hosts, use an authenticated TLS/VPN path and restrict
-admin access. Do not publish the management port directly.
+确认容器健康。管理界面的登录密钥和应用调用凭据分开使用。两个端口默认只监听回环地址，配置和登录状态保存在命名卷中。跨主机部署应使用经过认证的加密通道，禁止直接公开管理端口。
 
-Register an authorized upstream API provider using Magpie's Providers UI.
-For the development Qoder CN experiment, the community Qoder provider
-was installed and authenticated by the operator through device OAuth.
-The community adapter is not an official public Qoder inference API.
-Do not assume personal subscription entitlements cover shared deployments.
+在管理界面的 Providers 页面登记已授权服务。为 Campus Lumen 创建独立的客户端凭据，按[配置示例](../../.env.example)设置本机应用。经认证查询 `/v1/models`，使用返回的模型标识。
 
-Create a dedicated client gateway key in Magpie and set the untracked
-Campus Lumen environment (see the [configuration example](../../.env.example)). Fetch /v1/models after sign-in
-and use the returned provider/model ID, not a guessed display name.
-For Qoder CN, the initial catalog contained stale tier names and requests
-failed with HTTP 400 until the provider model list was refreshed.
+## Qoder CN 接入
+
+开发实验使用社区适配器，由操作者完成设备授权。适配器并非官方公开推理接口，个人订阅不能自动视为共享部署许可。初次核对时，陈旧的模型名曾导致 HTTP 400，刷新供应商目录后恢复。
+
+以下第一条命令查看对应服务的模型，第二条会使用已配置的模型并可能计费，须先核对授权与预算。
 
 ```sh
 docker exec magpie-gateway magpie provider models qoder-cn
 bun run experiment:model-runtime
 ```
 
-The [recorded gateway checks](../experiments/model-runtime.md#magpie)
-describe the tested environment. The model experiment uses the configured
-provider and can incur charges.
+[历史验证记录](../experiments/model-runtime.md#magpie)仅描述当时的环境。
 
-## Rollback
+## 回退
 
-The local bridge and VLab were tested as separate endpoints. Verify the
-chosen endpoint before switching. Restore the authorized credential and matching model ID for that
-endpoint as well as the URL. Magpie client keys cannot authenticate a
-different provider. See [local Qoder gateway](local-qoder-gateway.md).
+先验证[本机备用网关](local-qoder-gateway.md)或已授权的 Vlab 端点，再一并恢复目标地址、该服务的凭据和匹配的模型标识，重启本机应用。

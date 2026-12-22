@@ -1,66 +1,20 @@
-# 0007 — Scope evidence to an opportunity mention
+# 0007 — 将证据限定在单条机会记录内
 
-Accepted for Sprint 2.2, refs #27 and #7. See the [field and citation contract](../../src/opportunity-evidence.ts), [table adapter](../../src/opportunity-table.ts) and [recorded experiments](../experiments/opportunity-resolution.md).
+Sprint 2.2 采纳，关联 #27 和 #7。[0009](0009-semantic-assessment.md) 后续取代了自动扩展列表的做法。
 
-## Decision
+## 决策
 
-A source version can describe several independently selectable opportunities. An
-opportunity mention owns a title anchor and a set of named exact excerpts.
-Identity proposals, user-confirmed identities and evidence ownership are
-separate. A source judgment cannot be attached to a member of a group.
+一份来源版本可以描述多个独立机会。每条记录保留自己的标题位置与各字段原文。模型提出的同一性建议、用户确认的归组和证据归属分别维护。整篇资料的判断不能直接变成某条机会的事实。
 
-- A recognized pipe table supplies one physical position row per mention.
-  Column boundaries supply offsets, even for repeated strings. The parser
-  requires an explicit title heading, another recognized heading and a
-  delimiter. Repeated headers can vary in case and cell spacing without
-  affecting offsets. The parser ignores surrounding prose, including
-  page-wide dates.
-  Incomplete rows count as skipped. A suspect count column leaves a visible
-  candidate pending source correction and blocks assessment. Multiple
-  subtopics in one cell remain part of that position.
-- For other documents the configured model suggests contiguous excerpts.
-  The application verifies them against the bounded input window and drops
-  ambiguous or missing fields. For a single non-position notice a unique
-  heading can locate a title repeated in the body. Repeated identity
-  quotes with no unique location remain unknown. Position fields and
-  multi-mention fields are restricted to the title line.
-- A single non-position proposal can include excerpts on different lines.
-  [Decision 0009](0009-semantic-assessment.md) supersedes list expansion.
-  Keep the model's exact excerpt only when it is attributed to the
-  opportunity, fits the configured excerpt budget and is uniquely located. Do not
-  complete a list or interpret its heading in code. The user must verify
-  attribution before evaluation. Text between excerpts stays out of scope.
-- Each field carries the source version, exact text and half-open offsets
-  in JavaScript UTF-16 code units. Absence means unknown. The organizer and
-  period used to suggest identity are separate from the assessment fields.
-- Automatic suggestions require exact identity and unambiguous source
-  membership. Explicit alias groups require distinct sources, matching kind
-  and no contradictory explicit cycles. A year range can include a more
-  precise date from another source. Two distinct precise periods remain
-  separate. Check literal years and ranges across the title, identity period
-  and participation evidence. Distinct free-text period labels stay separate. A broad date range cannot reconcile two
-  different specific years. Overlapping academic years are distinct. Restoring
-  an earlier checkpoint splits incompatible groups and holds suspicious
-  count cells, retaining independent drafts and results with a warning.
-  A review concerns its exact member set. Adding a new member cannot
-  silently expand prior consent. Undo leaves each piece of evidence on
-  its original mention.
-- Resolution pages advance over physical rows or snapshot text. Continuing
-  adds one version at a time to a browser checkpoint. It does not refresh,
-  append to or mutate an immutable version. A cursor is a position in that
-  version, not a guarantee of inventory recall.
+- **表格**。对识别出的竖线分隔表，按物理行划分记录，按列边界定位重复文本。要求有标题列、另一可识别列和分隔行。重复表头的大小写和空格可以不同。忽略周围正文和全页日期。跳过不完整行，可疑名额列保留待核查记录并阻止评估。同一单元格中的子方向仍属于同一岗位。
+- **正文**。模型在限定窗口内选择连续原文，程序核验唯一位置、版本和预算。岗位或多条记录的字段限于标题所在行。只有一条且不属于岗位的通知，可用唯一标题行消除标题重复的歧义，允许跨行选取多个独立片段。片段之间的内容不自动纳入范围，用户须核对归属。
+- **定位**。每个字段带有不可变来源版本、原文和以 UTF-16 代码单元表示的左闭右开区间。缺失或无法唯一定位时保留未知。用于识别的组织和期次与评估字段分开。
+- **归组**。自动建议要求身份精确且来源归属无歧义。手动别名组要求来源不同、类型一致、明确期次不冲突。分别核对标题、期次和参与时间。年份范围可容纳更精确的日期，但不能调和两个相互冲突的具体年份。不同的精确日期、不同的自由文本期次和相交的不同学年分别保留。
+- **恢复**。确认只对当时的成员集合生效。新增成员须重新核对，撤销归组后证据仍属于原记录。恢复旧进度时拆开不相容的组，标记可疑名额，保留独立草稿和结果。仅有身份记录、缺少证据的旧进度需要重新提取。
+- **继续提取**。游标指向同一快照中的物理行或文本位置。每次只推进一个版本，保持原快照不变。走到结尾不能证明机会已经全部召回。
 
-## Alternatives and limits
+## 取舍与限制
 
-Searching the full document for a claim can select the first occurrence in
-another row. Asking a model to reconstruct all table rows compounds that
-ambiguity with truncation and output limits. Direct extraction of known
-columns is deterministic and needs no model. Other layouts still need
-interpretation, so the bounded prose path and explicit review remain.
+全文查找容易把相同句子定位到另一行，让模型重建整张表还会遇到截断和输出预算问题。已知布局由[表格适配器](../../src/opportunity-table.ts)直接提取，其他布局通过[原文范围校验](../../src/opportunity-evidence.ts)和用户复核处理。
 
-The parser is deliberately conservative about layout. Mixed sources use
-only their recognized tables. PDF layout, OCR, unsupported headings, facts
-shared across roles and compound positions require further review. Neither
-an exact span nor grouping proves semantic truth, freshness or eligibility.
-Assessment must re-open the selected public version and recheck the
-individual excerpts. Legacy identity-only checkpoints require re-extraction.
+混排文档只处理可识别的表格。PDF 布局、文字识别、陌生表头、跨岗位通用条件和复合岗位仍需复查。评估前必须重新打开所选版本并核验摘录。参见[识别与回放实验](../experiments/opportunity-resolution.md)。

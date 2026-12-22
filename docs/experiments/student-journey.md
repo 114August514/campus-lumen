@@ -1,98 +1,49 @@
-# First student journey · operator check
+# 学生研究流程走查
 
-2026-12-18 · #36 · [design contract](../design/student-journey/design-contract.md)
+2026-12-18 · #36、#39、#42 · [设计契约](../design/student-journey/design-contract.md)
 
-An operator used the actual Chromium interface and a synthetic USTC student
-profile. This was not an unassisted student trial. The local API used its
-configured model and Exa. No account login or private record was used.
+以下为操作者在 Chromium 中的历史记录，使用合成学生背景和公开资料，没有使用私人记录或学校认证入口。未做真人无指导试用。当前操作见[使用指南](../guide.md)。
 
-## Reproduction of the recorded run
+## 首次走查 · #36
 
-For current controls see the [user guide](../guide.md). To reproduce the original check, start the [local API and web client](../operations/development.md). Set a fresh
-ignored source store and use an isolated browser origin. Enter a goal,
-confirm suggested criteria, add clarification and edit the local eligibility
-condition. Inspect the outgoing search and approve it only if appropriate.
-Select public HTTPS notices, save progress, reload, restore and acquire the
-selected texts. Under 比较 choose 识别实际机会, inspect each source and
-confirm attribution. Select the candidates, assess and generate the brief.
-Follow a citation, choose which evidence to ask about, save locally and
-download the file. A saved brief is separate from a saved workspace.
+在[本机环境](../operations/development.md)使用独立浏览器来源和未跟踪的快照目录，配置模型与 Exa。操作者输入目标、澄清和修改条件，核对外发搜索内容，选择资料、保存进度并刷新。随后获取正文，识别机会，逐项确认归属，比较并生成简报，再核查引用、追问、保存和下载。
 
-## Observed first pass
-
-| Stage | Observation |
+| 步骤 | 观察 |
 | --- | --- |
-| Goal | 2027 undergraduate summer research in artificial intelligence or data science. Five criteria were confirmed. |
-| Discovery | One direct query produced eight candidates. Search reported 1.696 seconds and USD 0.007. Content and model charges are not included. |
-| Recovery | Eight hits and the three selected checkboxes survived reload without a second search. |
-| Acquisition | All three selected official university pages were saved and analyzed. |
-| Resolution | Two succeeded first. The Westlake request failed for an undetermined reason. Only that source was retried, in 20.780 seconds. Both other confirmations survived. |
-| Comparison | Three opportunities × five criteria. Individual local request times were 19.791, 23.839 and 28.276 seconds, with up to two in flight. |
-| Evidence | Opening the FuSEP citation fetched the local snapshot in 3 ms and highlighted the selected application materials. |
-| Follow-up | Only two selected sources supplied evidence. First response failed after 27.060 seconds. After using opaque text reference IDs the retry took 16.051 seconds, with four supported passages and three open questions. The first failure's root cause was not established. |
-| Output | Saved the three-option brief locally and downloaded Markdown with conditions, reasons, a personal plan and exact reference positions. |
+| 目标 | 2027 年本科生人工智能或数据科学方向暑研，确认五项条件 |
+| 检索 | 一次直接查询返回八条，1.696 秒，0.007 美元，不含正文和模型费用 |
+| 恢复与获取 | 刷新后八条命中和三份选择都保留，没有重复搜索。三份高校官方资料均已保存并分析 |
+| 识别 | 两份首次成功。西湖大学请求失败，原因未明。仅重试该份，20.780 秒，另外两份确认保留 |
+| 比较 | 三个机会各五项条件，请求分别耗时 19.791、23.839 和 28.276 秒，最多两个并发 |
+| 查证 | 从 FuSEP 引文打开本地快照耗时 3 毫秒，并高亮申请材料 |
+| 追问 | 仅使用两份所选来源。首次在 27.060 秒后失败，原因未明。改用不透明文本引用编号后重试耗时 16.051 秒，返回四段有依据的回答和三个待查问题 |
+| 成果 | 本地保存三项选择的简报，下载的 Markdown 包含条件、理由、行动计划与原文位置 |
 
-Times above are the measured requests, not student completion time.
-A page reload reset earlier browser timing entries. No per-stage latency
-is inferred for those operations. Separate loopback testing returned a
-31.5-second response and honored cancellation after 202 ms under the
-60-second long-context deadline. Neither result measures provider uptime.
+这些是单次请求用时。页面刷新重置了此前的浏览器计时，未推算缺少记录的阶段或学生完成时间。单独的回环测试在 60 秒长任务期限下收到一次 31.5 秒响应，取消请求在 202 毫秒后生效。不能由此估计服务可用率。
 
-## Source versions
+### 原始版本
 
-- [USTC research notice](https://www.teach.ustc.edu.cn/notice/notice-teaching/20163.html), version prefix 366d88c42ed4.
-- [FuSEP](https://fusep.ustc.edu.cn/fusep/), version prefix 7b8438500214.
-- [Westlake](https://en.westlake.edu.cn/admissions/summer_sessions/summer_graduate_research_internship/), version prefix 9b282c01c617.
+- [中科大科研通知](https://www.teach.ustc.edu.cn/notice/notice-teaching/20163.html)，版本前缀 `366d88c42ed4`。
+- [FuSEP](https://fusep.ustc.edu.cn/fusep/)，版本前缀 `7b8438500214`。
+- [西湖大学](https://en.westlake.edu.cn/admissions/summer_sessions/summer_graduate_research_internship/)，版本前缀 `9b282c01c617`。
 
-The first brief made the comparison inspectable, but repeated checklist
-items and placed synthesis behind a follow-up. This check motivated a cited decision summary and targeted gap searches.
-The official pages may change. A matching title cannot substitute for
-the recorded version.
+初稿清单有重复项，需追问才能获得综合分析，因此后续增加了有依据的决策摘要与补查建议。重放需要原始版本，网页同名不足以替代。
 
-## General information research · 2026-12-18 · #39
+## 通用研读 · #39
 
-A first-use walkthrough found three sources of avoidable friction. All home
-examples were opportunity searches. Submitting an open question first led to
-a condition editor. A saveable result depended on a prior comparison. That iteration of the
-workbench accepted a question and selected public documents directly.
-The comparison and scoped opportunity paths remained available. The product
-definition in [CONTEXT.md](../../CONTEXT.md) applies across all of them.
+早期首页示例集中于机会搜索，开放式问题先进入条件编辑，必须比较后才能保存。该轮改为直接用问题和已选公开资料生成成果，保留条件比较和机会专用流程。
 
-An operator used an isolated Chromium profile on the local build, saved
-public snapshots and the configured model. Public web discovery was not
-run in these checks. Selecting a source, generation, citation navigation,
-local save, Markdown download and opening the result after reload were
-exercised. The phone view was checked at 390 CSS pixels.
+操作者使用独立浏览器环境、已保存快照和真实模型，没有再次搜索。验证了选择、生成、原文定位、本地保存、Markdown 下载、刷新重开和 390 像素宽手机视口。
 
-| Question and sources | Observed on the final run |
+| 资料及版本前缀 | 观察 |
 | --- | --- |
-| [USTC Library loan rules](https://lib.ustc.edu.cn/读者指南/图书借阅规则/), article text only, version prefix fd5b16944c18 | 11.456 s to answer. The two highlighted references included the student row and renewal headers. |
-| [Zotero groups](https://www.zotero.org/support/groups) and [file storage](https://www.zotero.org/support/individual_storage), c2d4e1fdeabb and d76b06a4779f | 16.637 s to a Chinese digest. Nine links opened the corresponding original passages. The answer preserved the three file permissions and the group owner's storage responsibility. |
+| [中科大图书馆借阅规则](https://lib.ustc.edu.cn/读者指南/图书借阅规则/)，仅正文，`fd5b16944c18` | 11.456 秒。两处高亮包含学生行和续借表头 |
+| [Zotero 小组](https://www.zotero.org/support/groups)和[文件存储](https://www.zotero.org/support/individual_storage)，`c2d4e1fdeabb`、`d76b06a4779f` | 16.637 秒。生成中文摘要，九处引用可定位，保留三类文件权限及群主存储责任 |
 
-An early run lost repeated list items during HTML normalization. Retaining
-ordered blocks exposed ambiguous duplicate quotations. A later output was
-rejected. Reproduction found an identical sentence in two sections. The resulting [numbered reading adapter](../../src/ai/research.ts) resolves model-selected lines against the exact source text.
-Tests cover duplicate labels, wrong positions, cross-source evidence, hidden
-tails, cancellation, saved references and a synthetic checklist.
+初次规范化丢失重复列表项，恢复有序文本块后，又发现两处相同句子导致引文歧义，后一次输出被拒绝。随后[按编号定位原文](../../src/ai/research.ts)。测试还覆盖重复标签、位置错误、跨来源串用、读取范围以外的文本、取消、保存和合成清单。引用能定位并不能证明语义正确、检索完整或学生受益。
 
-Times describe single runs and exact quote navigation checks location only.
-These are operator observations on two public questions. They do not measure
-semantic accuracy, discovery recall, speed distributions or unassisted
-student benefit. Reproduction requires the public versions, which are kept
-outside Git. The authenticated university portal and private sources were
-not used.
+## 界面与历史回放 · #42
 
-## Browser evidence for #42
+用空白 Morphic 页面测得桌面和手机侧栏分别宽 256、288 像素，提问区分别宽 768、358 像素。首次适配在 320 像素时出现工具栏换行，随后隐藏非必要图标并保留文字。使用本机资料库和真实模型阅读图书馆公开页面，完成追问、查证、保存和重开。
 
-An isolated, data-free Morphic geometry check measured 256/288 px rails
-and 768/358 px question surfaces on desktop and phone. The first adapted
-pass exposed wrapping toolbar labels at 320 px. Hiding nonessential icons
-at the smallest width kept the text. The integrated home, picker and
-reader then used the real local library and live model on the public
-library page. A reading request and follow-up, quote check, save and
-reopen succeeded. No student participant was involved.
-
-Saved public opportunity results were separately restored in an isolated
-profile with outgoing POSTs intercepted. The original selection, review,
-comparison and exact citation were inspected in desktop and phone layouts.
-That is a replay of saved results, not another external discovery run.
+另在隔离环境拦截外发 POST 请求，恢复已有公开机会结果，核对了桌面和手机上的选择、人工确认、比较和引文。这次仅回放，没有重新检索。

@@ -1,29 +1,17 @@
-# Scoped assessment — Sprint 2.3
+# 逐条机会评估 · Sprint 2.3
 
-This check used the mention-level scope from [ADR 0008](../adr/0008-scoped-assessment.md). For the subsequent change in interpretation, see [ADR 0009](../adr/0009-semantic-assessment.md).
+本次检查采用 [ADR 0008](../adr/0008-scoped-assessment.md) 的单条证据范围。后续语义判断调整见 [ADR 0009](../adr/0009-semantic-assessment.md)。
 
-## Saved-snapshot check with the configured model
+## 模型实测
 
-Two separate requests used rows 1 and 3 of the public Westlake extract
-beginning `04577105`. The test conditions concerned summer 2027, an AI or
-machine-learning topic, named supervision and an explicit preference for
-a computer science background. Both requests returned proposed matches for
-the topic and supervisor. The first cited its requirements cell for the
-background preference. The third left it unknown, consistent with that
-cell being blank. The year remained unknown on both rows because neither
-contained participation dates. The document title belongs to the
-historical 2026 listing and is not evidence of a 2027 opening.
+分别对西湖大学公开摘录 `04577105` 的第 1、3 行发起请求，核对 2027 年暑期、人工智能或机器学习方向、具名导师、明确偏好计算机背景四项条件。
 
-The requests completed in approximately 3.6 and 4.6 seconds in this one
-run. The test used no additional Exa requests. It measures one provider
-run against saved text. It cannot establish semantic accuracy, live
-availability, costs or user benefit.
+- 两条记录都给出了方向和导师的匹配建议。
+- 第 1 行的背景偏好引用了本行要求。第 3 行对应单元格为空，结果保留未知。
+- 两行都未给出参与日期，因此年份均为未知。文件标题属于 2026 年历史公告，不能证明 2027 年开放。
 
-## Regression boundaries
+两次请求分别约 3.6 秒和 4.6 秒，没有新增 Exa 请求。一次已保存文本上的实测无法证明语义准确率、实时开放情况、整体成本或学生收益。
 
-[Synthetic tests](../../tests/opportunity-assessment.test.ts) cover cross-row and cross-version substitutions, widening
-a prose scope, missing and duplicate answers, incomplete citations, source
-disagreement, cancellation, grouped retry, invalidation and explicit
-checkpoint restore. Browser fixtures exercise separate earlier and later
-answers, reader navigation and per-condition retries. Retry never depends
-on an unconfirmed requirement or an automatic exclusion.
+## 回归范围
+
+[合成测试](../../tests/opportunity-assessment.test.ts)检查跨行或跨版本串用、扩大正文范围、缺失与重复答复、引文不完整、来源分歧、取消、分组重试、失效与恢复。[浏览器测试](../../e2e/opportunities.spec.ts)另行检查先后两次回答、阅读器导航和按条件重试。

@@ -8,4 +8,4 @@
 | 准备试用、备份或回滚 | [受邀试用版](trial.md) |
 | 配置或回退匿名网页读取 | [本机直连与试用私有中继](public-reader.md) |
 
-[资料授权边界](../../CONTEXT.md#资料授权) · [脚本入口](../../scripts/README.md) · [使用指南](../guide.md)
+[资料授权边界](../adr/0010-research-scope.md#资料授权) · [脚本入口](../../scripts/README.md) · [使用指南](../guide.md)
