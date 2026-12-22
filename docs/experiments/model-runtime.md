@@ -4,14 +4,12 @@ For the current setup, see [local development](../operations/development.md) and
 
 ## Decision under evaluation
 
-Use the Vercel AI SDK as the application-facing TypeScript model interface. Use its OpenAI-compatible provider for gateways such as VLab Qoder, Zod-validated JSON/tool inputs, and controlled multi-step tool execution. This reuses provider and orchestration code; Campus Lumen retains its own domain policies, access checks, task state and evidence model.
-
-Use OMP as the developer coding harness when it helps. OMP is not the Campus Lumen application runtime. Codex CLI remains an alternative to compare; do not embed a coding-agent CLI in the production service.
+[ADR 0002](../adr/0002-ai-runtime.md) records the provider and orchestration decision. The probes below tested model compatibility, tool calls and the separation between application services and development tools.
 
 ## Qoder integration boundary (2026-12-17)
 
 - Qoder CN CLI is an Agent runtime, not itself an OpenAI-compatible model endpoint. The official Qoder Agent SDK drives that runtime over a local JSONL process protocol and exposes planning, tool execution, permissions, sessions and events. It is not a drop-in Vercel AI SDK `LanguageModel`.
-- For Campus Lumen's existing `LanguageModel` interface, use the VLab OpenAI-compatible gateway and select a model ID exposed by that gateway. The local development machine has verified `/v1/models` and `/v1/chat/completions` with `Qwen3.8-Flash`; the existing model-runtime smoke test also passed against it.
+- The VLab OpenAI-compatible gateway exposed a model ID used in the local discovery, chat and tool-call checks below.
 - Keep the Agent SDK as a separate future integration option only if a product workflow explicitly needs Qoder's full Agent Harness. Do not embed the coding-agent runtime merely to access a model that is already reachable through VLab.
 - Exa is a search/content provider, not a model provider. Exa MCP is configured for Qoder CLI's public-web search and fetch tools; Campus Lumen's direct `exa-js` adapter remains a separate integration requiring `EXA_API_KEY`.
 - The [paired search benchmark](search-planning-benchmark.md) records subsequent live Exa search and content probes.
@@ -57,7 +55,7 @@ This is not a final model-quality ranking. Fixtures are synthetic; quote-fragmen
 
 ### Network path and direct-access finding
 
-This run used a loopback endpoint (`127.0.0.1:18963/v1`) and the SSH local forward carries traffic to the VLab gateway (`127.0.0.1:8963` on VLab). A direct HTTP request to `vlab.ustc.edu.cn:8963` from the workstation had a reachable TCP socket but the HTTP peer closed the connection; the same authenticated `/v1/models` request through the SSH forward returned HTTP 200. Therefore:
+This run used a loopback endpoint (`127.0.0.1:18963/v1`) and the SSH local forward carried traffic to the VLab gateway (`127.0.0.1:8963` on VLab). A direct HTTP request to `vlab.ustc.edu.cn:8963` from the workstation had a reachable TCP socket but the HTTP peer closed the connection; the same authenticated `/v1/models` request through the SSH forward returned HTTP 200. Therefore:
 
 - Keep the existing SSH forward as the confirmed transport for this VLab endpoint.
 - Do not add a second local HTTP reverse proxy in front of the loopback endpoint; it would add a hop without removing VLab.
@@ -72,4 +70,27 @@ Official references: [Qoder SDK authentication](https://docs.qoder.cn/en/cli/sdk
 - Model-proposed category and temporal hints are not verified. They must not trigger hard exclusion or become user constraints.
 - Long-source extraction through the shared gateway has shown variable latency and timeouts. Do not use this as a production SLA. Add bounded retries, incremental persistence, and explicit partial results before relying on it in a user-facing workflow.
 - The small source catalog is manually selected. It is neither exhaustive nor a benchmark gold set.
-- The current model experiment is not evidence that Qwen3.8-Flash is the best provider/model. Compare alternatives on the same frozen, independently adjudicated tasks before selecting defaults.
+- This experiment is not evidence that Qwen3.8-Flash is the best provider/model. Compare alternatives on the same frozen, independently adjudicated tasks before selecting defaults.
+
+## Gateway observations on 2026-12-17
+
+### Magpie
+
+- Magpie container healthy; authenticated model catalog returned 14 entries.
+- Qwen3.8-Flash (`qoder-cn/qfmodel`) streaming chat returned the exact
+  smoke-test text with finish reason stop and SSE DONE.
+- Application extraction: 3/3 quote-attached proposals, exact offsets,
+  zero unanchored; tool loop: two steps, one executed tool, final response.
+- The smoke test uses synthetic public evidence, not an accuracy benchmark.
+- Automatic continuation with Credits was disabled for the run.
+- Automatic provider fallback, long-running credential renewal, upstream
+  cancellation, remote deployment and multi-user access were outside this check.
+- The tested community plugin was unpinned. Review its version before shared deployment.
+
+### Local Qoder bridge
+
+- `qoder2api`: 25 unit tests passed.
+- `GET /v1/models`: HTTP 200; 13 live Qoder models returned.
+- `POST /v1/chat/completions`: streaming request through Qwen3.8-Flash returned the exact smoke-test response `LOCAL_PROXY_OK`.
+- Campus Lumen: `bun run check` passed (94 tests, 335 assertions); `bun run build` passed.
+- The tested service ran under the user systemd manager and listened only on loopback.

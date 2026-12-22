@@ -15,35 +15,25 @@ Official references:
 - Brave [Search API](https://brave.com/search/api/).
 - Firecrawl [pricing](https://www.firecrawl.dev/pricing).
 
-Prices, quotas and program eligibility can change; verify them before committing to a budget. Exa's published developer plan currently includes monthly credits without a payment method, and an education-grant application for students. Tavily also advertises a student offer.
+The candidate table reflects the dated review. Check the provider's current terms before budgeting.
 
-## Exa adapter
-
-`src/search/exa-provider.ts` uses the official `exa-js` SDK and returns:
-- result URL/title/published date/author;
-- provider rank and provider score (not confidence);
-- search highlights (not Evidence);
-- request ID, resolved search type, latency, cost, warnings and notices.
-
-It requests Exa `auto` search with `contents.highlights: true`. It does not request full page text for every result. A later source-selection step should fetch full contents, create a SourceVersion snapshot and verify exact quotation offsets.
+The [search decision](../adr/0004-search-provider.md) explains the adapter choice. The [implementation](../../src/search/exa-provider.ts) owns request options and response mapping.
 
 ## Local use
 
-Set `EXA_API_KEY` in the untracked local `.env`, then run:
+Check the [local search configuration](../operations/development.md#按需启用服务) and authorization, then run the [search probe](../../experiments/search-provider/exa-smoke.ts).
 
 ```sh
 bun run experiment:exa-search
 ```
 
-The smoke experiment runs four fixed task types: research, internship, competition and open-source. It prints provider metadata and source highlights. No API key is committed.
+The probe prints provider metadata and source highlights for the specified fixtures.
 
 ## Evidence at the initial evaluation
 
 - The ChatGPT-connected Exa search integration found official USTC 2027 research/training pages with Chinese queries. This is a useful index-quality signal, not a local project API test.
 - The first local adapter checks used deterministic fixtures. See the [subsequent live benchmark](search-planning-benchmark.md) for the authorized search and content probes.
-- The adapter tests validate mapping, filtering, cancellation and metadata. The UI now exposes an explicit public-source search action and labels returned highlights as unverified discovery snippets. It does not automatically search on every chat message. They do not establish recall, ranking quality, freshness or primary-source coverage.
-- Search highlights and provider scores must never be treated as verified facts or eligibility decisions.
-- The local keyword matcher remains a diagnostic baseline only; it is not the intended product search strategy.
+- The [adapter tests](../../tests/search-provider.test.ts) validate mapping, filtering, cancellation and metadata. They do not measure recall, ranking quality, freshness or primary-source coverage.
 
 ## Evaluation before production selection
 
@@ -57,9 +47,7 @@ Send only the minimum non-sensitive query needed for public-web discovery. Do no
 
 ## Selected-source content retrieval
 
-`src/search/exa-content-provider.ts` uses the official Exa Contents API through `exa-js`. It retrieves text only for explicitly selected HTTPS URLs (maximum five), with a bounded character budget and timeout. It uses `livecrawl: "preferred"` and preserves provider-reported metadata, cost, missing URLs and character counts.
-
-Run the optional live probe after configuring `EXA_API_KEY`:
+The [content probe](../../experiments/search-provider/exa-content-smoke.ts) calls the configured provider for selected public pages.
 
 ```sh
 bun run experiment:exa-content

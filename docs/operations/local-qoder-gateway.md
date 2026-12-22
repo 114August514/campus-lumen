@@ -1,6 +1,6 @@
 # Local Qoder OpenAI-compatible Gateway
 
-Updated: 2026-12-17
+Recorded environment on 2026-12-17. Check the installed user service before using these commands.
 
 ## Runtime
 
@@ -9,7 +9,7 @@ This previously verified bridge is retained as a fallback. The current developme
 - Base URL: `http://127.0.0.1:18964/v1`
 - User service: `qoder2api-local.service`
 - Unit: `~/.config/systemd/user/qoder2api-local.service`
-- Source checkout: `~/Projects/qoder2api`
+- Source checkout: the independent `qoder2api` checkout used by the service
 - Source revision: `6f7ecb5` (same revision deployed on VLab)
 - Python: 3.12 virtual environment in the source checkout
 - Bind address: loopback only (`127.0.0.1`)
@@ -44,13 +44,7 @@ console.log({ status: response.status, models: body.data?.map((model) => model.i
 JS
 ```
 
-## Verification on 2026-12-17
-
-- `qoder2api`: 25 unit tests passed.
-- `GET /v1/models`: HTTP 200; 13 live Qoder models returned.
-- `POST /v1/chat/completions`: streaming request through Qwen3.8-Flash returned the exact smoke-test response `LOCAL_PROXY_OK`.
-- Campus Lumen: `bun run check` passed (94 tests, 335 assertions); `bun run build` passed.
-- The tested service ran under the user systemd manager and listened only on loopback.
+For the results of the original setup, see [local bridge verification](../experiments/model-runtime.md#local-qoder-bridge).
 
 ## Rollback to VLab
 

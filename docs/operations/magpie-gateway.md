@@ -1,9 +1,8 @@
 # Magpie gateway
 
-Campus Lumen uses Magpie as a development deployment dependency, via the
-existing Vercel AI SDK OpenAI-compatible client. Keep deployment configuration
-in this repository for now; do not fork Magpie, embed a coding-agent runtime,
-or introduce a second provider abstraction.
+[ADR 0002](../adr/0002-ai-runtime.md) explains the gateway choice.
+Use this page to configure the development gateway. For the application
+itself, see [local development](development.md).
 
 ## Deploy
 
@@ -39,19 +38,9 @@ docker exec magpie-gateway magpie provider models qoder-cn
 bun run experiment:model-runtime
 ```
 
-## Verified 2026-12-17
-
-- Magpie container healthy; authenticated model catalog returned 14 entries.
-- Qwen3.8-Flash (`qoder-cn/qfmodel`) streaming chat returned the exact
-  smoke-test text with finish reason stop and SSE DONE.
-- Application extraction: 3/3 quote-attached proposals, exact offsets,
-  zero unanchored; tool loop: two steps, one executed tool, final response.
-- The smoke test uses synthetic public evidence, not an accuracy benchmark.
-- The Qoder plugin's automatic continuation with Credits remains off.
-- Automatic provider fallback, long-running credential renewal, upstream
-  cancellation, remote deployment and multi-user access are not yet validated.
-- The installed community plugin is not pinned; review its version and
-  updates before shared deployment.
+The [recorded gateway checks](../experiments/model-runtime.md#magpie)
+describe the tested environment. The model experiment uses the configured
+provider and can incur charges.
 
 ## Rollback
 

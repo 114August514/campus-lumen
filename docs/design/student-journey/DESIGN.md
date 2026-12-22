@@ -1,120 +1,45 @@
-# Campus Lumen · V2 research workspace
+# Campus Lumen 设计规范
 
 ## 1. Visual Theme & Atmosphere
 
-A quiet white reading surface with a low-contrast navigation rail. Open to
-one question. Bring context in beside the answer when the reader needs it.
-The open blue compass is the recognizable element. The product is for
-university students across subject areas.
+为学生阅读和研究设计。首页从一个问题开始，正文、来源和结论是视觉主体。白色阅读面、低对比度导航、按需出现的上下文面板贯穿同一工作区。
 
 ## 2. Color
 
-Paper #FFFFFF, navigation #F7F8FA, ink #1C2331, secondary #596575, fine
-rules #E3E7ED. Preserve the original #0969DA compass and use a darker
-blue #075DC5 for primary controls, links, keyboard focus and active
-references. Pale blue indicates selection. Reserve warning and error
-colors for genuine uncertainty or failure. Always include text.
+[主题](../../../src/theme.ts)维护颜色值与语义色，[样式表](../../../src/styles.css)维护页面级样式。主色用于操作、选中、焦点和证据引用。警告与错误色只表示真实状态，并配文字。不要另建页面色板。
 
 ## 3. Typography
 
-Use the system sans-serif stack with PingFang SC, Microsoft YaHei and
-Noto Sans CJK SC. Normal tracking. Use 14 px navigation, 13 px metadata,
-16 px reading text, 20–24 px article headings and one 28–32 px home prompt.
-Keep article line height near 1.8. Use the local serif stack for original
-source text at 16 px and 1.85 leading. Wrap long and multilingual content.
+沿用系统无衬线字体栈。区分标题、正文、导航和次要信息。原文采用独立的衬线阅读样式，保留段落与高亮。长标题和中英文混排可换行，不靠缩小字号展示更多列。
 
 ## 4. Spacing & Grid
 
-Use 4 and 8 px increments. Reference shell width 256 px with 8 px rail inset.
-Cap the question surface at 768 px including its breathing space. Keep text
-near 38–44 em. Use a narrow inspector for secondary controls. No page-wide
-horizontal scroll. Give only tables and source excerpts their own scroll.
+沿用主题间距。工作区宽度不足时先收起辅助内容。保持正文可读行长，允许面板内部滚动，禁止整页横向溢出。产品实际尺寸见[样式表](../../../src/styles.css)，参考产品的测量值只用于对照。
 
 ## 5. Layout & Composition
 
-The home view presents one open question, compact entry actions and three
-real examples. Recent work appears only when real data exists. In a task,
-put the proposed focus and next useful action together. Reveal requirements,
-saved sources, comparisons and generated work on demand. The reader gives
-the most width to the answer, with source selection and follow-up within
-reach. At narrow widths, show one reading pane at a time. Use drawers for
-the two workspace side panels and full-height dialogs for source selection.
-
-The right pane is for context, not the complete workflow. Use four fixed
-tabs over a single scrolling list. The task question, background, essential
-conditions, preferences, requested facts and unresolved items have different
-meanings. Show only present groups. The current selection is shared between
-sources, reading and comparison. Keep one short property editor active.
-Full conversations, matrices, provenance and output content expand outside
-the supporting pane. Progress management belongs in its own menu.
-
-A project switcher anchors the rail. Recent research sits below its main
-actions. The question surface retains the #42 visual language. A reviewable
-plan, progress and cited result live with the conversation. Source, file
-and interest lists use the existing document rows and MUI dialogs.
-
-For #61 keep the three prompt cards and all permanent composer actions.
-Remove the extra heading and card subtitles. Reserve quieter text for context
-that changes an action. Group quota and logout. Only secondary research
-parameters collapse. Show the actual outgoing scope and limits before approval.
-
-For comparisons, size the matrix to the actual reading pane. In a narrow
-two-subject view, use the Mac comparison structure. Put the left-aligned
-dimension above a single fine rule and two equally wide values. Keep
-footnote references small on screen and easy to tap.
-With more subjects in a narrow pane, keep related values together under
-one dimension and put each subject name next to its value. Preserve body
-type size, inline citations and the full text.
+- 首页保留三个可点选的示例和输入框的四个常驻操作。最近记录只显示真实内容。对话、调研进度与成果沿用同一工作区。
+- 侧栏承载项目、近期对话和研究方法。上下文面板用四个标签页和一个滚动区，按需显示来源、需求、比较和成果。默认阅读，主动编辑时再显示控件。长文、完整比较及复杂编辑进入主区域或展开视图。
+- 阅读器优先展示正文。宽屏保留来源和追问，窄屏一次显示一个面板。[窄屏对照表](design-contract.md#narrow-comparisons)按实际可用宽度排布。
 
 ## 6. Components
 
-Keep V2 React, Material UI and shared theme overrides. Use flat lists,
-ordinary text buttons, compact toolbars and inline source links. Use a
-single moderate radius on the composer. Keep ordinary controls at 6–8 px.
-Use checkboxes for selection, normal links for original web pages and
-buttons for local actions. Keep native table semantics, sticky labels,
-expandable comparison, status text and accessible horizontal scrolling.
+复用 React、Material UI 的控件与主题。普通信息用平面列表，按钮触发操作，链接访问原站。支持键盘和触控。共享组件的行为以[资料行](../../../src/SelectableDocumentRow.tsx)、[项目切换](../../../src/ResearchHome.tsx)和[比较表](../../../src/DecisionTable.tsx)为准。
 
-Review research scope in the existing dialog. Keep optional directory selection
-clearable, show only active rounds, and place the exact outgoing limits directly
-above confirmation. Distinguish a paper record from full-text evidence.
-
-Keep manual sources in the rail. In the existing full-width small dialog,
-use a flat tab pair to separate public capture from ephemeral personal results.
-Use plain text for progress and reading scope.
-
-Use the rail for saved methods. Keep guided questions in the existing needs dialog. Show only the current question group and the editable summary.
+调研方案保留可清除的起点、可编辑的检索词以及确认操作。次要参数可以折叠，接收方、发送范围、阅读预算和费用放在决定旁。题录与全文、公开与个人渠道、检索与选读要可区分。
 
 ## 7. Motion & Interaction
 
-Use a visible focus ring and respect reduced motion. Keep focus in modal
-surfaces and return it to the trigger. No model call on opening a reader or
-restoring local state. Enter submits only outside input-method composition.
-Do not hide a pending selection, unsaved work or a failed request. No
-automatic retrieval. Review exactly what goes out before searching.
+保留可见焦点和减少动画偏好。弹窗内管理焦点，关闭后回到触发位置。输入法组词时不能误提交。打开已有简报和恢复进度不得自动发起付费请求。待确认选择、未保存内容、失败和未覆盖范围始终可见。
 
 ## 8. Voice & Brand
 
-Use the unchanged [open compass](../../../public/campus-lumen-mark.svg)
-from the owner in navigation, home, browser favicon and future presentation
-materials. Preserve its proportions and clear area. An adjacent text name
-makes the image decorative. Show Campus Lumen as an independent service.
-Use the document typography and restraint discussed in ustc-vis. No school
-marks, official lockups, institutional palette or copied V1 implementation.
+产品名是 **Campus Lumen**。首页、导航、浏览器图标与后续展示材料只使用所有者提供的[开放罗盘](../../../public/campus-lumen-mark.svg)。保持矢量图的原始几何、比例、颜色与留白。紧邻可见名称时，图标作为装饰处理。
 
-Use short Chinese labels that tell students what will happen. Name the
-source, scope, evidence and missing facts at the point of use. Hide
-implementation detail behind an explicit disclosure.
+项目独立运营。参考 `ustc-vis` 的文档排印与阅读原则，不使用校徽、校名标准字、官方组合标志或高校专属配色。不得添加图标底板、渐变、阴影或其他产品的品牌资产。
 
-For general-purpose features, describe the action, what the feature can do,
-and any consequences that affect the user's decision. Leave the purpose,
-domain and intent to the user. Keep internal category labels out of helper text.
+中文文案只说明用户能做什么、实际范围及重要后果。把证据缺口放在相关结论旁。通用输入字段不预设身份、偏好、主题或意图，不把内部分类或配置名直接呈现给学生。
 
 ## 9. Anti-patterns
 
-No slogan above the question, duplicated title, fictional account, sample
-activity, sparkle icon, gradients, outer frame around every section, repeated
-chip rows, decorative shadows, fake progress or permanently visible setup
-manuals. Do not present the summer research case as the product definition.
-Never suppress a conflict, an unconfirmed suggestion, an external request
-or the distinction between saved public snapshots and live search.
+避免重复标题、说明性口号、固定欢迎语、空入口、层层卡片、装饰标签和星光图标。不要把单个验证场景写成产品定义，也不要用虚构数据填充空状态。保留冲突、未确认和不确定性，清楚区分历史回放、模拟输入与实时检索。

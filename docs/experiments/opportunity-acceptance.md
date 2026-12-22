@@ -4,6 +4,8 @@ Engineering checks on 2026-12-18, refs #29, #7 and #5. These are operator-select
 cases with manually chosen conditions and expected statuses. No student trial,
 independent adjudication, search recall or provider quality estimate is implied.
 
+The results describe the original runs. [ADR 0009](../adr/0009-semantic-assessment.md) later superseded the text expansion rule tested here. The [current semantic checks](semantic-assessment.md) have a separate evaluation scope.
+
 ## Inputs
 
 The [manifest](../../experiments/opportunity-workflow/versions.ts) pins full
@@ -115,7 +117,7 @@ Sprint 2.4 results at commit `6120750`. For current runs, see
   in 42.260 s, with a first completed assessment at 34.845 s. A review
   using synthetic mixed-role and waiver examples found that extending
   every list could wrongly include a different applicant's requirement.
-  The final rule extends only through adjacent unqualified document names.
+  The rule tested in that run extended only through adjacent unqualified document names.
   Both affected recordings needed one updated assessment each. The first
   two recordings still matched all request inputs without a new call.
 - The final end-to-end run used 13 fresh calls, with no reused responses.

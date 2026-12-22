@@ -1,6 +1,6 @@
-# 0002 — Reuse an application model SDK; keep domain orchestration owned
+# 0002 — 模型接入和任务编排的职责边界
 
-Status: accepted for the first vertical slice, subject to provider-level validation.
+Accepted for the first vertical slice. Validate each provider independently.
 
 ## Context
 
@@ -18,7 +18,7 @@ Campus Lumen needs provider portability, typed structured outputs, tool calls, s
 
 ## Evidence
 
-On 2026-12-17, VLab model discovery and Qwen3.8-Flash chat/tool-call requests succeeded. An AI SDK tool call was executed and its result returned to the model in a two-step run. A small synthetic extraction produced three quote-attached proposals with exact offsets. OMP 19.0.1 also used an isolated OpenAI-compatible provider profile and its read tool successfully.
+The [runtime experiment](../experiments/model-runtime.md) records the tested gateway, tool loop, extraction and isolated coding-agent probes. The comparison establishes why an application SDK was sufficient for the first slice.
 
 ## Limitations
 
@@ -30,4 +30,4 @@ On 2026-12-17, VLab model discovery and Qwen3.8-Flash chat/tool-call requests su
 
 ## Consequences
 
-We reuse the provider and tool execution machinery, while keeping product semantics replaceable and testable. The first vertical slice can proceed with explicit partial results and evidence review; unresolved provider quality does not block the rest of the product.
+We reuse the provider and tool execution machinery, while keeping product semantics replaceable and testable. Provider failures must leave partial results and evidence available for review.

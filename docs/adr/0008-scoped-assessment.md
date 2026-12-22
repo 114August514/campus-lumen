@@ -1,14 +1,14 @@
 # 0008 — Assess one evidence set at a time
 
-Accepted for Sprint 2.3, refs #28, #7 and ADR 0007.
+Accepted for Sprint 2.3, refs #28, #7 and [ADR 0007](0007-opportunity-evidence.md).
 
 ## Decision
 
-An assessment request covers one selected mention and 1–12 explicitly
-confirmed hard conditions or preferences. The browser resolves identity
-decisions into candidates and dispatches at most two independent requests
-at once. Unknown questions stay in the browser. Users may compare up to
-four candidates. No rule removes a candidate or ranks people.
+Each request covers one selected mention and the user's confirmed conditions.
+Unresolved questions stay in the browser. The browser groups mentions only
+after identity review and bounds concurrent requests. No rule removes a
+candidate or ranks people. The [assessment contract](../../src/opportunity-assessment.ts)
+and [workspace](../../src/useOpportunityAssessment.ts) define the active limits.
 
 The server retrieves the public version and verifies the content hash,
 title and evidence. It reconstructs recognized table rows and compares

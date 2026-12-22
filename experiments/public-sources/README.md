@@ -1,28 +1,25 @@
-# Public-source feasibility pilot
+# 公开来源采集与回放
 
-Run from repository root:
+[采集程序](run.ts)只使用[实验清单](catalog.ts)中事先选定的公开页面。它用于验证正文提取和精确定位，不会抓取[产品目录](../../data/README.md)中的所有站点。
+
+先完成[本机准备](../../docs/operations/development.md#第一次运行)。在仓库根目录按需要选择以下一种方式。
+
+## 回放已有快照
 
 ```sh
-bun install --frozen-lockfile
-bun run check
-bun run pilot:public
-bun run pilot:public -- 本科生 报名
 bun run pilot:public -- --replay public-ABC123 本科生 报名
 ```
 
-Use the actual directory name printed by a live run in place of public-ABC123.
-Live capture and offline replay are separate; replay never calls the network.
-Local normalized text snapshots and reports live under ignored data/captures/.
-Do not commit source captures or private data. Hashes identify normalized text,
-not the original HTML; exact offsets refer to that text, not the live page.
+将 `public-ABC123` 换成已有采集目录的名称。回放只读取本机文件，不联网。缺少快照时不能把新抓取的内容当作原版本。
 
-The catalog is a small manually selected list of public primary sources. It
-tests feasibility, not coverage. Literal term matching intentionally keeps
-cross-category hits and is not semantic matching, eligibility or recommendation.
-Extraction can omit JS-rendered text, non-UTF-8 material, attachments, and
-content outside selected HTML elements; timestamps not established are null.
-There is no source-authority/entailment scoring or automatic hard exclusion.
-This is a local CLI, not an arbitrary-URL network-facing API.
+## 采集新的公开样本
 
-The real benchmark and separate authorized-browser acquisition are tracked in
-Issues #5 and #4. No external judge or model call is required for this pilot.
+确认允许访问实验清单中的公开网址后执行。可在命令后加 `-- 本科生 报名` 等字面查询词。
+
+```sh
+bun run pilot:public
+```
+
+程序输出目录保存在被 Git 忽略的 `data/captures/` 下。摘要值和偏移量对应规范化正文。动态页面、特殊编码、附件和未提取的内容可能缺失。字面命中仅用于诊断，不能证明适用性、时效或召回率。
+
+[把可信快照接入本机服务](../../docs/operations/development.md#按需启用服务) · [其他实验](../../docs/experiments/README.md)

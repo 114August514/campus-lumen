@@ -1,35 +1,17 @@
-# 0006 — Retrieve full text only for selected sources
+# 0006 — 按选择获取正文并保留版本
 
-Status: accepted for the Phase 1 selected-source acquisition slice; live validation was pending at decision time.
+已采纳。最初针对用户勾选网页的流程，实时验证见下方实测记录。
 
-## Context
+## 决策
 
-Search highlights are useful for discovery but are not sufficient for claim extraction or exact evidence anchoring. Fetching full text for every search result is wasteful and may increase cost and unnecessary content processing.
+搜索摘要不足以支持正文抽取和原文定位。获取每条结果的全文会增加费用和不必要的数据处理。常规搜索只展示线索，由用户勾选公开网址。深度研究可在用户核准的范围内选读，不能借此扩展外发授权。
 
-## Decision
+使用独立的[正文服务契约](../../src/search/content-types.ts)，首个适配器复用 [Exa Contents](../../src/search/exa-content-provider.ts)。保留请求标识、费用、网址、标题、作者、提供方报告的发布日期、读取范围和未返回项。不能把报告日期直接当成已验证的发布时间。
 
-- Add a separate `ContentProvider` interface and Exa Contents API adapter using the official `exa-js` SDK.
-- Retrieve content only for explicitly selected URLs, up to five per request.
-- Require HTTPS URLs, bound content to 1,000–24,000 characters (default 16,000), and apply a 20-second request timeout.
-- Request Exa text with `livecrawl: "preferred"` for selected sources.
-- Preserve provider request ID, cost, URL, title, provider-reported publication date, author, text length and URLs not returned. A shared SourceVersion builder creates deterministic content hashes and records whether the text came from direct HTTP or provider extraction.
-- Do not treat provider-reported publication dates as verified facts. Do not treat retrieved text as an Evidence record until it is versioned and exact offsets are checked.
-- Keep search and content retrieval separate so the system does not fetch every candidate.
+[快照构建](../../src/acquisition.ts)记录获取方式和正文摘要值。原文位置相对于该不可变版本。提供方提取的文本可能遗漏网页内容。只有核对出处、版本与原文范围后，才可把摘录作为证据。
 
-## Limitations at decision time
+## 失败与恢复
 
-The first checks used deterministic fixtures. The provider returns extracted text, which may omit parts of the original page. See the [subsequent live probes](../experiments/search-planning-benchmark.md) for measured coverage.
+[批量获取](../../src/server/source-analysis-batch.ts)在调用模型前逐份保存版本。缺失和失败单独显示，抽取失败时保留已取得的快照供复查和重试。请求范围、字符预算和超时以对应契约及适配器为准。
 
-## Phase 1 integration
-
-- POST /api/sources/analyze-batch accepts one to five unique user-selected HTTPS
-  URLs. It retrieves them in one provider call, preserves per-URL omissions and
-  failures, persists each returned immutable SourceVersion before extraction,
-  and runs at most two model extractions concurrently.
-- A model extraction failure does not remove the saved snapshot. The source can
-  be loaded from the local source store and analyzed again later.
-- The Sources panel exposes explicit checkboxes and an explicit batch action;
-  nothing is fetched merely because search results are displayed.
-- Tests cover URL bounds, duplicate rejection, provider omissions/failures,
-  persistence, partial extraction failures and concurrency limits.
-- This decision initially covered the local flow. The [trial service](../operations/trial.md) has a separate authentication and quota boundary.
+初期用固定样例验证，后续证据见[服务实测](../experiments/search-planning-benchmark.md)和[端到端验证](../experiments/live-vertical-slice.md)。[回归测试](../../tests/server-source-analysis-batch.test.ts)覆盖重复网址、失败隔离、持久化与并发。

@@ -2,8 +2,7 @@
 
 Accepted for Sprint 2.5, refs #33, #28 and #29. Updates the interpretation
 and evidence selection portions of [0007](0007-opportunity-evidence.md) and
-[0008](0008-scoped-assessment.md). The product is in the integration and
-delivery phase described in [AGENTS.md](../../AGENTS.md).
+[0008](0008-scoped-assessment.md). The [integration decision](0001-foundation.md#集成优先) explains the choice to reuse existing tools.
 
 ## Context and audit
 
@@ -63,9 +62,8 @@ benefit justify the added latency and cost. No automatic exclusion.
 
 ## Verification
 
-Keep deterministic tests for schema, citation integrity, cancellation,
+Use the [shared interpretation contract](../../src/semantic-assessment.ts) and [assessment policy](../../src/ai/semantic-assessment.ts) for both evidence scopes. Keep deterministic tests for schema, citation integrity, cancellation,
 partial failures and recovery. Exercise prior language cases through the
-configured model separately. Freeze the contract before authors prepare
-unseen cases. Keep original outcomes and report all failures. See the
+configured model separately. Follow the [evaluation protocol](../experiments/README.md#验证约定) for unseen cases. Keep original outcomes and report all failures. See the
 [Sprint 2.5 validation notes](../experiments/semantic-assessment.md).
 A semantic fixture pass does not measure usefulness to students.

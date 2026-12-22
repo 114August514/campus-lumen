@@ -1,8 +1,8 @@
 # 校内资料本机接入
 
-2026-12-18。关联 #44，基于前端草稿 #43。Campus Lumen V2 与
-[USTC-Know V2](https://github.com/114August514/ustc-know/tree/2f7b19e0c53a8a56716be81ec7185e8718fb0044)
-分别维护。后者的 main 已合入 rewrite/v2，本轮没有修改它的代码或数据。
+2026-12-18 · [任务 #44](https://github.com/114August514/campus-lumen/issues/44) · [前端基线 #43](https://github.com/114August514/campus-lumen/pull/43)
+
+本轮只读使用 [USTC-Know 的指定提交](https://github.com/114August514/ustc-know/tree/2f7b19e0c53a8a56716be81ec7185e8718fb0044)及获准的上游产物。两个项目独立维护，没有改写上游代码或数据。
 
 [使用与核对原文](../guide.md#找到可核对的资料) · [本机接入与授权](../operations/development.md#校内资料与项目文件)
 

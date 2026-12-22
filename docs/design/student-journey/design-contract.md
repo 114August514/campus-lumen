@@ -1,11 +1,9 @@
 # Student journey design contract
 
-## Job
-
-Design the V2 question surface, research workspace, source selector and
-cited output for a first-time university student. A task can end with a
-single answer, organized information, a checklist or a comparison. Keep
-the original summer research path intact as one validation case.
+This record connects observed references to specific interface decisions.
+See the [product definition](../../../CONTEXT.md), [visual rules](DESIGN.md)
+and [frontend workflow](implementation-handoff.md#reference-first) for their respective scopes.
+Reference dimensions describe the observed product unless explicitly identified as Campus Lumen measurements.
 
 ## Evidence and boundaries
 
@@ -18,21 +16,11 @@ screenshots are kept outside the repository. Do not redistribute them.
 | [NotebookLM](https://blog.google/innovation-and-ai/models-and-research/google-labs/notebooklm-new-features-december-2024/) | observed | Separate source selection, central reading, studio actions, bounded panes | Put the brief at the center and questions at the right | Marks, sample notes, exact branded controls |
 | [Gemini Canvas](https://blog.google/products-and-platforms/products/gemini/gemini-collaboration-features/) | observed | Visible context by the composer and explicit action | Show the actual evidence count, scope and missing evidence | Greeting, assets, product copy or simulated answers |
 | [Drive Home](https://workspaceupdates.googleblog.com/2023/11/introducing-new-homepage-view-in-google-drive.html) | observed | Compact file rows with dates and actions | Save to this browser and download a portable brief | Account controls, branding and cloud claims |
-| [Material canonical layouts](https://m3.material.io/foundations/layout/canonical-layouts) | observed | List-detail distinction, selected item, supporting context | Use V2 dialogs, tabs and original-text reader | Illustration, palette or icons from the demo |
+| [Material canonical layouts](https://m3.material.io/foundations/layout/canonical-layouts) | observed | List-detail distinction, selected item, supporting context | Use existing dialogs, tabs and original-text reader | Illustration, palette or icons from the demo |
 | [Open Notebook](https://github.com/lfnovo/open-notebook/blob/main/frontend/src/app/%28dashboard%29/notebooks/%5Bid%5D/page.tsx) | observed | 24 px inset and gutters, equal source and note bases, flexible chat, three mobile tabs | Use installed MUI primitives and favor the central reading surface | Application code, data clients, branding and account model |
 | Existing Campus Lumen at 181c290 | observed | Consent, local checkpoint and snapshot dialog | Replace the dead brief entry and connect comparison results | Placeholder actions in the primary path |
 | Independent identity and research-first validation | provided | Existing slate-blue theme and confirmed goals | Apply to a task-specific reader | School logo and implied affiliation |
 | Brief centered as primary action | inferred | Use the middle for reading | Test in narrow mode | Unverified claims of usability |
-
-## Direction
-
-Use one white research surface with a muted collapsible navigation rail,
-an open question as the entry and a readable article as the destination.
-Turn on context when it helps the current action. Give blue to the
-compass, actions, selected state and exact evidence references. Keep the
-source text distinct from interface copy. Home, task and reader are
-parts of the same product. The following material records the references
-and the decisions that led here.
 
 ## Risks and checks
 
@@ -85,8 +73,8 @@ source navigation. Never hide an unknown behind an ambiguous dash.
 | --- | --- | --- | --- | --- |
 | [ChatGPT Deep Research](https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt) | observed in official guide | Scope review, progress and revision before further work, cited output | A short scope preview and explicit data boundaries | No claim of autonomous deep research, no branded layout |
 | [Perplexity Search](https://www.perplexity.ai/en-GB/hub/products/search) | observed in published product images | Question at the top, inline source access, follow-up in context | Use local versioned citations | No third-party UI artwork or claims |
-| [Morphic](https://github.com/miurla/morphic/blob/main/components/chat-panel.tsx) | observed in React source | Centered max-w-3xl, px-4, gap-2, rounded-3xl composer | Use the existing V2 MUI theme and separate public search | No external runtime, client state or identity |
-| [V2 baseline](../../../CONTEXT.md) | provided | Open questions can end at an explanation. Students decide | Put research alongside option comparison | No opportunity requirement |
+| [Morphic](https://github.com/miurla/morphic/blob/main/components/chat-panel.tsx) | observed in React source | Centered max-w-3xl, px-4, gap-2, rounded-3xl composer | Use the shared MUI theme and separate public search | No external runtime, client state or identity |
+| [Product scope](../../../CONTEXT.md) | provided | Open questions can end at an explanation. Students decide | Put research alongside option comparison | No opportunity requirement |
 
 The public OpenAI guide was available through web reading. Its signed-in
 product was not inspected. Local Chromium did not load the OpenAI page.
@@ -99,22 +87,11 @@ previous task's question as the current intent.
 
 ## Campus Lumen brand
 
-Use the owner-provided [open compass](../../../public/campus-lumen-mark.svg)
-unchanged. It is the only brand asset imported from V1. Preserve the SVG
-viewBox, open ring, proportions, clear space and blue (#0969DA). Use the
-same file in the home view, application navigation, sidebar, favicon and
-future presentation materials. No generated sparkle mark, badge behind
-the compass, gradients, shadows or institutional co-branding. The visible
-name stays Campus Lumen. An adjacent name makes the image decorative.
+The owner provided the compass as the sole reusable brand asset. The
+`ustc-vis` guidance limits independent projects to compatible reading
+principles. [Voice and brand](DESIGN.md#8-voice--brand) governs its use.
 
-The local ustc-vis skill explicitly excludes independent products from
-the university identity. Apply only its document reading principles here.
-Use plain paper, ink, fine rules, restrained metadata, sans-serif controls
-and readable serif source excerpts with generous leading. No official
-emblem, university wordmark, masthead or university color system. V2
-retains its own Material UI theme, application structure and components.
-
-## Sprint 4 · system review
+## Workspace references
 
 Additional public product references were observed on 2026-12-18.
 Measurements refer to source code or published examples. A help article
@@ -127,7 +104,7 @@ was inspected or embedded.
 | [Notion sidebar](https://www.notion.com/help/navigate-with-the-sidebar) | observed in Chromium | Compact document rows, contextual expansion, collapsed navigation | Only show real local work | Emoji, template categories or account switcher |
 | [ChatGPT Search](https://help.openai.com/en/articles/9237897-searching-the-web-with-chatgpt) | observed in official guide | Inline references and separate source access | Resolve a citation to the exact local version | Search claims, account data or assumed geometry. Browser access to the guide returned 403 |
 | [Morphic sidebar](https://github.com/miurla/morphic/blob/main/components/ui/sidebar.tsx) and [panel](https://github.com/miurla/morphic/blob/main/components/chat-panel.tsx) | observed in React source | 16 rem desktop rail, 18 rem phone drawer, 768 px composer, secondary toolbar | Reproduce the geometry first. Use MUI, reduce rounding and adapt information density | Upstream source files, identity and dependencies |
-| Campus Lumen compass, user direction and local ustc-vis boundaries | provided | Original geometry, neutral student product, well-set documents | Share one SVG across views | University marks, V1 code or AI sparkle glyphs |
+| Campus Lumen compass, user direction and local ustc-vis boundaries | provided | Original geometry, neutral student product, well-set documents | Share one SVG across views | University marks, legacy code or AI sparkle glyphs |
 | Delayed context and simpler reading hierarchy | inferred | Let the task reveal tools | Test with real saved versions | Claims about independent student usability |
 
 Before broad rollout, inspect an isolated shell and high-fidelity home,
@@ -137,7 +114,7 @@ download, restoration, cancellation, keyboard focus and narrow screens.
 Old views are regression evidence. Preserve their functions, not their
 prototype wording. Ordinary student usability remains unmeasured.
 
-## Supporting pane · #42
+## Supporting pane
 
 A university student should be able to glance at what the current question
 uses, change one property and get back to reading. The supporting pane has
@@ -154,7 +131,7 @@ comparison and working on an output each need their own space.
 | [Open Notebook sources](https://github.com/lfnovo/open-notebook/blob/main/frontend/src/app/%28dashboard%29/notebooks/components/SourcesColumn.tsx) and [notes](https://github.com/lfnovo/open-notebook/blob/main/frontend/src/app/%28dashboard%29/notebooks/components/NotesColumn.tsx) | observed in React source | Fixed header, one scrolling list, 8 px gaps, title wrap, 32 px overflow action | Reproduce layout in isolation. Adapt to flat MUI rows and always reachable actions | Upstream cards, color bars, account model and providers |
 | Real public task restore and long five-condition history | provided and observed | Keep original wording, provenance, explicit confirmation and unknowns | Split question, clarification and requirements; leave legacy classifications intact | Inferring a profile or converting missing data to a preference |
 
-Use a quiet four-tab inspector with one scroll area, 16–20 px insets,
+The initial proposal used a four-tab inspector with one scroll area, 16–20 px insets,
 36–44 px interactive rows and a single menu for progress and secondary
 operations. Group by purpose. Show selected documents before the library,
 student-approved conditions separately from questions and generated work
@@ -169,8 +146,7 @@ structured background or information requests. Do not invent either.
 ## Continuing research in a project
 
 Students can resume several lines of inquiry, choose reusable context, check
-files and authorize a bounded research pass. Retain the shell measured for
-#42. The same article and source reader must handle fresh research.
+files and authorize a bounded research pass. Keep the existing shell. The same article and source reader must handle fresh research.
 
 | Reference | Confidence | Keep | Change | Do not copy |
 | --- | --- | --- | --- | --- |
@@ -195,44 +171,17 @@ visible focus ring and keep warnings, outbound scope and limits beside
 the relevant decision. Use plain replies without a greeting or a second
 copy of the plan. Project files and campus matches use flat document rows.
 
-## Unified document-selection and palette discipline
+## Document selection
 
-Observed across CampusDialog, ProjectFiles, StudyDialog, SourceAnalysis,
-ProjectDialog, ComparisonDialog and BriefReader during defense review:
-mixed row click semantics (checking vs opening preview) caused accidental
-previews, and comparison headers were stretched by inline warning alerts.
+The review found that opening a preview could change selection. The
+[shared row](../../../src/SelectableDocumentRow.tsx) separates these actions
+when a preview exists. A checkbox selects the document. The title opens the
+original. When there is no preview, the label can toggle selection.
+[Campus tests](../../../e2e/campus.spec.ts) cover this separation.
 
-- **One selectable-row contract**: Every document list with a leading
-  checkbox (`StudyDialog`, `CampusDialog`, `ProjectFiles`, `SourceRows`)
-  uses one shared flat `SelectableDocumentRow` pattern separated by
-  `1px` hairline dividers (`#E3E7ED`). Clicking anywhere on the checkbox,
-  title or metadata toggles selection with pale blue (`#EDF4FF`).
-  Secondary actions (`预览`, `分析`, overflow menu, remove) sit in a
-  trailing slot so selection never opens an unintended preview modal.
-- **Strict palette & restraint (`DESIGN.md` §2 & §9)**: Use only
-  `#FFFFFF`, `#F7F8FA`, `#1C2331`, `#596575`, `#E3E7ED`, `#075DC5` and
-  `#EDF4FF`, reserving `success.main` / `warning.main` / `error.main`
-  strictly for concise status text and small indicators. No custom
-  colored fill banners, repeated chip rows or outer box frames around
-  ordinary sections.
-- **Comparison clarity**: Comparison headers carry only candidate
-  identity, nowrap metadata and a concise text link to any risk notice.
-  Full warnings sit in a quiet `#F7F8FA` collapsible region above the
-  sticky matrix, keeping the matrix above the fold.
-- **Home composer & starter grid (Perplexity / Claude / Morphic ref)**:
-  - *Keep*: Single-row composer footer from 320 px upward (compact horizontal
-    action strip beside the right-anchored send button, never wrapping the
-    send button onto a second row); balanced 3-column horizontal starter grid
-    matching the 680 px composer width on desktop (`12 px` gutter, `16 px`
-    card inset, `32 px` top / `12 px` bottom heading rhythm, equal-height
-    aligned bottom hint baselines) collapsing to 1 column on narrow mobile.
-  - *Change*: Ground all 3 starters in real student tasks (`校内问答` /
-    `资料整理` / `机会探索`) with Campus Lumen's quiet `#FFFFFF` / `#F7F8FA`
-    / `#E3E7ED` palette and outline icons; ensure external CSS overrides beat
-    MUI Emotion specificity (`(0,2,0)`) and verify computed geometry in
-    Chromium.
-  - *Do not copy*: Colorful category pills, sparkle/AI icons, drop shadows,
-    gradients or marketing slogans.
+Comparison headers retain identity and a link to details. Warnings stay
+outside the matrix to keep the headers aligned. For styling and example
+cards, follow the [design system](DESIGN.md) and the [home reference](#one-question-at-a-time).
 
 ## Research scope review
 
@@ -269,7 +218,7 @@ These are official walkthroughs and current local components, not signed-in Goog
 
 | Reference | Evidence | Keep | Adapt | Exclude |
 | --- | --- | --- | --- | --- |
-| Existing deployed login and verification screens | Observed in the trial build | Google Account style, separate invitation and code steps | Return to the shared V2 workspace and isolate account storage | Any Google identity claim |
+| Existing deployed login and verification screens | Observed in the trial build | Google Account style, separate invitation and code steps | Return to the shared workspace and isolate account storage | Any Google identity claim |
 | [Gemini Gems](https://support.google.com/gemini/answer/15146780) | Official help | Named, editable instructions | A project method with a fresh problem each time | Sharing, automatic access to old files |
 | [Guided learning](https://support.google.com/gemini/answer/16448384) | Official help | Progressive questioning | Optional questions with skip and editable review | Lessons, grading and required interviews |
 | [Research plans](https://support.google.com/gemini/answer/15719111) | Official help | Review before running | New query and budget approval on every use | Reusing prior grants |
@@ -278,10 +227,10 @@ Reuse the measured sidebar, compact Material dialog and full-screen phone varian
 Check sign-out, an empty account, a reused method with a new topic, skipped
 questions, and an independently preserved first result.
 
-## #61 · One question at a time
+## One question at a time
 
-Owner decision: keep the existing composer actions, order, sample prompts and three-card grid. Remove redundant captions, not the entry points.
-Post-integration audit of rc.2 found a crowded mobile header, three layers of
+The owner retained the existing entry points and asked to remove redundant captions.
+The integration review found a crowded mobile header, three layers of
 sample copy and up to five simultaneous actions after one answer.
 
 | Reference | Observed | Adapt | Leave behind |

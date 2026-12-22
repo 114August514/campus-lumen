@@ -3,7 +3,7 @@
 This is an operator-selected engineering smoke test, not a model leaderboard,
 an independently adjudicated relevance benchmark, or a user usability study.
 
-Run locally with configured authorized Exa and Magpie credentials:
+The [runner](../../scripts/live-vertical-slice.ts) uses authorized search and model services. Check the [local configuration](../operations/development.md#按需启用服务) and outbound budget before running.
 
 ```sh
 bun run experiment:vertical-slice
@@ -46,10 +46,9 @@ Representative selected public pages:
 Historical notices are deliberately allowed in this contract smoke test;
 they are not claimed to be current openings. Source authority, temporal
 applicability, semantic entailment and candidate relevance need human
-adjudication. A source document is still one candidate, not a resolved
-multi-source opportunity.
+adjudication. This experiment treated one source document as a candidate. See [opportunity resolution](opportunity-resolution.md) for the subsequent multi-source workflow.
 
-The local development default moves to Qwen4-Max
+The development configuration at the time moved to Qwen4-Max
 (`qoder-cn/qmodel_latest`) based on this smoke test and prior synthetic
 evidence. Flash failures remain visible; no automatic retries or silent
 model substitution are introduced.

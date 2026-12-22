@@ -1,6 +1,6 @@
 # 0007 — Scope evidence to an opportunity mention
 
-Accepted for Sprint 2.2, refs #27 and #7.
+Accepted for Sprint 2.2, refs #27 and #7. See the [field and citation contract](../../src/opportunity-evidence.ts), [table adapter](../../src/opportunity-table.ts) and [recorded experiments](../experiments/opportunity-resolution.md).
 
 ## Decision
 
@@ -27,7 +27,7 @@ separate. A source judgment cannot be attached to a member of a group.
 - A single non-position proposal can include excerpts on different lines.
   [Decision 0009](0009-semantic-assessment.md) supersedes list expansion.
   Keep the model's exact excerpt only when it is attributed to the
-  opportunity, fits the 800-unit limit and is uniquely located. Do not
+  opportunity, fits the configured excerpt budget and is uniquely located. Do not
   complete a list or interpret its heading in code. The user must verify
   attribution before evaluation. Text between excerpts stays out of scope.
 - Each field carries the source version, exact text and half-open offsets

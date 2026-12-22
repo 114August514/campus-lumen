@@ -34,7 +34,7 @@ bun run dev
 
 ## 校内资料与项目文件
 
-复用已安装依赖的独立 USTC-Know V2 项目和 uv。设置 `CAMPUS_LUMEN_KNOW_PROJECT` 指向该项目根目录，即可接入[本机文件解析](../../scripts/read-file.py)。校内检索还需将 `CAMPUS_LUMEN_CAMPUS_STORE` 指向已授权的独立资料目录。
+复用已安装依赖的独立 USTC-Know 项目和 uv。设置 `CAMPUS_LUMEN_KNOW_PROJECT` 指向该项目根目录，即可接入[本机文件解析](../../scripts/read-file.py)。校内检索还需将 `CAMPUS_LUMEN_CAMPUS_STORE` 指向已授权的独立资料目录。
 
 已有合格子集时直接使用。需要从获准的原快照生成本机子集时，先设置 `KNOW` 为 USTC-Know 项目根目录、`ID` 为原快照完整标识、`DEST` 为原数据目录之外尚不存在的私有目录。不要修改上游索引。
 
@@ -44,7 +44,7 @@ uv run --offline --no-sync --project "$KNOW" python -B scripts/prepare-campus.py
 
 [准备脚本](../../scripts/prepare-campus.py)核验上游快照、索引和知识层，在建索引前排除受限或不完整记录。检查输出的 `snapshot` 和 `eligible`，确认目标目录包含 `lumen.json`。将服务指向该目标目录后重启，搜索一项已知公开资料并打开原文。版本不符时应先检查[读取契约](../../scripts/know-local.py)，不要跳过校验。
 
-新子集默认只供本机使用。对外发布和模型处理各需独立授权。获准处理所选公开资料时，可将 `CAMPUS_LUMEN_PUBLIC_MODEL_SNAPSHOT` 固定为**输出子集**的完整标识，不自动跟随新版本。读取时[服务端](../../src/server/campus.ts)再次检查所选范围，整批都允许外发且用户本次确认后才可分析。[历史取样与实测](../experiments/campus-local.md)只描述当时的输入。
+按[资料授权边界](../../CONTEXT.md#资料授权)使用新子集。默认仅限本机。获准处理所选公开资料时，可将 `CAMPUS_LUMEN_PUBLIC_MODEL_SNAPSHOT` 固定为**输出子集**的完整标识，不自动跟随新版本。读取时[服务端](../../src/server/campus.ts)再次检查所选范围，整批都允许外发且用户本次确认后才可分析。[历史取样与实测](../experiments/campus-local.md)只描述当时的输入。
 
 ## 查找来源
 

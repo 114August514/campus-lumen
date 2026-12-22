@@ -12,19 +12,15 @@ tested through the live model where semantic interpretation is required.
 
 ## Reproduce
 
+Start with the [local checks](../operations/development.md#验证). The [semantic test runner](../../experiments/semantic-assessment/live.test.ts) uses the following opt-in modes.
+
 ```sh
-bun run check
-bun run build
-bun run test:e2e
 # Explicit opt-in to configured model calls on synthetic material
 CAMPUS_LUMEN_SEMANTICS=regression bun run experiment:semantics
 CAMPUS_LUMEN_SEMANTICS=holdout bun run experiment:semantics
-# The standard public run also needs the pinned local snapshots
-bun run experiment:opportunities --live
-bun run experiment:opportunities --replay opportunity-run-XXXXXX
 ```
 
-[Public inputs and preparation](opportunity-acceptance.md) still apply.
+For the public cases, use the [pinned inputs](opportunity-acceptance.md#inputs) and [live or offline run modes](opportunity-acceptance.md#run).
 Recordings under the ignored capture directory store the model ID, prompt
 contract hash and generation settings. There is no model credential in
 these files. Outputs may vary, even for unchanged prompts.

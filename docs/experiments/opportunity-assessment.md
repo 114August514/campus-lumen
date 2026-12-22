@@ -1,7 +1,6 @@
 # Scoped assessment — Sprint 2.3
 
-The application reopens each public version and builds a model input from
-the position title and its field quotations. See [ADR 0008](../adr/0008-scoped-assessment.md).
+This check used the mention-level scope from [ADR 0008](../adr/0008-scoped-assessment.md). For the subsequent change in interpretation, see [ADR 0009](../adr/0009-semantic-assessment.md).
 
 ## Saved-snapshot check with the configured model
 
@@ -22,7 +21,7 @@ availability, costs or user benefit.
 
 ## Regression boundaries
 
-Synthetic tests cover cross-row and cross-version substitutions, widening
+[Synthetic tests](../../tests/opportunity-assessment.test.ts) cover cross-row and cross-version substitutions, widening
 a prose scope, missing and duplicate answers, incomplete citations, source
 disagreement, cancellation, grouped retry, invalidation and explicit
 checkpoint restore. Browser fixtures exercise separate earlier and later

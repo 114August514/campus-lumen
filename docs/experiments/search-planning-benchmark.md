@@ -10,14 +10,7 @@ CAMPUS_LUMEN_SEARCH_PLANNER in the application.
 
 ## Scenarios
 
-The runner contains six non-personal scenarios:
-
-- USTC undergraduate summer research
-- USTC student internships
-- Undergraduate innovation competitions
-- Student open-source programs
-- USTC summer courses and training
-- USTC-area student housing
+The [benchmark runner](../../scripts/search-planning-benchmark.ts) defines the public scenarios and supported options. The [report builder](../../src/search/benchmark.ts) computes coverage and overlap.
 
 Run the default two scenarios first, one scenario by ID, or the full set:
 
@@ -28,11 +21,7 @@ bun run benchmark:search-planning -- --all
 bun run benchmark:search-planning -- --all --output /tmp/campus-lumen-search-planning.json
 ```
 
-The command requires EXA_API_KEY, CAMPUS_LUMEN_LLM_BASE_URL,
-CAMPUS_LUMEN_LLM_API_KEY and CAMPUS_LUMEN_LLM_MODEL in the local environment.
-Keep credentials in the local .env file; never paste them into chat or commit
-them. The benchmark command is an explicit experiment and does not require
-turning on the application's search-planner feature flag.
+Use the [local search and model configuration](../operations/development.md#按需启用服务). This live benchmark runs independently of the application's query expansion flag.
 
 Each scenario runs the model planner once, then paired direct and expanded
 provider searches with the same query, requirements, result limit and provider.
@@ -111,6 +100,10 @@ The runner's manual-review fields remain unfilled. This run is operational evide
 
 ### Implementation finding
 
-The current discovery implementation divides the requested result limit evenly across all planned queries. With a limit of five and three queries, each query receives only two results. Consequently, model expansion can omit direct-query results that would have appeared in the five-result direct run. This is visible in the 14 direct-only URLs.
+The discovery implementation tested in this run divided the requested result limit evenly across all planned queries. With a limit of five and three queries, each query received only two results. Consequently, model expansion can omit direct-query results that would have appeared in the five-result direct run. This is visible in the 14 direct-only URLs.
 
-Before enabling expansion, revise the result contract so the original query's coverage is preserved and complementary results are presented as a separate supplemental set (or otherwise allocated without silently sacrificing the baseline). Then manually adjudicate the six scenarios and reassess the latency/cost trade-off. The feature flag remains off.
+The [current discovery handler](../../src/server/search-discovery.ts) preserves
+the original query budget. A [regression test](../../tests/server-search-discovery.test.ts)
+checks that even when a planner lists the original query last. This change
+does not establish higher relevance or justify enabling expansion. The
+recorded results above have not been re-scored.

@@ -1,28 +1,16 @@
 # Opportunity resolution — Sprint 2.1
 
-## Contract
+## Scope of this experiment
 
-A saved SourceVersion may mention zero, one or several opportunities. The
-identity extractor returns provisional mentions with exact offsets into the
-selected public snapshots. It does not assess current availability or user
-eligibility. Its output must not be treated as a verified inventory.
+The first run identified provisional mentions in selected public snapshots.
+It used one to four versions, a 16,000 UTF-16 unit window and at most 12
+mentions per source, with two concurrent requests. The run checked grouping
+by title, organizer, period and kind, with separate user review. It did not
+establish eligibility, live availability or inventory recall.
 
-The current bounded slice accepts one to four explicit version IDs and
-analyzes up to 16,000 UTF-16 code units and 12 mentions per source using
-two concurrent model requests. Source failures, missing evidence and
-truncation are visible. It never fetches new sources or sends credentials
-or other workspace state to the model.
-
-Grouping suggestions require exact normalized name, organizer and an
-explicit matching period containing a year, as well as matching kind.
-Different years and organizers remain separate; unknown cycles and
-standing opportunities are not automatically grouped. Matching fields
-are evidence of the proposed identity, not a proof that the sources
-describe the same opportunity. Only a user-confirmed relation groups
-members for the downstream candidate partition; unreviewed or rejected
-suggestions remain separate. The browser checkpoint records both the
-original proposal and review decision. No global entity registry, semantic
-alias resolution, or server-side task persistence is introduced.
+See [ADR 0007](../adr/0007-opportunity-evidence.md) for evidence ownership
+and the [resolution code](../../src/opportunities.ts) for current identity
+and window checks.
 
 ## Live saved-snapshot verification
 

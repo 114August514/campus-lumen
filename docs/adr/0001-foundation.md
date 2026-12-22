@@ -1,7 +1,30 @@
-# 0001 — Foundation and validation boundaries
+# 0001 — 工程边界与集成优先
 
-Accepted direction: independent repository, modular monolith; TypeScript-first, Bun/Hono/Zod, React/Vite, PostgreSQL/Drizzle, HTTP/SSE. MUI is a visual prototype candidate. Python/Go/Rust may be introduced for demonstrated benefit. No mandatory v1 migration.
+已采纳。记录初始架构方向及后续集成优先的例外条件。
 
-Core application owns domain state and access policies. Reuse mature Agent harnesses via adapters; OMP/Pi/Codex are candidates, not selected dependencies. Model providers are replaceable. Public Web access and optional authorized local execution are complementary. Multi-user deployment requires authentication and isolation before exposure.
+## 决策背景
 
-Phase 0 tests assumptions using multiple domains and actual workflows. Evaluate public acquisition, authorized local reading, model/tool capability, domain invariants, reference-driven UI and full-flow user tasks. Use authority-backed facts, independent labeling, fixed evidence versions, held-out cases and browser E2E; distinguish live evaluation from replay. Prefer measured outcomes to framework claims. Specific implementation choices remain revisable based on evidence.
+Campus Lumen 要让学生独立完成有用的研究任务。优先把已有能力组织成可用产品。另一个工程的实现不在本仓库维护，也不承担其兼容或迁移义务。
+
+## 技术边界
+
+采用模块化单体，优先 TypeScript。采用其他语言需要具体收益。应用负责领域状态、访问策略和任务控制，让模型、传输、存储和代理运行环境可以独立替换。
+
+最初评估的组合包括 Bun、Hono、Zod、React、Vite、PostgreSQL、Drizzle，以及 HTTP 和服务器发送事件。候选技术不构成安装清单。实际依赖见 [package.json](../../package.json)，试用数据存储见[试用版运维](../operations/trial.md)。模型运行时与前端决策分别见 [0002](0002-ai-runtime.md) 和 [0003](0003-frontend-shell.md)。
+
+## 集成优先
+
+依次考虑项目已有能力、成熟标准库或官方开发工具、开源项目、已有模型或获准服务，再用轻量适配和组合连接。自主设计产品特有的业务逻辑、数据契约和交互。没有实际需要，不增加运行时或常驻服务。
+
+在学生能顺利走完核心流程之前，暂缓自研通用解析器、语言理解与匹配系统、搜索排序、代理运行时或评测框架。对成熟方案做有针对性的核查即可。只有以下条件同时成立，才考虑例外。
+
+1. 缺口具体阻塞核心流程。
+2. 已核实成熟方案无法满足需求。
+3. 合理组合或轻量适配仍无法解决。
+4. 用户确认了自研范围、成本、收益与维护负担。
+
+工程投入分三步。先集成并交付，再根据真实使用反馈、性能、成本与质量测量定位瓶颈，最后只对有明确收益的环节选择性自研。产品能力可交叉交付，开发阶段的编号不限制工作顺序。
+
+## 验证与后果
+
+早期以中科大学生寻找科研机会作为完整路径，同时用跨领域任务核对通用性。需要覆盖资料获取、授权、解析、模型工具调用、证据约束、界面和可恢复性。多人使用前须先建立认证和隔离。当前的[验证约定](../experiments/README.md#验证约定)区分真实服务、历史回放与合成样本。

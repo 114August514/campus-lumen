@@ -1,5 +1,7 @@
 # Gemini browser-test feedback and remediation — 2026-12-18
 
+This is a historical review. Its fixes and gaps describe the reviewed build. See the [user guide](../guide.md) for current actions and [ADR 0009](../adr/0009-semantic-assessment.md) for the later semantic assessment policy.
+
 ## Test scope
 
 A simulated USTC computer-science undergraduate (sophomore, 2029 cohort) used the browser UI to search for 2027 summer AI/ML/data-science research opportunities. The run covered task creation, confirmation of 12 requirements, two discovery rounds, seven immutable source snapshots, comparison, workspace save and JSON export.
@@ -63,13 +65,13 @@ The saved snapshots were re-analyzed against six representative confirmed criter
 - FuSEP comparison returned HTTP 200 with modelStatus unavailable, an eligibility-scope warning citing international participants, Passport Data Page and Visa Application, and an unknown result for local-student eligibility.
 - Re-analysis used existing snapshots only: zero new Exa search calls and zero new Exa contents calls. Model credits are not exposed by the provider and were not measured.
 
-The FuSEP retry demonstrates the new extraction focus; the remaining HTTP 502s demonstrate why deterministic warnings must not depend on model availability.
+The FuSEP retry demonstrates the new extraction focus; the remaining HTTP 502s exposed a dependency on model availability. The later policy distinguishes missing judgments from verified results retained during an outage.
 
 ## Automated verification
 
-The regression suite now covers year conflicts, identity-scope warnings, model-unavailable fallback, confirmed-requirement propagation, Exa objective context, multi-round result merging, snapshot browsing and quote navigation, unsupported HTTP links, and mobile drawer continuity.
+The regression suite at the time covered year conflicts, identity-scope warnings, model-unavailable fallback, confirmed-requirement propagation, Exa objective context, multi-round result merging, snapshot browsing and quote navigation, unsupported HTTP links, and mobile drawer continuity.
 
-## Still outside this remediation / MVP gaps
+## Gaps observed in the reviewed build
 
 - Natural-language conversational answers and final research-brief generation are not yet a complete real workflow; the composer now routes honestly to task/search actions rather than fabricating a reply.
 - Multi-source opportunity entity resolution and cross-document conflict aggregation remain incomplete.

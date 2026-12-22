@@ -19,14 +19,14 @@
 1. 核对获准的目标提交及其[持续集成](../../.github/workflows/ci.yml)。从该提交的干净检出目录执行 `bun install --frozen-lockfile` 和 `bun run build:trial`。
 2. 检查[构建脚本](../../package.json)输出目录 `data/private/trial-build/` 中的 `guest.js`、`public/index.html`、`public/login.html` 和对应静态资源。把版本标识与校验清单一起放入独立发布目录。
 3. 对默认内嵌校内读取方式，在发布目录的 `scripts/` 下准备 [know-local.py](../../scripts/know-local.py)、[local_excerpt.py](../../scripts/local_excerpt.py) 和匹配的 USTC-Know 依赖。启用邮件验证时另带 [trial-mail.py](../../scripts/trial-mail.py)。服务环境需能离线运行 uv 和选定的 Python。
-4. 以独立服务账号运行。工作目录用于持久化状态，与发布目录分开。保留 `trial-registrations.sqlite`、`trial-counts.sqlite`、`workspace/` 和 `versions/`。只允许服务读取已获发布授权的校内子集。试用版不开放项目文件和个人登录工具。
+4. 以独立服务账号运行。工作目录用于持久化状态，与发布目录分开。保留 `trial-registrations.sqlite`、`trial-counts.sqlite`、`workspace/` 和 `versions/`。只允许服务读取已获发布授权的校内子集。试用版不开放项目文件和个人登录工具。核对[资料授权](../../CONTEXT.md#资料授权)后再启用对应服务。
 5. 反向代理须限制受信任的主机名、终止 HTTPS 并重写转发头。仅代理到回环服务，让请求体限制与[服务入口](../../src/server/trial.ts)的 `maxRequestBodySize` 匹配，避免代理提前拒绝研究进度。不要将整个发布目录设为静态站点根目录。
 
 | 服务配置 | 作用 |
 | --- | --- |
 | `CREDENTIALS_DIRECTORY` | 服务管理器提供的私有凭据目录。需要 `members`、`search`。可选 `trial-model` 和 `outbound` 分别启用[模型](../../src/server/trial-model.ts)和[邮件](../../src/server/deliver.ts)。 |
 | `TRIAL_STOP_FILE` | 内容是试用截止时间的 Unix 秒数。文件缺失、值异常或已到期时先核对试用安排。 |
-| `CAMPUS_LUMEN_CAMPUS_STORE` | 试用版允许使用的校内资料目录。本机研究权限不自动转为发布权限。 |
+| `CAMPUS_LUMEN_CAMPUS_STORE` | 试用版允许使用的校内资料目录。发布前核对来源和投放范围。 |
 | 匿名网页读取 | 按[私有中继说明](public-reader.md)核验后启用。 |
 
 ## 切换与回滚

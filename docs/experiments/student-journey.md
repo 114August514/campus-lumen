@@ -6,9 +6,9 @@ An operator used the actual Chromium interface and a synthetic USTC student
 profile. This was not an unassisted student trial. The local API used its
 configured model and Exa. No account login or private record was used.
 
-## Reproduction
+## Reproduction of the recorded run
 
-Start the [local API and web client](../operations/development.md). Set a fresh
+For current controls see the [user guide](../guide.md). To reproduce the original check, start the [local API and web client](../operations/development.md). Set a fresh
 ignored source store and use an isolated browser origin. Enter a goal,
 confirm suggested criteria, add clarification and edit the local eligibility
 condition. Inspect the outgoing search and approve it only if appropriate.
@@ -53,9 +53,9 @@ the recorded version.
 
 A first-use walkthrough found three sources of avoidable friction. All home
 examples were opportunity searches. Submitting an open question first led to
-a condition editor. A saveable result depended on a prior comparison. The
-workbench now accepts a question and selected public documents directly.
-The comparison and scoped opportunity paths remain available. The product
+a condition editor. A saveable result depended on a prior comparison. That iteration of the
+workbench accepted a question and selected public documents directly.
+The comparison and scoped opportunity paths remained available. The product
 definition in [CONTEXT.md](../../CONTEXT.md) applies across all of them.
 
 An operator used an isolated Chromium profile on the local build, saved
@@ -71,9 +71,7 @@ exercised. The phone view was checked at 390 CSS pixels.
 
 An early run lost repeated list items during HTML normalization. Retaining
 ordered blocks exposed ambiguous duplicate quotations. A later output was
-rejected. Reproduction found an identical sentence in two sections. The
-model now selects numbered spans of the supplied text. Code reads the
-original text at those bounds and validates version, offsets and scope.
+rejected. Reproduction found an identical sentence in two sections. The resulting [numbered reading adapter](../../src/ai/research.ts) resolves model-selected lines against the exact source text.
 Tests cover duplicate labels, wrong positions, cross-source evidence, hidden
 tails, cancellation, saved references and a synthetic checklist.
 

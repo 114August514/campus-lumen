@@ -1,6 +1,6 @@
 # 匿名网页读取
 
-[本机版](development.md#查找来源)和[试用版](trial.md)共用[匿名阅读器](../../scripts/anonymous-page.ts)。部署前先确认访问授权，备份要替换的程序。只发送经校验的公开网址，个人登录和浏览器凭据留在本机。
+[本机版](development.md#查找来源)和[试用版](trial.md)共用[匿名阅读器](../../scripts/anonymous-page.ts)。部署前先确认访问授权，备份要替换的程序。按[资料授权边界](../../CONTEXT.md#资料授权)只传递经校验的公开网址。
 
 ## 生成阅读器
 
@@ -20,7 +20,7 @@ bun build scripts/anonymous-page.ts --target=node --format=cjs --external playwr
 
 ## 试用版私有中继
 
-1. 用 Bun 运行现有 SSH 强制命令指向的[中继脚本](../../scripts/render-relay.mjs)。保留服务器端 SSH 限制。默认套接字为 `~/run/lookup.sock`，也可指定 `LUMEN_RENDER_SOCKET`。不给中继开放公网端口。
+1. 用 Bun 运行现有 SSH 强制命令指向的[中继脚本](../../scripts/render-relay.mjs)。保留服务器端 SSH 限制。套接字默认位置见该脚本，也可指定 `LUMEN_RENDER_SOCKET`。不给中继开放公网端口。
 2. 使用不同账号运行试用服务和中继。只给试用服务连接套接字的组权限，不允许它修改渲染目录和套接字权限。
 3. 将阅读器、[工作进程](../../scripts/render-worker.mjs)和原固定页面的配置与脚本放在 Vlab 工作目录。替换工作进程时，等空闲后再重连。
 4. 在私有套接字上检查 `GET /health` 的 `ready` 与 `public` 均为真，并验证非公开目标无法返回正文。再向试用服务提供 `LUMEN_RENDER_SOCKET` 并设置 `LUMEN_PUBLIC_READER=1`，重启服务。只有套接字且未开启此选项时，保留原固定页面模式。
