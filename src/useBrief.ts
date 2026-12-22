@@ -58,6 +58,20 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
     setDirty(true);
     setError("");
   }
+  function selectScope(followUpScope:string[]){
+    const current=activeRef.current;
+    if(!current)return;
+    const next={...current,followUpScope};
+    activeRef.current=next;
+    setActive(next);
+    // Persist just the selection on a saved brief. An unsaved note stays a draft.
+    const saved=library?.find(b=>b.id===current.id);
+    if(!saved)return;
+    try{
+      setLibrary(saveBrief({...saved,followUpScope},store));
+      setError("");
+    }catch{setDirty(true);setError("未能保存勾选范围。请检查浏览器存储空间。");}
+  }
   function appendTurn(turn:Brief["turns"][number]) {
     setActive(old=>{
       const next=old?{...old,turns:[...old.turns,turn]}:old;
@@ -89,6 +103,6 @@ export function useBrief(w:ComparisonWorkspace,requirements:RequirementWorkspace
     activeRef.current=next;
     setActive(next);setDirty(!!draft);setOpen(false);setError("");
   }
-  return {active,open,projectId,restore,reset,setOpen,library,dirty,error,canSource,canOpportunity,create,show,save,remove,update,appendTurn};
+  return {active,open,projectId,restore,reset,setOpen,library,dirty,error,canSource,canOpportunity,create,show,save,remove,update,selectScope,appendTurn};
 }
 export type BriefWorkspace=ReturnType<typeof useBrief>;

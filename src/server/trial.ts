@@ -2,8 +2,8 @@ import {createApp} from "./app";
 import {workspaceServices} from "./runtime";
 import {FileSourceStore} from "./source-store";
 import {AuthorizedInvestigation} from "../investigation";
-import {channelRoutes} from "./channels";
-import {vlabReader} from "./vlab-reader";
+import {channelRoutes,PublicReadRequest} from "./channels";
+import {vlabReader,vlabPublicReader} from "./vlab-reader";
 import {Database} from "bun:sqlite";
 import {registration} from "./registration";
 import {deliver} from "./deliver";
@@ -27,6 +27,7 @@ const assets=new Map(['campus-lumen-mark.svg',...readdirSync(base+'assets').map(
 const catalog=localCampus(process.env.CAMPUS_LUMEN_KNOW_PROJECT??'embedded',process.env.CAMPUS_LUMEN_CAMPUS_STORE!, 'versions');
 const model=trialModel();
 const reader=model?trialReader(model,catalog,db):undefined;
+const publicReader=process.env.LUMEN_RENDER_SOCKET&&process.env.LUMEN_PUBLIC_READER==="1"?vlabPublicReader:undefined;
 const inner=campusRoutes(catalog,reader?.read);
 function ended(){const end=Number(readFileSync(process.env.TRIAL_STOP_FILE!,'utf8'));return !Number.isSafeInteger(end)||Date.now()>=end*1000}
 const mail=existsSync(process.env.CREDENTIALS_DIRECTORY+"/outbound")
@@ -125,7 +126,7 @@ app.get('/',c=>{
   return c.html(index.replace('<html lang="zh-CN">','<html lang="zh-CN" data-shelf="trial-'+id+'">'));
 });
 app.post('/api/web', c=>webTrial(c.req.raw, c.get('shelf')));
-app.get('/api/health',c=>c.json({status:'ok',remaining:quota(c.get('shelf')),sourceAccess:true,renderAvailable:!!process.env.LUMEN_RENDER_SOCKET,sourceStoreConfigured:true,contentProvider:'exa',campusAvailable:true,modelConfigured:!!reader,modelProvider:reader?"qoder-cn":null,searchProvider:"exa",answerProvider:"exa",mode:"campus-trial"}));
+app.get('/api/health',c=>c.json({status:'ok',remaining:quota(c.get('shelf')),sourceAccess:true,linkAvailable:!!publicReader,renderAvailable:!!process.env.LUMEN_RENDER_SOCKET,sourceStoreConfigured:true,contentProvider:'exa',campusAvailable:true,modelConfigured:!!reader,modelProvider:reader?"qoder-cn":null,searchProvider:"exa",answerProvider:"exa",mode:"campus-trial"}));
 app.get('/api/campus/versions/:id',c=>inner.request('/versions/'+c.req.param('id')));
 app.post("/api/campus-question",async c=>{
   if(!reader)return c.json({code:"unavailable"},503);
@@ -164,7 +165,7 @@ app.post('/api/campus/:op',async c=>{
  }
  return result;
  };
- return await (assist?withUsage(id,c.req.raw.signal,run):run(c.req.raw.signal));
+ return await (assist?withUsage(id,c.req.raw.signal,run,1,true):run(c.req.raw.signal));
  }finally{active--}
 });
 app.all("/api/*",async c=>{
@@ -173,15 +174,21 @@ app.all("/api/*",async c=>{
  const dir='workspace/'+hasher(id).toString("hex");
  const store=new FileSourceStore(dir+"/sources");
  if(path==="/api/channels/public"&&c.req.method==="POST"){
+   const input=PublicReadRequest.safeParse(await c.req.json().catch(()=>null));
+   if(!input.success||c.req.header("X-Lumen-Intent")!=="reviewed")return c.json({error:"INVALID"},400);
    const proxy=channelRoutes({origin:"https://"+c.req.header("host"),
-     ...(process.env.LUMEN_RENDER_SOCKET?{render:vlabReader}:{})},store);
-   return withUsage(id,c.req.raw.signal,async signal=>proxy.request("/public",{
-     method:"POST",headers:c.req.raw.headers,body:c.req.raw.body,signal,
-   }));
+     ...(publicReader?{reader:publicReader}:process.env.LUMEN_RENDER_SOCKET?{render:vlabReader}:{})},store);
+   return withUsage(id,c.req.raw.signal,async signal=>{
+     const result=await proxy.request("/public",{
+       method:"POST",headers:c.req.raw.headers,body:JSON.stringify(input.data),signal,
+     });
+     // 401 belongs to the trial session. A third-party login wall must not sign the student out.
+     return result.status===401?c.json({error:"AUTH_REQUIRED"},403):result;
+   });
  }
  if(path.startsWith("/api/channels/")||path.startsWith("/api/files/")||path.startsWith("/api/campus/"))
    return c.notFound();
- const workspace=createApp(workspaceServices(model,engine,content,store,dir+"/receipts"));
+ const workspace=createApp(workspaceServices(model,engine,content,store,dir+"/receipts",undefined,publicReader));
  if(c.req.method==="GET")return workspace.fetch(c.req.raw);
  if(c.req.method!=="POST")return c.notFound();
  let units=1;

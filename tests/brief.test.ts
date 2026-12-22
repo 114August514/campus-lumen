@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createSourceVersionFromText } from "../src/acquisition";
-import { contextScope, scopedHistoryTurns, synthesisInputs, validSynthesis, type Synthesis, briefSources, choiceStatus, nextSteps, opportunityBrief, sourceBrief, type Brief } from "../src/brief";
+import { followUpSelection, contextScope, scopedHistoryTurns, synthesisInputs, validSynthesis, type Synthesis, briefSources, choiceStatus, nextSteps, opportunityBrief, sourceBrief, type Brief } from "../src/brief";
 import { briefMarkdown, loadBriefs, removeBrief, saveBrief } from "../src/brief-file";
 import { mentionKey, resolutionMentions } from "../src/opportunities";
 import { targetFor } from "../src/opportunity-assessment";
@@ -241,4 +241,14 @@ test("brief follow-up history is isolated by exact source scope and handles lega
   expect(scopedHistoryTurns(turns,[ctxA,ctxB]).map(t=>t.question)).toEqual(["来源B的津贴是多少？"]);
   // Order of selected sources does not break scope matching.
   expect(scopedHistoryTurns(turns,[ctxB,ctxA]).map(t=>t.question)).toEqual(["来源B的津贴是多少？"]);
+});
+
+test("scope restoration preserves empty selection, falls back to the last recorded turn, and never adds a new source",async()=>{
+  const {brief,contexts}=await example();
+  expect(followUpSelection(brief).contexts).toEqual(contexts);
+  const scoped={...brief,turns:[{question:"资格",answer,sourceScope:contextScope(contexts)}]};
+  expect(followUpSelection(scoped).contexts).toEqual(contexts);
+  expect(followUpSelection({...scoped,followUpScope:[]}).contexts).toEqual([]);
+  expect(followUpSelection({...brief,turns:[{question:"资格",answer}]})).toEqual({contexts:[],missing:true});
+  expect(followUpSelection({...scoped,followUpScope:["1:unavailable"]})).toEqual({contexts:[],missing:true});
 });

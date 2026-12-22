@@ -13,8 +13,8 @@ export type StudySelection=Pick<ReadingRequest,"format"|"question"|"versionIds">
 
 const actions={answer:"生成答复",digest:"整理要点",checklist:"生成清单"};
 
-export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPreview,onClose,onReady,onSearch}:{
-  initial:StudySelection;sources:CandidateSource[];refreshing:boolean;failed:boolean;
+export function StudyDialog({initial,savedCampus,onSaved,sources,refreshing,failed,onRefresh,onPreview,onClose,onReady,onSearch}:{
+  initial:StudySelection;savedCampus:Brief[];onSaved:(brief:Brief)=>void;sources:CandidateSource[];refreshing:boolean;failed:boolean;
   onRefresh:()=>void;onPreview:(source:CandidateSource)=>void;
   onClose:()=>void;onReady:(brief:Brief)=>void;onSearch:(query:string)=>void;
 }) {
@@ -73,6 +73,11 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
     <DialogTitle id="study-title">问资料</DialogTitle>
     <DialogContent dividers sx={{px:{xs:2,sm:3}}}>
       <Stack spacing={1.75} sx={{pt:0.5}}>
+        {!!savedCampus.length&&<Box component="details" className="approach">
+          <summary>已保存的校内成果（{savedCampus.length}）</summary>
+          {savedCampus.map(b=><Button key={b.id} size="small" disabled={busy} onClick={()=>onSaved(b)}
+            sx={{display:"block",textAlign:"left",overflowWrap:"anywhere"}}>{b.goal}</Button>)}
+        </Box>}
         <TextField size="small" multiline autoFocus={!question} minRows={2} maxRows={4} value={question}
           label="问题" placeholder="想查什么，或希望怎样整理？"
           slotProps={{htmlInput:{maxLength:4000}}} disabled={busy} error={question.trim().length>4000}
@@ -115,7 +120,7 @@ export function StudyDialog({initial,sources,refreshing,failed,onRefresh,onPrevi
             })}
           </SelectableDocumentList>}
           {filter && !available.length && <Typography variant="body2" sx={{py:1}}>未找到匹配的资料。换一个标题或网站试试。</Typography>}
-          {!refreshing && !failed && !sources.length && <Typography variant="body2">暂无资料，可先搜索网页并获取全文。</Typography>}
+          {!refreshing && !failed && !sources.length && <Typography variant="body2">{savedCampus.length?"尚未保存网页资料。":"暂无资料，可先搜索网页并获取全文。"}</Typography>}
           {!refreshing && !selected.length && !sources.length && <Button size="small" sx={{mt:1}} disabled={busy||question.trim().length<2}
             onClick={()=>onSearch(question)}>搜索网页</Button>}
         </Box>

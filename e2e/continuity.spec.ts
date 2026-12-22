@@ -78,7 +78,7 @@ test("a stopped investigation retains finished work and requires confirmation be
 
 test("source review is editable on a phone and dispatches only the approved scope",async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  const plan={approach:"核对材料",publicQuery:"第一轮检索",verifyQuery:"第二轮检索",format:"digest",
+  const plan={next:"web",approach:"核对材料",publicQuery:"第一轮检索",verifyQuery:"第二轮检索",format:"digest",
     extraQuery:"文献检索",literature:true,startUrl:"https://coai.cs.tsinghua.edu.cn/recruit"};
   await page.route("**/api/requirements/propose",r=>r.fulfill({json:{goal:"核对材料",plan,questions:[],suggestions:[]}}));
   const runs:unknown[]=[];
@@ -89,7 +89,7 @@ test("source review is editable on a phone and dispatches only the approved scop
   await page.goto("/");
   const box=page.getByRole("textbox",{name:"你的问题",exact:true});
   await box.fill("查找研究资料");await box.press("Enter");
-  await page.getByRole("button",{name:"深度研究",exact:true}).click();
+  await page.getByRole("button",{name:"确认调研方案",exact:true}).click();
   const panel=page.getByRole("dialog",{name:"确认调研方案"});
   await expect(panel.getByText(/4 个网页和 2 条题录/)).toBeVisible();
   const start=panel.getByRole("combobox",{name:/首轮优先阅读/});

@@ -30,9 +30,9 @@ type Invoke=(job:Job,signal?:AbortSignal)=>Promise<unknown>;
 export class CampusProvider implements SearchProvider,ContentProvider {
   readonly name="ustc-know";
   constructor(private invoke:Invoke,readonly store:SourceStore) {}
-  async search(request:SearchRequest & {offset?:number;snapshot?:string|undefined}) {
+  async search(request:SearchRequest & {offset?:number;snapshot?:string|undefined;selected?:string[]|undefined}) {
     const start=performance.now();
-    const page=CampusSearch.parse({query:request.query,limit:request.limit,offset:request.offset,snapshot:request.snapshot});
+    const page=CampusSearch.parse({query:request.query,limit:request.limit,offset:request.offset,snapshot:request.snapshot,selected:request.selected});
     const r=reply.parse(await this.invoke({action:"search",...page},request.signal));
     return {provider:this.name,requestId:crypto.randomUUID(),searchTimeMs:Math.round(performance.now()-start),
       resolvedSearchType:"sqlite",costUsd:0,warnings:[],notices:[],snapshot:r.snapshot,total:r.total,nextOffset:r.nextOffset,count:r.count,

@@ -8,9 +8,10 @@ from __future__ import annotations
 import re
 import sqlite3
 from contextlib import closing
+from dataclasses import replace
 
 from ustc_know.knowledge.answer import STOP, answer as native_answer, candidate_windows
-from ustc_know.knowledge.evidence import check_evidence, clean, paragraphs
+from ustc_know.knowledge.evidence import Evidence, check_evidence, clean, paragraphs
 from ustc_know.knowledge.extract import extract as extract_knowledge
 from ustc_know.retrieval.analyzer import fts_token, normalize, terms
 
@@ -28,12 +29,50 @@ def _fts_phrase(token: str) -> str:
     return '"' + fts_token(token).replace('"', '""') + '"'
 
 
+def _context_windows(record):
+    """Group adjacent physical lines before ranking. Keep exact offsets including line breaks."""
+    body = record["body"]
+    block = None
+    title = normalize(record.get("title", ""))
+    for line in candidate_windows(record, 400):
+        # Repeated page headers are often a shorter copy of the document title.
+        if title.startswith(normalize(line.quote)) and len(line.quote) > 1:
+            continue
+        if block:
+            # A wrapped line, a skipped heading or a new long paragraph starts a new block.
+            gap = body[block.end:line.start]
+            if (line.start >= block.end and not gap.strip() and len(block.quote) < 180
+                    and line.end - block.start <= 400):
+                block = replace(block, end=line.end, quote=body[block.start:line.end])
+                continue
+            yield block
+        block = line
+    if block:
+        yield block
+
+
+def _verified(record, spans):
+    # Know verifies individual physical lines; a block spans multiple lines.
+    for e in spans:
+        lines = re.findall(r"[^\r\n]*(?:\r\n|\r|\n|$)", e.quote)
+        offset = e.start
+        for i, line in enumerate(lines):
+            text = line.rstrip("\r\n")
+            if text and not check_evidence(record, Evidence(e.document_id, e.body_sha256,
+                    e.paragraph+i, offset, offset+len(text), text)):
+                raise ValueError("invalid citation")
+            offset += len(line)
+        if record["body"][e.start:e.end] != e.quote:
+            raise ValueError("invalid block")
+    return [e.__dict__ for e in spans]
+
+
 def _bm25_windows(record: dict, question: str, max_items: int) -> list[dict]:
     """Rank USTC-Know candidate_windows with standard SQLite FTS5 BM25 over USTC-Know terms()."""
     raw_terms = _query_terms(question)
     if not raw_terms:
         return []
-    windows = list(candidate_windows(record, 600))
+    windows = list(_context_windows(record))
     if not windows:
         return []
 
@@ -62,15 +101,12 @@ def _bm25_windows(record: dict, question: str, max_items: int) -> list[dict]:
         e = windows[idx]
         if len(q_set & win_terms[idx]) < min_hits:
             continue
-        if any(e.start < x.end and x.start < e.end for x in selected):
+        if any(e.quote == x.quote or (e.start < x.end and x.start < e.end) for x in selected):
             continue
         selected.append(e)
         if len(selected) >= max_items:
             break
-    selected.sort(key=lambda x: x.start)
-    if not all(check_evidence(record, e) for e in selected):
-        raise ValueError("invalid citation")
-    return [e.__dict__ for e in selected]
+    return _verified(record, selected)
 
 
 def extract_excerpts(record: dict, question: str, *, knowledge=None, max_items: int = 4) -> dict:
@@ -85,9 +121,13 @@ def extract_excerpts(record: dict, question: str, *, knowledge=None, max_items: 
     know = knowledge if knowledge is not None else extract_knowledge(record)
     native = native_answer(record, q_text, knowledge=know)
     if native.get("evidence"):
+        # Even a strict match may be just a heading in a flattened table.
+        anchors = native["evidence"]
+        spans = [e for e in _context_windows(record)
+                 if any(e.start <= a["start"] and a["end"] <= e.end for a in anchors)]
         cov = native.get("coverage")
         return {
-            "evidence": native["evidence"][:max_items],
+            "evidence": _verified(record, spans[:max_items]) or anchors[:max_items],
             "coverage": cov if cov in ("full", "multi_part", "partial", "none") else "full",
             "missing": [str(m) for m in (native.get("missing") or [])][:8],
         }

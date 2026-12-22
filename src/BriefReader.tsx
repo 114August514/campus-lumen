@@ -11,7 +11,7 @@ import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { BriefLayout, type BriefPane } from "./BriefLayout";
 import { BriefQuestions } from "./BriefQuestions";
-import { briefSources, briefType, choiceStatus, importanceLabels, nextSteps, readingProcessingLabel, referenceId, statusColors, statusLabels,
+import { contextScope,followUpSelection,briefSources, briefType, choiceStatus, importanceLabels, nextSteps, readingProcessingLabel, referenceId, statusColors, statusLabels,
   type Brief, type BriefSource } from "./brief";
 import { downloadBrief } from "./brief-file";
 import type { BriefWorkspace } from "./useBrief";
@@ -100,12 +100,17 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
       {!answer.passages.length && <Typography>所选资料还不足以回答这个问题。</Typography>}
       {localExcerpts && sources.map(({member,number,name,quotes},i)=>{
         const origin=campus?.documents[i];
+        const excerpt=(q:typeof quotes[number])=><Typography key={q.id} component="blockquote" className="excerpt" style={{whiteSpace:"normal"}}>
+          {q.evidence.quote} <Citations refs={["E"+q.id]} onQuote={locate}/>
+        </Typography>;
         return <Stack key={number} spacing={1.25} sx={{pt:2,borderTop:1,borderColor:"divider"}}>
           <Typography variant="h4" component="h2">{name}</Typography>
           <Typography variant="caption" sx={{color:"text.secondary"}}>{origin?origin.publisher+"　"+(origin.publishedAt?origin.publishedAt+" 发布":"发布日期未知"):"项目文件"}　{member.source.acquiredAt.slice(0,10)} 获取</Typography>
-          {quotes.map(q=><Typography key={q.id} component="blockquote" className="excerpt">
-            {q.evidence.quote} <Citations refs={["E"+q.id]} onQuote={locate}/>
-          </Typography>)}
+          {quotes[0]&&excerpt(quotes[0])}
+          {quotes.length>1&&<Box component="details">
+            <Typography component="summary" variant="body2" color="primary.dark" sx={{cursor:"pointer"}}>查看其余 {quotes.length-1} 段摘录</Typography>
+            {quotes.slice(1).map(excerpt)}
+          </Box>}
           <Stack direction="row" spacing={1}>
             <Button size="small" onClick={()=>onOpen(member.source)}>查看原文</Button>
             {!files && <Button size="small" component="a" href={member.source.url} target="_blank" rel="noreferrer">访问原站</Button>}
@@ -116,9 +121,10 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         {format==="checklist" && <Checkbox checked={brief.completed.includes(i)} sx={{p:0.25}}
           slotProps={{input:{"aria-label":"完成步骤 "+(i+1)}}}
           onChange={()=>update({completed:brief.completed.includes(i)?brief.completed.filter(x=>x!==i):[...brief.completed,i]})}/>}
-        {format==="digest" && <Typography color="primary.main" sx={{minWidth:20,fontWeight:600}}>{i+1}.</Typography>}
+        {format==="digest" && !brief.investigation && <Typography color="primary.main" sx={{minWidth:20,fontWeight:600}}>{i+1}.</Typography>}
         <Typography component="div" sx={{whiteSpace:"pre-wrap",lineHeight:1.85,fontSize:"1rem",minWidth:0}}>
-          {p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={locate}/>
+          {p.kind==="recommendation"&&<Typography component="span" color="primary" sx={{fontWeight:600}}>建议　</Typography>}
+          {p.kind==="conclusion"?<strong>{p.text}</strong>:p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={locate}/>
         </Typography>
       </Stack>)}
       {answer.unanswered.length>0 && <Stack spacing={1.25} sx={{pt:2,borderTop:1,borderColor:"divider"}}>
@@ -209,8 +215,12 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch,onMethod}:{
   const [wide,setWide]=useState(false);
   const [pane,setPane]=useState<BriefPane>("brief");
   const sources=useMemo(()=>briefSources(brief),[brief]);
-  const [selected,setSelected]=useState(()=>sources.filter(s=>s.context).map(s=>s.number));
-  const contexts=sources.flatMap(s=>selected.includes(s.number)&&s.context?[s.context]:[]);
+  const {contexts,missing}=followUpSelection(brief,sources);
+  const selected=contexts.map(c=>c.number);
+  function toggleSource(n:number){
+    const next=sources.flatMap(s=>s.context && (s.number===n)!==selected.includes(s.number)?[s.context]:[]);
+    w.selectScope(contextScope(next));
+  }
   function locate(id:string) {
     for (const s of sources) {
       const quote=s.quotes.find(q=>q.id===id);
@@ -233,17 +243,18 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch,onMethod}:{
         <Tooltip title="下载 Markdown 文件"><IconButton aria-label={brief.reading?"下载成果":"下载简报"} onClick={()=>downloadBrief(brief)}><DownloadRounded fontSize="small"/></IconButton></Tooltip>
         <Button variant="contained" size="small" sx={{minWidth:64}} aria-label={brief.reading?"保存成果":"保存简报"} onClick={w.save} disabled={!w.dirty}>{w.dirty?"保存":"已保存"}</Button>
       </Stack>
+      {!localOnly&&missing&&<Alert severity="warning">部分来源无法恢复，请重新勾选追问范围。</Alert>}
       {w.error && <Alert severity="warning">{w.error}</Alert>}
     </>} panels={{
       sources:<Sources local={localOnly} sources={sources} selected={selected} onOpen={onOpen}
-        toggle={n=>setSelected(old=>old.includes(n)?old.filter(i=>i!==n):[...old,n])}/>,
+        toggle={toggleSource}/>,
       brief:<><Reading brief={brief} sources={sources} update={w.update} onOpen={onOpen} wide={wide}
         toggle={()=>{setPane("brief");setWide(!wide);}} locate={locate}
         search={query=>{close();onSearch(query);}}/>
         {onMethod&&!wide&&<Button size="small" onClick={onMethod}>保存为工作流</Button>}</>,
       questions:localOnly?<Box sx={{pt:2,pb:4}}>
-        <Button variant="outlined" color="inherit" onClick={()=>{close();onAdjust();}}>{brief.reading?.files?"继续查找项目文件":"继续检索校内资料"}</Button>
-      </Box>:<BriefQuestions brief={brief} contexts={contexts} onQuote={locate}
+        <Button variant="outlined" color="inherit" onClick={()=>{close();onAdjust();}}>{brief.reading?.files?"继续查找项目文件":"调整问题或分析所选资料"}</Button>
+      </Box>:<BriefQuestions brief={brief} contexts={missing?[]:contexts} onQuote={locate}
         onAppend={w.appendTurn}/>,
     }}/>
   </Dialog>;

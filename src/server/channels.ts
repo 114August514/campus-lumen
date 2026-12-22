@@ -103,7 +103,7 @@ export function localChannels(home:string|undefined,origin:string|undefined):Cha
 
 const errors=["NEED_LOGIN","NEED_SETUP","TIMEOUT","RATE_LIMITED","PLATFORM_BLOCKED","NOT_FOUND","BUSY","EXPIRED"];
 const code=(error:unknown)=>typeof error==="string"&&errors.includes(error)?error:"UNAVAILABLE";
-const directRequest=z.strictObject({approved:z.literal(true),url:PublicLink});
+export const PublicReadRequest=z.strictObject({approved:z.literal(true),url:PublicLink});
 const allowed=new Set(directPages.filter(s=>!s.render).map(s=>s.url));
 const fingerprint=(text:string)=>createHash("sha256").update(text).digest("hex");
 export function channelRoutes(access:ChannelAccess,store?:SourceStore,researcher?:Researcher){
@@ -125,7 +125,7 @@ export function channelRoutes(access:ChannelAccess,store?:SourceStore,researcher
     await next();
   });
   app.post("/public",async c=>{
-    const input=directRequest.safeParse(await c.req.json().catch(()=>null));
+    const input=PublicReadRequest.safeParse(await c.req.json().catch(()=>null));
     if(!input.success||!store)return c.json({error:"INVALID"},400);
     const entry=directPages.find(e=>e.url===input.data.url);
     if(access.reader){

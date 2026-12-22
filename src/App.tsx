@@ -18,7 +18,7 @@ import { DiscoveryResults, type SearchMeta } from "./DiscoveryResults";
 import { BrandMark, Composer, ResearchHome, Sidebar, type Navigation } from "./ResearchHome";
 import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
 import { StudyDialog, type StudySelection } from "./StudyDialog";
-import { briefSources, briefType } from "./brief";
+import { type Brief, briefSources, briefType } from "./brief";
 import { CHECKPOINT_KEY, restoreCheckpoint, createCheckpoint } from "./workspace-checkpoint";
 import { BriefReader } from "./BriefReader";
 import { useBrief } from "./useBrief";
@@ -130,7 +130,7 @@ function Workspace({projects}: {projects:Projects}) {
   const [composer, setComposer] = useState("");
   const [campusAvailable,setCampusAvailable]=useState(false);
   const [modelAvailable,setModelAvailable]=useState(false);
-  const [campus,setCampus]=useState<string|null>(null);
+  const [campus,setCampus]=useState<string|Brief|null>(null);
   const [lookup,setLookup]=useState<boolean|string>(false);
   const [access,setAccess]=useState({sources:false,personal:false,browser:false,render:false,links:false});
   const [canImport,setCanImport]=useState(false);
@@ -511,6 +511,8 @@ function Workspace({projects}: {projects:Projects}) {
   const home=messages.length===0;
   const plan=requirements.proposal?.plan;
   const showPlan=messages.some(m=>m.task) && !researching && !searchResults.length && searchState!=="loading";
+  const nextStep=showPlan&&!requirements.loading&&!requirements.pending.length&&!investigation?plan?.next:undefined;
+  const suggestCampus=nextStep==="campus"&&campusAvailable&&requirements.text.trim().length<=300;
   const workspace=<ContextPanel onDirect={directAnswer} onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
@@ -611,7 +613,9 @@ function Workspace({projects}: {projects:Projects}) {
                     <Button size="small" onClick={directAnswer}>直接回答</Button>
                   </Stack>}
                 <Stack className="task-options" direction="row" useFlexGap sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
+                  {suggestCampus&&<Button size="small" variant="contained" onClick={()=>setCampus(requirements.text.trim())}>查校内资料</Button>}
                   {(messages.some(m=>m.task) || investigation) && !requirements.loading && <DeepResearch
+                    suggestedAction={suggestCampus?"campus":nextStep}
                     key={restoreEpoch}
                     links={access.links} onAccess={setLookup} requirements={requirements} initial={investigation} save={setInvestigation} onBusy={setResearching}
                     workflow={workflow} profile={shareProfile?profileText(project):""}
@@ -687,9 +691,10 @@ function Workspace({projects}: {projects:Projects}) {
       {fileQuery!==null && <ProjectFiles project={project.id} initial={fileQuery} modelAvailable={modelAvailable}
         onClose={()=>setFileQuery(null)} onPreview={setSelectedSource}
         onReady={result=>{if(brief.show(result,true)){setFileQuery(null);setComposer("");}}}/>}
-      {campus!==null && <CampusDialog initial={campus} modelAvailable={modelAvailable} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
+      {campus!==null && <CampusDialog initial={campus} saveDraft={brief.dirty?brief.save:undefined} saveError={brief.error} modelAvailable={modelAvailable} onPreview={setSelectedSource} onClose={()=>setCampus(null)}
         onOpen={result=>{if(brief.show(result,true)){setCampus(null);setComposer("");}}}/>}
-      {study && <StudyDialog initial={study} sources={comparison.sources} refreshing={comparison.refreshing}
+      {study && <StudyDialog initial={study} savedCampus={brief.library?.filter(b=>b.reading?.campus)??[]}
+        onSaved={b=>{if(brief.show(b))setStudy(null);}} sources={comparison.sources} refreshing={comparison.refreshing}
         failed={!!comparison.error && !comparison.sources.length} onRefresh={()=>void comparison.refresh()}
         onClose={()=>setStudy(null)} onSearch={query=>{setStudy(null);requestSearchConfirmation(query,false);}}
         onPreview={source=>setSelectedSource({kind:"local",preview:true,source:{...source,kind:"public-discovery",characters:0}})}
@@ -749,7 +754,7 @@ function Workspace({projects}: {projects:Projects}) {
         onAdjust={()=>{
           comparison.setOpen(false);comparison.opportunities.setOpen(false);
           if(brief.active?.reading?.files)setFileQuery(brief.active.goal);
-          else if(brief.active?.reading?.campus)setCampus(brief.active.goal);
+          else if(brief.active?.reading?.campus)setCampus(brief.active);
           else if (brief.active?.reading) readSources(briefSources(brief.active).map(s=>s.member.source.versionId),brief.active.goal,brief.active.reading.format);
           else reveal("requirements");
         }}

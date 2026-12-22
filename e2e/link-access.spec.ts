@@ -87,11 +87,13 @@ test("public picker groups the full catalog and can submit an uncatalogued HTTPS
     await input.fill(keyword);
     await expect(list.getByText(entry.name,{exact:true})).toBeVisible();
   }
+  await expect(list.getByRole("option").filter({hasText:entry.name}).first()).toContainText("可尝试读取");
   await list.getByText(entry.name,{exact:true}).click();
   expect(calls).toHaveLength(0);
   const save=page.getByRole("button",{name:"保存并查看原文"});
   await save.click();
   await expect(page.getByText(/网页限制访问/)).toBeVisible();
+  await expect(page.getByRole("link",{name:"访问原站"})).toHaveAttribute("href",entry.url);
   await input.fill("https://example.org/guide");
   await input.press("Tab");
   await save.click();

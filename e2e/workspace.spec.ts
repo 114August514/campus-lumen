@@ -927,10 +927,27 @@ test("brief follow-up isolates history when source selection shrinks and allows 
   await expect(reader.getByText("来源甲明确免学费。").first()).toBeVisible();
   expect(askPayloads[1]?.history).toBeUndefined();
 
+  await reader.getByRole("button",{name:"保存成果"}).click();
+  const reopen=async()=>{
+    await page.reload();
+    await page.getByRole("button",{name:"已保存",exact:true}).click();
+    await page.locator(".source-panel").getByRole("button",{name:"比较甲乙条件",exact:true}).click();
+    await expect(reader.getByRole("checkbox",{name:"追问包含来源 2"})).not.toBeChecked();
+  };
+  await reopen();
+  await expect(reader.getByRole("checkbox",{name:"追问包含来源 1"})).toBeChecked();
+  expect(askPayloads).toHaveLength(2);
+
   // Turn 3 with same [A] scope: MUST preserve Turn 2 as normal multi-turn follow-up!
   await input.fill("还有其他费用吗？");
   await reader.getByRole("button", { name: "发送追问" }).click();
   await expect(reader.getByText("还有其他费用吗？")).toBeVisible();
   expect(askPayloads[2]?.history).toHaveLength(1);
   expect(askPayloads[2]?.history?.[0]?.question).toBe("来源甲免学费吗？");
+  await reader.getByRole("button",{name:"保存成果"}).click();
+  await reader.getByRole("checkbox",{name:"追问包含来源 1"}).uncheck();
+  await reopen();
+  await expect(reader.getByRole("checkbox",{name:"追问包含来源 1"})).not.toBeChecked();
+  await expect(reader.getByRole("button",{name:"发送追问"})).toBeDisabled();
+  expect(askPayloads).toHaveLength(3);
 });
