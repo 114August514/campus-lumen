@@ -283,7 +283,7 @@ test("a student can check, question, save, download and reopen a scoped brief",a
   await reader.getByRole("checkbox",{name:/追问包含来源 2/}).uncheck();
   await reader.getByRole("textbox",{name:"向所选资料提问"}).fill("是否有明确的专业要求？");
   await reader.getByRole("button",{name:"发送追问"}).click();
-  await expect(reader.getByText("这份材料列出了物理方向。")).toBeVisible();
+  await expect(reader.getByRole("region",{name:"追问",exact:true}).getByText("这份材料列出了物理方向。")).toBeVisible();
   await reader.getByRole("button",{name:"保存简报",exact:true}).click();
   await expect(reader.getByText("已存本机")).toBeVisible();
   const [download]=await Promise.all([page.waitForEvent("download"),reader.getByRole("button",{name:"下载简报"}).click()]);
@@ -292,7 +292,7 @@ test("a student can check, question, save, download and reopen a scoped brief",a
   await page.getByText("已保存",{exact:true}).first().click();
   await page.locator(".source-panel").getByRole("button",{name:/Alpha-1|Beta-1/}).first().click();
   await expect(reader.getByRole("textbox",{name:"我的决定与下一步"})).toHaveValue("只保存在浏览器");
-  await expect(reader.getByText("这份材料列出了物理方向。")).toBeVisible();
+  await expect(reader.getByRole("region",{name:"最新追问"}).getByText("这份材料列出了物理方向。")).toBeVisible();
   await page.screenshot({animations:"disabled",path:"data/captures/ui-screenshots/brief-desktop.png"});
   for (const width of [1015,390]) {
     await page.setViewportSize({width,height:844});

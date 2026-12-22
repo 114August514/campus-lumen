@@ -41,6 +41,10 @@ const MODEL_PASSAGES=8;
 export const Answer=answerSchema(MODEL_PASSAGES);
 export type Answer=z.infer<typeof Answer>;
 
+export function startsAdvice(passages:Answer["passages"],i:number){
+  return passages[i]?.kind==="recommendation" && passages[i-1]?.kind!=="recommendation";
+}
+
 const Statement=z.object({
   text:z.string().trim().min(1).max(650),
   refs:z.array(z.string().min(1).max(24)).min(1).max(12),
@@ -78,6 +82,8 @@ export const BriefTurn=z.object({
   sourceScope:SourceScope.optional(),
 });
 
+export const ReadingTitle=z.string().trim().min(1).max(80).refine(s=>!/[\r\n]/.test(s));
+
 export const Brief=z.object({
   id:z.uuid(),createdAt:z.iso.datetime(),mode:z.enum(["source","opportunity","reading"]),
   investigation:z.object({
@@ -85,6 +91,7 @@ export const Brief=z.object({
     literature:z.boolean().optional(),gaps:z.array(z.string()).max(5),
   }).strict().optional(),
   reading:z.object({
+    title:ReadingTitle.optional(),
     format:ReadingFormat,
     comparison:ReadingTable.optional(),
     answer:answerSchema(MAX_LOCAL_PASSAGES,true),
@@ -125,6 +132,9 @@ export const Brief=z.object({
   return validTable(comparison.table,groups,ids);
 },"Mismatched comparison cell");
 export type Brief=z.infer<typeof Brief>;
+export function briefTitle(b:Brief) {
+  return b.reading?.title || b.goal.trim().split("\n")[0] || b.choices[0]!.name;
+}
 export function briefType(b:Brief) {
   if(b.reading?.campus)return b.reading.processing==="model-assisted"?"校内"+readingTitles[b.reading.format]:"校内资料摘录";
   return b.reading?.files?"项目文件摘录":b.investigation?"深度研究简报":b.reading ? readingTitles[b.reading.format] : "研究简报";

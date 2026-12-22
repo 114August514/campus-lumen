@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {Alert,Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,Divider,MenuItem,Stack,TextField,Typography,useMediaQuery} from "@mui/material";
-import {Workflow,requestGuide,type Guide} from "./workflows";
+import {Workflow,requestGuide,workflowExample,type Guide} from "./workflows";
 import {localKey} from "./projects";
 import {readingTitles,type Brief} from "./brief";
 
@@ -18,7 +18,8 @@ export function WorkflowDialog({project,start,close,use}:{project:string;start:M
   });
   const [draft,setDraft]=useState<Workflow|undefined>(()=>start.brief||start.method?draftFor(start):start.active);
   const [showSample,setShowSample]=useState(!!start.brief);
-  const [sample,setSample]=useState(start.brief?.goal.split("\n")[0]?.slice(0,1500)??"");
+  const [sample,setSample]=useState(()=>start.brief?workflowExample(start.brief):"");
+  const lastQuestion=start.brief?.turns.at(-1)?.question;
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
@@ -62,8 +63,12 @@ export function WorkflowDialog({project,start,close,use}:{project:string;start:M
       </Stack>:<Stack spacing={2} sx={{pt:1}}>
         {showSample&&!existing&&<Box>
           <TextField size="small" fullWidth label="用于提炼的示例（可删改）" value={sample} disabled={busy}
-            multiline maxRows={4} onChange={e=>setSample(e.target.value)}/>
-          <Button size="small" disabled={busy||!sample.trim()} onClick={()=>void extract()}>{busy?"正在提炼…":"用模型提炼示例"}</Button>
+            multiline maxRows={7} onChange={e=>setSample(e.target.value)}
+            helperText="仅将框内的示例发给模型，请先核对内容。"/>
+          {lastQuestion && !sample.includes(lastQuestion) && <Button size="small" disabled={busy}
+            onClick={()=>setSample(text=>[text,"补充问题："+lastQuestion].filter(Boolean).join("\n"))}>加入最近追问</Button>}
+          {sample.length>8000 && <Typography variant="caption" color="error">请将示例缩短至 8,000 字以内。</Typography>}
+          <Button size="small" disabled={busy||!sample.trim()||sample.length>8000} onClick={()=>void extract()}>{busy?"正在提炼…":"用模型提炼示例"}</Button>
         </Box>}
         <TextField label="工作流名称" size="small" value={draft.name} disabled={busy} onChange={e=>setDraft({...draft,name:e.target.value})} slotProps={{htmlInput:{maxLength:80}}}/>
         <TextField label="研究方法" size="small" placeholder="希望如何查找、核实和整理资料？" multiline minRows={3} value={draft.steps} disabled={busy} onChange={e=>setDraft({...draft,steps:e.target.value})} slotProps={{htmlInput:{maxLength:1200}}}/>

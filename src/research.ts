@@ -1,7 +1,7 @@
 import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import { z } from "zod";
 import { CandidateSource } from "./comparison";
-import { PassageKind, ReadingFormat } from "./brief";
+import { PassageKind, ReadingFormat, ReadingTitle } from "./brief";
 
 // A research question needs only a goal and selected public versions.
 // It has no implicit opportunity, eligibility constraint or decision.
@@ -27,6 +27,7 @@ export function readingTableDraft<T extends z.ZodType>(citation:T){
 }
 const citation=z.object({document:z.string().max(8),quote:z.string().min(1).max(800),start:z.int().nonnegative().optional()}).strict();
 export const ReadingDraft=z.object({
+  title:ReadingTitle.optional().catch(undefined),
   comparison:readingTableDraft(citation).optional(),
   passages:z.array(z.object({
     kind:PassageKind.optional(),

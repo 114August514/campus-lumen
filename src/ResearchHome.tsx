@@ -23,14 +23,14 @@ import NorthEastRounded from "@mui/icons-material/NorthEastRounded";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import TuneRounded from "@mui/icons-material/TuneRounded";
 import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
-import { briefType } from "./brief";
+import { briefTitle, briefType } from "./brief";
 import type { BriefWorkspace } from "./useBrief";
 
 export function BrandMark({size=32}:{size?:number}) {
   return <img className="brand-mark" src="/campus-lumen-mark.svg" alt="" width={size} height={size}/>;
 }
 
-export type Navigation="workspace"|"methods"|"lookup"|"library"|"files"|"saved"|"recent"|"help"|"settings";
+export type Navigation="workspace"|"methods"|"lookup"|"library"|"files"|"saved"|"recent"|"help";
 const shortcuts=[
   {id:"lookup",text:"查找来源",icon:<TravelExploreOutlined/>},
   {id:"library",text:"资料库",icon:<LibraryBooksOutlined/>},
@@ -109,15 +109,15 @@ export function Sidebar({brief,onNew,onNavigate,onCollapse,projects,onProject,on
         {brief.active && brief.dirty && <ListItemButton onClick={()=>{onNavigate("workspace");brief.show(brief.active!);}}>
           <Typography variant="body2" noWrap>{briefType(brief.active)}（未保存）</Typography>
         </ListItemButton>}
-        {recent.map(item=><ListItemButton key={item.id} title={item.goal} onClick={()=>{onNavigate("workspace");brief.show(item);}}>
-          <Typography variant="body2" noWrap>{item.goal||item.choices[0]?.name}</Typography>
+        {recent.map(item=><ListItemButton key={item.id} title={briefTitle(item)} onClick={()=>{onNavigate("workspace");brief.show(item);}}>
+          <Typography variant="body2" noWrap>{briefTitle(item)}</Typography>
         </ListItemButton>)}
       </List>
     </Box>}
     <Box sx={{flex:1,minHeight:24}}/>
     <List disablePadding>
       <ListItemButton onClick={()=>onNavigate("help")}><ListItemIcon><HelpOutlineRounded/></ListItemIcon>使用帮助</ListItemButton>
-      <ListItemButton onClick={()=>onNavigate("settings")}><ListItemIcon><SettingsOutlined/></ListItemIcon>设置</ListItemButton>
+      <ListItemButton onClick={()=>onProject("edit")}><ListItemIcon><SettingsOutlined/></ListItemIcon>背景与偏好</ListItemButton>
     </List>
   </Box>;
 }
@@ -200,7 +200,7 @@ export function ResearchHome({brief,onExample,children,feed}:{
     {brief.active && <Box sx={{mt:2}}>
       <Button size="small" color="primary" startIcon={<DescriptionOutlined fontSize="small"/>}
         sx={{px:1,ml:-1,textAlign:"left"}} onClick={()=>brief.show(brief.active!)}>
-        {brief.dirty?"继续编辑":"继续阅读"} · {brief.active.goal.slice(0,36)}
+        {brief.dirty?"继续编辑":"继续阅读"} · {briefTitle(brief.active).slice(0,36)}
       </Button>
     </Box>}
     {feed??<Box component="section" aria-label="示例问题" className="examples-section">

@@ -265,7 +265,9 @@ img.brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
   width: calc(100% + 20px);
 }
 .interest-match .interest-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--secondary); font-size: 13px; line-height: 1.5; }
-.interest-meta time, .interest-meta .meta-date { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.interest-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.interest-line .clamp-two { flex: 1 1 180px; min-width: 0; }
+.interest-line time, .interest-line > span { font-size: 13px; color: var(--secondary); font-variant-numeric: tabular-nums; }
 .interest-match:hover .clamp-two { color: var(--accent); }
 .right-column {
   min-width: 0;

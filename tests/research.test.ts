@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createSourceVersionFromText } from "../src/acquisition";
 import { numberedReading } from "../src/ai/research";
-import { Brief, briefSources } from "../src/brief";
+import { Brief, briefSources, briefTitle } from "../src/brief";
+import { workflowExample } from "../src/workflows";
 import { loadBriefs, saveBrief, briefMarkdown } from "../src/brief-file";
 import { createApp } from "../src/server/app";
 import { researchSources } from "../src/server/research";
@@ -172,4 +173,39 @@ test("checklist keeps other parties' actions as cited context, not user checkbox
   expect(md).toContain("- [x] 归还钥匙。 [1.2]");
   expect(md).toContain("值班员核对登记。 [1.1]");
   expect(md).not.toContain("- [ ]");
+});
+
+test("research titles, grouped advice and the latest cited answer survive a round trip",async()=>{
+  const goal="想了解参观方式\n如何复制原件？\n个人背景：不能自动转发";
+  const title="档案复制与场馆开放安排";
+  const brief=await researchSources({...request,question:goal,format:"digest"},async id=>[a,b].find(c=>c.version.id===id),
+    async()=>({...draft,title,passages:draft.passages.map(p=>({...p,kind:"recommendation"}))}),
+    undefined,{queries:["档案馆复制办法","二楼开放时间"],gaps:["未核查的推测"]});
+  brief.note="私有笔记";
+  brief.turns.push({question:"改在周四呢？",answer:{passages:[{text:"二楼只在周五开放。",references:["2.1"]}],unanswered:[]}});
+  let raw="";
+  const store={getItem:()=>raw||null,setItem:(_:string,value:string)=>{raw=value}};
+  saveBrief(brief,store);
+  const saved=loadBriefs(store)[0]!;
+  expect(briefTitle(saved)).toBe(title);
+  expect(saved.goal).toBe(goal);
+  const text=briefMarkdown(saved);
+  expect(text.startsWith("# "+title)).toBe(true);
+  expect(text.split("**下一步**")).toHaveLength(2);
+  expect(text).toContain("二楼只在周五开放。 [2.1]");
+  expect(text.indexOf("最新追问")).toBeLessThan(text.indexOf("原始分析"));
+  expect(text.indexOf("原始分析")).toBeLessThan(text.indexOf(draft.passages[0]!.text));
+  expect(text.split("改在周四呢？")).toHaveLength(2);
+  const preview=workflowExample(saved);
+  expect(preview).toContain(title);
+  expect(preview).toContain("第 2 轮检索：二楼开放时间");
+  for(const sensitive of [brief.note,"个人背景","未核查的推测","改在周四呢？",a.version.content])expect(preview).not.toContain(sensitive);
+});
+
+test("a malformed optional model title cannot discard a correctly anchored reading",()=>{
+  const io=numberedReading({format:"answer",question:"怎么查阅？",documents:[{id:"D1",title:"档案馆",text:"馆内查阅",acquiredAt:a.version.acquiredAt}]});
+  const raw={passages:[{text:"馆内查阅",citations:[{document:"D1",first:1,last:1}]}],unanswered:[]};
+  expect(io.resolve({...raw,title:"馆内查阅方式"}).title).toBe("馆内查阅方式");
+  expect(io.resolve({...raw,title:"两行\n标题"})).toEqual(io.resolve(raw));
+  expect(()=>io.resolve({...raw,title:"可用",passages:[{text:"错误",citations:[{document:"D2",first:1,last:1}]}]})).toThrow();
 });

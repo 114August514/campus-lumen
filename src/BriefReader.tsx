@@ -11,7 +11,7 @@ import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { BriefLayout, type BriefPane } from "./BriefLayout";
 import { BriefQuestions } from "./BriefQuestions";
-import { isChecklistStep,contextScope,followUpSelection,briefSources, briefType, choiceStatus, importanceLabels, nextSteps, readingProcessingLabel, referenceId, statusColors, statusLabels,
+import { briefTitle, startsAdvice, isChecklistStep,contextScope,followUpSelection,briefSources, briefType, choiceStatus, importanceLabels, nextSteps, readingProcessingLabel, referenceId, statusColors, statusLabels,
   type Brief, type BriefSource } from "./brief";
 import { downloadBrief } from "./brief-file";
 import type { BriefWorkspace } from "./useBrief";
@@ -68,6 +68,30 @@ function Sources({sources,selected,toggle,onOpen,local}:{
   </>;
 }
 
+function LatestAnswer({brief,locate}:{brief:Brief;locate:(id:string)=>void}) {
+  const latest=brief.turns.at(-1);
+  if(!latest)return null;
+  const [lead,...rest]=latest.answer.passages;
+  const {unanswered}=latest.answer;
+  const passage=(p:typeof rest[number])=><Typography component="div">
+    {p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={locate}/>
+  </Typography>;
+  return <>
+    <Stack component="section" aria-label="最新追问" spacing={1}>
+      <Typography variant="h4" component="h2">最新追问</Typography>
+      <Typography variant="body2" color="text.secondary">{latest.question}</Typography>
+      {lead && passage(lead)}
+      {!lead && unanswered.map((q,i)=><Typography key={i}>{q}</Typography>)}
+      {lead && (rest.length>0 || unanswered.length>0) && <Box component="details" key={brief.turns.length}>
+        <Typography component="summary" variant="body2" color="primary.dark" sx={{cursor:"pointer"}}>查看完整答复</Typography>
+        {rest.map((p,i)=><Box key={i} sx={{mt:1}}>{passage(p)}</Box>)}
+        {unanswered.map((q,i)=><Typography variant="body2" color="text.secondary" key={i} sx={{mt:1}}>待核实　{q}</Typography>)}
+      </Box>}
+    </Stack>
+    <Typography component="h2" variant="h4" sx={{pt:2,borderTop:1,borderColor:"divider"}}>原始分析</Typography>
+  </>;
+}
+
 function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
   wide:boolean;toggle:()=>void;locate:(id:string)=>void;search:(query:string)=>void;
   brief:Brief;sources:BriefSource[];update:BriefWorkspace["update"];onOpen:Open;
@@ -78,8 +102,8 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
     const localExcerpts=(campus||files) && format==="digest" && processing!=="model-assisted";
     return <Stack component="article" spacing={2.5}>
       <Box>
-        <Typography component="h1" variant="h3" sx={{lineHeight:1.5,whiteSpace:"pre-wrap"}}>{brief.goal.trim().split("\n")[0] || brief.goal}</Typography>
-        {brief.goal.includes("\n") && <Box component="details" sx={{mt:0.5}}>
+        <Typography component="h1" variant="h3" sx={{lineHeight:1.5,whiteSpace:"pre-wrap"}}>{briefTitle(brief)}</Typography>
+        {briefTitle(brief)!==brief.goal && <Box component="details" sx={{mt:0.5}}>
           <Typography component="summary" variant="body2" color="primary.dark" sx={{cursor:"pointer"}}>查看完整问题与背景</Typography>
           <Typography variant="body2" sx={{whiteSpace:"pre-wrap",my:1}}>{brief.goal}</Typography>
         </Box>}
@@ -88,6 +112,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         </Typography>
       </Box>
       <Divider/>
+      <LatestAnswer brief={brief} locate={locate}/>
       {brief.investigation && <Box component="details">
         <Typography component="summary" variant="body2" sx={{color:"text.secondary"}}>查看检索与补查过程</Typography>
         {brief.investigation.startUrl&&<Typography variant="body2">指定起点　{brief.investigation.startUrl}</Typography>}
@@ -124,7 +149,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
           onChange={()=>update({completed:brief.completed.includes(i)?brief.completed.filter(x=>x!==i):[...brief.completed,i]})}/>}
         {format==="digest" && !brief.investigation && <Typography color="primary.main" sx={{minWidth:20,fontWeight:600}}>{i+1}.</Typography>}
         <Typography component="div" sx={{whiteSpace:"pre-wrap",lineHeight:1.85,fontSize:"1rem",minWidth:0}}>
-          {p.kind==="recommendation"&&<Typography component="span" color="primary" sx={{fontWeight:600}}>下一步　</Typography>}
+          {startsAdvice(answer.passages,i)&&<Typography component="span" color="primary" sx={{fontWeight:600}}>下一步　</Typography>}
           {p.kind==="conclusion"?<strong>{p.text}</strong>:p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={locate}/>
         </Typography>
       </Stack>)}
@@ -161,6 +186,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         {brief.createdAt.slice(0,10)}　{brief.choices.length} 个候选　{brief.mode==="source"?"资料比较":"机会比较"}
       </Typography>
     </Box>
+    <LatestAnswer brief={brief} locate={locate}/>
     {partial && <Alert severity="info">部分资料未读完或评估未完成。</Alert>}
     {!brief.synthesis && <AuthorControls brief={brief} update={update}/>}
     <DecisionContent brief={brief} onQuote={locate} wide={wide} toggle={toggle} update={update} search={search}/>
@@ -256,7 +282,8 @@ export function BriefReader({brief,w,onOpen,onAdjust,onSearch,onMethod}:{
         {onMethod&&!wide&&<Button size="small" onClick={onMethod}>保存为工作流</Button>}</>,
       questions:localOnly?<Box sx={{pt:2,pb:4}}>
         <Button variant="outlined" color="inherit" onClick={()=>{close();onAdjust();}}>{brief.reading?.files?"继续查找项目文件":"调整问题或分析所选资料"}</Button>
-      </Box>:<BriefQuestions brief={brief} contexts={missing?[]:contexts} onQuote={locate}
+      </Box>:<BriefQuestions brief={brief} fullScope={!missing && contexts.length===sources.filter(s=>s.context).length}
+        contexts={missing?[]:contexts} onQuote={locate}
         onAppend={w.appendTurn}/>,
     }}/>
   </Dialog>;
@@ -271,7 +298,7 @@ export function BriefLibrary({w,onRead,onCompare}:{w:BriefWorkspace;onRead:()=>v
     {w.active && w.dirty && <Box>
       <Typography className="property-label" component="h3">未保存</Typography>
       <ListItemButton className="context-link" onClick={()=>w.show(w.active!)}>
-        <span className="clamp-two">{w.active.goal||briefType(w.active)}</span>
+        <span className="clamp-two">{briefTitle(w.active)}</span>
       </ListItemButton>
     </Box>}
     <Box>
@@ -279,7 +306,7 @@ export function BriefLibrary({w,onRead,onCompare}:{w:BriefWorkspace;onRead:()=>v
       {!saved && <Alert severity="warning">暂时无法读取成果。请检查浏览器存储。</Alert>}
       {!saved?.length && saved && <Typography variant="body2" sx={{color:"text.secondary",py:1}}>还没有保存的成果。</Typography>}
       {saved?.map(b=>{
-        const title=b.goal||b.choices[0]!.name;
+        const title=briefTitle(b);
         return <Stack key={b.id} className="document-row" direction="row">
           <ListItemButton onClick={()=>w.show(b)} className="document-title document-title-row" aria-label={title} title={title}>
             <DescriptionOutlined className="file-mark" fontSize="small"/>
