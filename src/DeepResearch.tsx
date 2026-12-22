@@ -1,6 +1,6 @@
 import {instructions,type Workflow} from "./workflows";
 import {readingTitles} from "./brief";
-import {apiFetch,inTrial} from "./session";
+import {apiFetch,inTrial,metered} from "./session";
 import {catalogSource,researchCatalog} from "./search/research-catalog";
 import {useEffect,useRef,useState} from "react";
 import {Alert,Autocomplete,Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,LinearProgress,MenuItem,
@@ -206,7 +206,7 @@ export function DeepResearch({suggestedAction,links,onAccess,requirements:w,init
       </DialogContent>
       <DialogActions sx={{alignItems:"center"}}>
         <Typography variant="body2" sx={{flex:{xs:"1 1 100%",sm:"1 1 260px"},color:"text.secondary",textWrap:"balance",fontSize:13}} aria-live="polite">
-          {inTrial?"扣 "+Math.max(1,remaining)+" 次 · ":""}最多检索 {remaining} 次，读 {(remaining-papers)*draft.plan.pages} 个网页{papers?"和 "+draft.plan.pages+" 条题录":""}
+          {metered?"扣 "+Math.max(1,remaining)+" 次 · ":""}最多检索 {remaining} 次，读 {(remaining-papers)*draft.plan.pages} 个网页{papers?"和 "+draft.plan.pages+" 条题录":""}
         </Typography>
         <Button color="inherit" onClick={()=>setDraft(undefined)}>返回</Button>
         <Button variant="contained" disabled={!valid} onClick={()=>void start(draft)}>{state?"确认并继续":"确认并开始研究"}</Button>

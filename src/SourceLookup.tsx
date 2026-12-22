@@ -1,6 +1,6 @@
 import {researchCatalog} from "./search/research-catalog";
 import {publicLink} from "./public-link";
-import {apiFetch,inTrial} from "./session";
+import {apiFetch,metered} from "./session";
 import {useEffect,useRef,useState} from "react";
 import {Alert,Autocomplete,Box,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,Divider,
   FormControlLabel,LinearProgress,MenuItem,Stack,Tab,Tabs,TextField,Typography,useMediaQuery} from "@mui/material";
@@ -334,7 +334,7 @@ export function SourceLookup({personal,browser,render,links,waiting,onClose,onOp
       </Stack>
     </DialogContent>
     <DialogActions>
-      {inTrial&&!privateMode&&!gated&&readable&&<Typography variant="caption" color="text.secondary" sx={{mr:"auto"}}>消耗 1 次额度</Typography>}
+      {metered&&!privateMode&&!gated&&readable&&<Typography variant="caption" color="text.secondary" sx={{mr:"auto"}}>消耗 1 次额度</Typography>}
       <Button color="inherit" onClick={close}>{busy?"停止并关闭":"关闭"}</Button>
       {manual&&<Button variant="contained" disabled={busy||!url}
         onClick={()=>browse(windowState==="open"?"read":windowState==="redirect"?"return":"open")}>

@@ -11,7 +11,7 @@ import {existsSync} from "node:fs";
 import type {Context} from "hono";
 import {trialModel,trialReader,FollowUp,TrialUnavailable} from "./trial-model";
 import {CampusRead} from "../campus";
-import {webTrial,db,withUsage,engine,content,quota} from "./web-trial";
+import {type TrialAccount,webTrial,db,withUsage,engine,content,quota} from "./web-trial";
 import { Hono } from "hono";
 import {getCookie,setCookie,deleteCookie} from "hono/cookie";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -19,7 +19,7 @@ import { campusRoutes, localCampus } from "./campus";
 import { readdirSync,readFileSync } from "node:fs";
 const users=new Map<string,string>(Object.entries(JSON.parse(readFileSync(process.env.CREDENTIALS_DIRECTORY+"/members","utf8"))));
 if(!users.size)throw Error("missing trial invitations");
-const app=new Hono<{Variables:{shelf:string}}>();
+const app=new Hono<{Variables:{account:TrialAccount}}>();
 const hasher=(text:string)=>createHash('sha256').update(text).digest();
 const base=(process.env.TRIAL_ASSETS??import.meta.dir+'/public')+'/';
 const index=readFileSync(base+'index.html','utf8');
@@ -37,7 +37,7 @@ const publicFiles = new Set(["/campus-lumen-mark.svg", ...Array.from(login.match
 const cookie="__Host-lumen";
 const settings={path:"/",secure:true,httpOnly:true,sameSite:"Strict"} as const;
 const lifetime=12*60*60;
-const sessions=new Map<string,{user:string,expires:number}>();
+const sessions=new Map<string,TrialAccount&{expires:number}>();
 const limits=new Map<string,{until:number,count:number}>();
 function prune(now:number) {
   for(const [id,s] of sessions) if(s.expires<=now) sessions.delete(id);
@@ -67,7 +67,7 @@ if(mail) {
     if(!id) return c.json({error:"invalid"},401);
     const now=Date.now();
     prune(now);
-    return signIn(c,id,now);
+    return signIn(c,id,now,mail.unlimited(id));
   });
 }
 app.post('/api/login',async c=>{
@@ -89,12 +89,12 @@ app.post('/api/login',async c=>{
   }
   return signIn(c,username,now);
 });
-function signIn(c:Context,username:string,now:number){
+function signIn(c:Context,username:string,now:number,unlimited=false){
   sessions.delete(getCookie(c,cookie)??"");
   const existing=Array.from(sessions).filter(([,s])=>s.user===username);
   if(existing.length>=8) sessions.delete(existing[0]![0]);
   const token=randomBytes(32).toString("hex");
-  sessions.set(token,{user:username,expires:now+lifetime*1000});
+  sessions.set(token,{user:username,unlimited,expires:now+lifetime*1000});
   setCookie(c,cookie,token,{...settings,maxAge:lifetime});
   return c.json({ok:true});
 }
@@ -116,24 +116,24 @@ app.use("*",async(c,next)=>{
   const shelf="trial-"+session.user;
   if(c.req.path.startsWith("/api/")&&c.req.header("X-Lumen-Shelf")!==shelf)
     return c.json({error:"account_changed"},409,{"X-Lumen-Account":"changed"});
-  c.set("shelf",session.user);
+  c.set("account",session);
   await next();
 });
 
 app.get('/',c=>{
-  const id=c.get("shelf");
+  const id=c.get("account").user;
   if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))return c.text("Invalid account",403);
-  return c.html(index.replace('<html lang="zh-CN">','<html lang="zh-CN" data-shelf="trial-'+id+'">'));
+  return c.html(index.replace('<html lang="zh-CN">','<html lang="zh-CN" data-shelf="trial-'+id+'"'+(c.get("account").unlimited?' data-unlimited="yes"':'')+'>'));
 });
-app.post('/api/web', c=>webTrial(c.req.raw, c.get('shelf')));
-app.get('/api/health',c=>c.json({status:'ok',remaining:quota(c.get('shelf')),sourceAccess:true,linkAvailable:!!publicReader,renderAvailable:!!process.env.LUMEN_RENDER_SOCKET,sourceStoreConfigured:true,contentProvider:'exa',campusAvailable:true,modelConfigured:!!reader,modelProvider:reader?"qoder-cn":null,searchProvider:"exa",answerProvider:"exa",mode:"campus-trial"}));
+app.post('/api/web', c=>webTrial(c.req.raw, c.get('account')));
+app.get('/api/health',c=>c.json({status:'ok',remaining:quota(c.get('account')),sourceAccess:true,linkAvailable:!!publicReader,renderAvailable:!!process.env.LUMEN_RENDER_SOCKET,sourceStoreConfigured:true,contentProvider:'exa',campusAvailable:true,modelConfigured:!!reader,modelProvider:reader?"qoder-cn":null,searchProvider:"exa",answerProvider:"exa",mode:"campus-trial"}));
 app.get('/api/campus/versions/:id',c=>inner.request('/versions/'+c.req.param('id')));
 app.post("/api/campus-question",async c=>{
   if(!reader)return c.json({code:"unavailable"},503);
-  const owner=c.get("shelf");
+  const owner=c.get("account").user;
   const input=FollowUp.safeParse(await c.req.json().catch(()=>null));
   if(!input.success)return c.json({code:"invalid"},400);
-  return withUsage(owner,c.req.raw.signal,async signal=>{
+  return withUsage(c.get("account"),c.req.raw.signal,async signal=>{
     try{return c.json(await reader.ask(owner,input.data,signal))}
     catch(error){if(error instanceof TrialUnavailable&&!signal.aborted)return c.json({code:"unavailable"},503);return c.json({code:signal.aborted?"timeout":"no-evidence"},signal.aborted?504:422)}
   });
@@ -142,7 +142,7 @@ let active=0;
 const buckets=new Map<string,{start:number,n:number}>();
 app.post('/api/campus/:op',async c=>{
  const op=c.req.param('op');if(op!=='read'&&op!=='search')return c.notFound();
- const id=c.get("shelf"),now=Date.now(),bag=buckets.get(id)??{start:now,n:0};
+ const id=c.get("account").user,now=Date.now(),bag=buckets.get(id)??{start:now,n:0};
  if(now-bag.start>60000){bag.start=now;bag.n=0}
  buckets.set(id,bag);
  if(++bag.n>45||active>=4)return c.json({error:'Please retry'},429);
@@ -165,12 +165,12 @@ app.post('/api/campus/:op',async c=>{
  }
  return result;
  };
- return await (assist?withUsage(id,c.req.raw.signal,run,1,true):run(c.req.raw.signal));
+ return await (assist?withUsage(c.get("account"),c.req.raw.signal,run,1,true):run(c.req.raw.signal));
  }finally{active--}
 });
 app.all("/api/*",async c=>{
  const path=c.req.path;
- const id=c.get("shelf");
+ const id=c.get("account").user;
  const dir='workspace/'+hasher(id).toString("hex");
  const store=new FileSourceStore(dir+"/sources");
  if(path==="/api/channels/public"&&c.req.method==="POST"){
@@ -178,7 +178,7 @@ app.all("/api/*",async c=>{
    if(!input.success||c.req.header("X-Lumen-Intent")!=="reviewed")return c.json({error:"INVALID"},400);
    const proxy=channelRoutes({origin:"https://"+c.req.header("host"),
      ...(publicReader?{reader:publicReader}:process.env.LUMEN_RENDER_SOCKET?{render:vlabReader}:{})},store);
-   return withUsage(id,c.req.raw.signal,async signal=>{
+   return withUsage(c.get("account"),c.req.raw.signal,async signal=>{
      const result=await proxy.request("/public",{
        method:"POST",headers:c.req.raw.headers,body:JSON.stringify(input.data),signal,
      });
@@ -197,7 +197,7 @@ app.all("/api/*",async c=>{
    if(!request.success)return c.json({error:"Invalid research scope"},400);
    units=Math.max(1,request.data.plan.queries.length-request.data.completed.length);
  }
- return withUsage(id,c.req.raw.signal,async signal=>workspace.fetch(new Request(c.req.raw,{signal})),units,true);
+ return withUsage(c.get("account"),c.req.raw.signal,async signal=>workspace.fetch(new Request(c.req.raw,{signal})),units,true);
 });
 app.get('*',c=>{const f=assets.get(c.req.path);return f?c.body(f,200,{"Content-Type":f.type}):c.notFound()});
 app.onError((_e,c)=>c.text("服务暂不可用",503));

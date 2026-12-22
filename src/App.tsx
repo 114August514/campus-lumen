@@ -2,7 +2,7 @@ import {WorkflowDialog,type MethodStart} from "./WorkflowDialog";
 import {GuidedQuestions} from "./GuidedQuestions";
 import {instructions,type Workflow} from "./workflows";
 import {TrialControls} from "./TrialControls";
-import {inTrial,apiFetch} from "./session";
+import {inTrial,apiFetch,metered} from "./session";
 import {SourceLookup} from "./SourceLookup";
 import {InterestFeed} from "./InterestFeed";
 import {ProjectFiles} from "./ProjectFiles";
@@ -719,7 +719,7 @@ function Workspace({projects}: {projects:Projects}) {
         <DialogTitle>确认发送检索请求</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={1.5}>
-            <Typography variant="body2">将发送至 Exa{inTrial?" · 消耗 1 次联网额度":""}</Typography>
+            <Typography variant="body2">将发送至 Exa{metered?" · 消耗 1 次联网额度":""}</Typography>
             {pendingLimit>WEB_FIRST_LIMIT && <Typography variant="body2">
               重新检索最多 {pendingLimit} 个网页，重复网址会合并。{!inTrial&&"本次请求可能产生额外费用。"}
             </Typography>}

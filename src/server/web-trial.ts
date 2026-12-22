@@ -22,11 +22,12 @@ function item(x:{url:string,title?:string|null,highlights?:string[]}){
  try{const u=new URL(x.url);if(u.protocol!=="https:"||u.username||u.password)return [];
  return [{url:u.href,title:x.title?.trim().slice(0,280)||u.hostname,excerpt:x.highlights?.join(" ").slice(0,380)||""}]}catch{return []}
 }
-export async function webTrial(req:Request,id:string){
+export type TrialAccount={user:string;unlimited:boolean};
+export async function webTrial(req:Request,account:TrialAccount){
  const data=input.safeParse(await req.json().catch(()=>null));
  if(!data.success)return Response.json({error:"请输入 2 到 700 个字符。"}, {status:400});
  const {query,mode}=data.data;
- return withUsage(id,req.signal,async (signal,remaining)=>{
+ return withUsage(account,req.signal,async (signal,remaining)=>{
   if(mode==="answer"){
    const r=await ai.answer(query,{text:false,systemPrompt:"用简洁中文回答，根据公开网页的证据说明适用范围和时间，保留缺失信息。不要使用 HTML。"}, {signal,timeout:45000});
    const items=r.citations.flatMap(item).slice(0,12);
@@ -37,22 +38,29 @@ export async function webTrial(req:Request,id:string){
   return Response.json({items:r.results.flatMap(item),remaining});
  });
 }
-export function quota(id:string){
+export function quota({user:id,unlimited}:TrialAccount){
+ if(unlimited)return null;
  const today=Math.floor((Date.now()+28800000)/86400000);
  const used=db.query<{calls:number},[string,number]>("SELECT calls FROM daily WHERE account=? AND day=?").get(id,today);
  return Math.max(0,Math.min(10-(used?.calls??0),70-(count.get(id) as {n:number}).n));
 }
-export async function withUsage(id:string,source:AbortSignal,run:(signal:AbortSignal,remaining:number)=>Promise<Response>,units=1,long=false){
+export async function withUsage(account:TrialAccount,source:AbortSignal,run:(signal:AbortSignal,remaining:number|null)=>Promise<Response>,units=1,long=false){
+ const id=account.user;
  if(pending.has(id)||pending.size>=4)return Response.json({error:"请求处理中，请稍后再试。"}, {status:429});
 
- const day=Math.floor((Date.now()+28800000)/86400000);
- if((count.get(id) as {n:number}).n+units>70)return Response.json({error:"本次试用的联网额度已用完。校内检索仍可用。"},{status:429});
- const used=increment.get(id,day,units) as {calls:number}|null;
- if(!used)return Response.json({error:"今天的联网额度不足，明天可以再试。校内检索仍可用。"},{status:429});
+ let remaining:number|null=null;
+ if(!account.unlimited){
+   const day=Math.floor((Date.now()+28800000)/86400000);
+   const total=(count.get(id) as {n:number}).n;
+   if(total+units>70)return Response.json({error:"本次试用的联网额度已用完。校内检索仍可用。"},{status:429});
+   const used=increment.get(id,day,units) as {calls:number}|null;
+   if(!used)return Response.json({error:"今天的联网额度不足，明天可以再试。校内检索仍可用。"},{status:429});
+   remaining=Math.min(10-used.calls,70-total-units);
+ }
  pending.add(id);
  const signal=AbortSignal.any([source,AbortSignal.timeout(long?300000:45000)]);
  try{
-  const res=await run(signal,10-used.calls);
+  const res=await run(signal,remaining);
   if(long&&res.body){
     // Keep the concurrency slot until the research stream ends or is cancelled.
     const stream=new TransformStream();

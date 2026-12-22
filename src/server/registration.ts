@@ -61,7 +61,16 @@ export function registration(db:Database,send:Deliver,clock=Date.now) {
     if(--record.remaining<=0 || matches) pending.delete(id);
     if(!matches) return;
     db.run("INSERT OR IGNORE INTO registered VALUES (?,?)",[id,"mail-"+randomBytes(16).toString("hex")]);
+    fillSeats.run();
     return db.query<{account:string},[string]>("SELECT account FROM registered WHERE digest=?").get(id)!.account;
   }
-  return {request,verify};
+  // The registration ledger is append-only. A repeated sign-in never inserts
+  // another row. Record the first five seats once, including pre-existing users.
+  db.run("CREATE TABLE IF NOT EXISTS early_accounts (account TEXT PRIMARY KEY)");
+  const fillSeats=db.query(`INSERT OR IGNORE INTO early_accounts(account)
+    SELECT account FROM registered WHERE account NOT IN (SELECT account FROM early_accounts)
+    ORDER BY rowid LIMIT (SELECT max(0,5-count(*)) FROM early_accounts)`);
+  fillSeats.run();
+  const hasSeat=db.query("SELECT 1 FROM early_accounts WHERE account=?");
+  return {request,verify,unlimited:(account:string)=>!!hasSeat.get(account)};
 }
