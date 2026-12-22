@@ -4,13 +4,19 @@ import OpenInFullRounded from "@mui/icons-material/OpenInFullRounded";
 import CloseFullscreenRounded from "@mui/icons-material/CloseFullscreenRounded";
 import { briefSources, choiceStatus, referenceId, statusColors, statusLabels, type Brief } from "./brief";
 
-export function Citations({refs,onQuote}:{refs:string[];onQuote:(id:string)=>void}) {
+export function Citations({refs,onQuote,footnote=false}:{refs:string[];onQuote:(id:string)=>void;footnote?:boolean}) {
   return <Box component="span" sx={{display:"inline",ml:0.25}}>
     {refs.map(ref=>{
       const id=ref.slice(1);
       return <Button key={ref} size="small" aria-label={"核查引文 "+id}
         onClick={()=>onQuote(id)}
-        sx={{minWidth:{xs:32,sm:22},minHeight:{xs:30,sm:20},px:0.5,py:0,mx:0.2,lineHeight:1.2,color:"primary.dark",
+        sx={footnote?{
+          minWidth:24,minHeight:24,p:0,verticalAlign:"top",alignItems:"flex-start",pt:0.25,
+          fontSize:"0.75rem",lineHeight:1.2,fontVariantNumeric:"tabular-nums",color:"primary.dark",
+          // Enlarge a single marker's hit area without stretching the line or overlapping its neighbours.
+          "&:only-child::after":{content:'""',position:"absolute",width:44,height:44,
+            top:"50%",right:0,transform:"translateY(-50%)"},
+        }:{minWidth:{xs:32,sm:22},minHeight:{xs:30,sm:20},px:0.5,py:0,mx:0.2,lineHeight:1.2,color:"primary.dark",
           bgcolor:"primary.light",fontSize:"0.75rem",borderRadius:"4px",fontWeight:500,verticalAlign:"1px",fontVariantNumeric:"tabular-nums"}}>{id}</Button>;
     })}
   </Box>;
@@ -60,10 +66,11 @@ export function DecisionTable({brief,wide,toggle,onQuote}:{
   const paired=!matrix&&columns.length===2&&width>=288;
   function value(cell:typeof rows[number]["cells"][number]){
     if(!cell)return <Box component="span" color="text.secondary">待核验</Box>;
-    return <><Box component="span" sx={cell.color?{color:cell.color,fontWeight:600}:undefined}>{cell.text}</Box>{" "}
-      <Citations refs={cell.refs} onQuote={onQuote}/></>;
+    return <><Box component="span" sx={cell.color?{color:cell.color,fontWeight:600}:undefined}>{cell.text}</Box>{matrix?" ":""}
+      <Citations footnote={!matrix} refs={cell.refs} onQuote={onQuote}/></>;
   }
   return <Box ref={wrapper} sx={{minWidth:0}}>
+    <Box sx={paired?{maxWidth:"87.5vw",mx:"auto"}:{}}>
     <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",gap:1,mb:1}}>
       <Typography component="h2" variant="h4">横向比较</Typography>
       {toggle && <Button size="small" startIcon={wide?<CloseFullscreenRounded/>:<OpenInFullRounded/>}
@@ -73,7 +80,7 @@ export function DecisionTable({brief,wide,toggle,onQuote}:{
       sx={matrix?{maxHeight:wide?"calc(100dvh - 180px)":520,border:1,borderColor:"divider",borderRadius:0.75,
         overscrollBehavior:"contain",scrollPaddingBlockStart:48}:{
         overflow:"visible",overflowWrap:"anywhere",
-        "& button":{"@media (pointer:coarse)":{minHeight:44,minWidth:44}},
+        "& button":{scrollMarginBlockStart:80},
       }}>
       {matrix ? <Table stickyHeader aria-label="候选横向比较" sx={{tableLayout:"fixed",
         "& .MuiTableCell-root":{p:wide?2:1.5,verticalAlign:"top",overflowWrap:"anywhere"},
@@ -89,26 +96,25 @@ export function DecisionTable({brief,wide,toggle,onQuote}:{
           {row.cells.map((cell,j)=><TableCell key={j}>{value(cell)}</TableCell>)}
         </TableRow>)}</TableBody>
       </Table> : paired ? <Table stickyHeader aria-label="候选横向比较" sx={{tableLayout:"fixed",
-        "& .MuiTableCell-root":{verticalAlign:"top",border:0,px:0,py:1},
-        "& tr > :first-child:not([colspan])":{pr:1.25},
-        "& tr > :last-child:not([colspan])":{pl:1.25},
-        "& .MuiTableCell-head":{fontWeight:600,bgcolor:"background.paper",top:0},
-        "& tbody th":{pt:1.5,pb:0.5},
+        "& .MuiTableCell-root":{verticalAlign:"top",textAlign:"left",border:0,p:0,
+          fontSize:"1.0625rem",lineHeight:25/17,overflowWrap:"anywhere"},
+        "& tr > :first-child:not([colspan])":{pr:"3.25%"},
+        "& tr > :last-child:not([colspan])":{pl:"3.25%"},
+        "& .MuiTableCell-head":{fontWeight:600,bgcolor:"background.paper",py:1.5,top:0},
+        "& tbody th.MuiTableCell-root":{pt:5,pb:2,fontSize:"1.375rem",lineHeight:1.35,fontWeight:600,
+          borderBottom:1,borderColor:"divider"},
+        "& tbody:first-of-type th.MuiTableCell-root":{pt:3},
+        "& tbody td.MuiTableCell-root":{pt:2.5,textWrap:"pretty"},
       }}>
         <TableHead><TableRow>
           {columns.map((c,i)=><TableCell key={i} scope="col">{c.name}</TableCell>)}
         </TableRow></TableHead>
         {rows.map((row,i)=><TableBody key={i}>
-          <TableRow><TableCell component="th" scope="rowgroup" colSpan={2}>
-            <Box sx={{display:"flex",alignItems:"center",gap:1.5,fontWeight:600,textAlign:"center",
-              "&::before,&::after":{content:'""',flex:1,borderTop:1,borderColor:"divider"}}}>
-              {row.label}
-            </Box>
-          </TableCell></TableRow>
+          <TableRow><TableCell component="th" scope="rowgroup" colSpan={2}>{row.label}</TableCell></TableRow>
           <TableRow>{row.cells.map((cell,j)=><TableCell key={j}>{value(cell)}</TableCell>)}</TableRow>
         </TableBody>)}
-      </Table> : rows.map((row,i)=><Box component="section" key={i} sx={{borderTop:1,borderColor:"divider",py:2}}>
-        <Typography component="h3" variant="subtitle1">{row.label}</Typography>
+      </Table> : rows.map((row,i)=><Box component="section" key={i} sx={{py:2}}>
+        <Typography component="h3" variant="h4" sx={{pb:1.5,borderBottom:1,borderColor:"divider"}}>{row.label}</Typography>
         <Box component="dl" sx={{m:0}}>
           {row.cells.map((cell,j)=><Box key={j} sx={{mt:1.5}}>
             <Typography component="dt" variant="subtitle2" color="text.secondary">{columns[j]!.name}</Typography>
@@ -117,6 +123,6 @@ export function DecisionTable({brief,wide,toggle,onQuote}:{
         </Box>
       </Box>)}
     </TableContainer>
-
+    </Box>
   </Box>;
 }

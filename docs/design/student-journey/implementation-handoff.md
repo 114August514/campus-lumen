@@ -70,7 +70,7 @@ isolated accounts. No interaction should trigger hidden outbound requests.
 ### Comparison reader
 
 Use the existing MUI table and citation buttons in DecisionTable. At a
-390 px viewport the normal article is 350 px wide. Compare localStorage
+390 px viewport use about 341 px for the two-column Mac layout. Compare localStorage
 and sessionStorage under each full-width dimension with no horizontal
 scroll. Test the available pane independently of the viewport, including
 the expanded reader, four long names, mixed languages and missing evidence.

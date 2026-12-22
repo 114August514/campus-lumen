@@ -68,13 +68,16 @@ stay readable without a model. Consent applies to this generation only.
 | Evidence | Confidence | Keep | Change | Do not copy |
 | --- | --- | --- | --- | --- |
 | 390 px student screenshot | provided | Full question, inline verification, expand action | Free the 148 px dimension column | Off-screen second value |
-| [Google Store phone comparison](https://store.google.com/us/magazine/compare_pixel?hl=en-US) | observed in 390 px Chromium | Two equal columns with a shared dimension heading, sticky names | Left-align prose, preserve complete names | Product photography, commerce controls, clipped names |
-| [Material UI table](https://mui.com/material-ui/react-table/#sticky-header) | observed in 390 px Chromium | Header alignment on wide tables | Reflow when the matrix no longer fits | Horizontal scrolling as the only reading path |
+| [Apple China Mac comparison](https://www.apple.com.cn/mac/compare/) | observed in 390 × 844 Chromium | Sticky subject names, two left-aligned columns, a shared heading above a thin rule, aligned content and superscript notes | Keep subject names readable, retain uncertainty and make notes focusable | Brand assets, hardware copy, inactive selectors and commerce |
 
-The narrow two-column reference governs the phone view. For more subjects,
-use a definition list under each dimension when the matrix cannot fit.
-This last adaptation is inferred. Verify real and synthetic long names,
-keyboard citation focus, unknown cells, expanded width and both reader modes.
+Use the Mac comparison as the sole visual reference for narrow comparisons.
+At 390 px the reference has a 341 px reading area, two 160 px columns and
+a 22 px gap. Body type is 17 px with 25 px leading. Keep the complete
+dimension name on the left and the divider beneath it. Let the taller
+cell set the starting position of the next dimension. Keep the existing
+stacked reading order when more than two subjects cannot fit.
+Check narrow and expanded views, long text, keyboard focus and original
+source navigation. Never hide an unknown behind an ambiguous dash.
 
 ## First-use extension for general information work
 

@@ -245,6 +245,11 @@ test("a question can compare subjects in one document and reopen the cited table
   await page.locator(".source-panel").getByRole("button",{name:goal,exact:true}).click();
   await page.setViewportSize({width:390,height:844});
   await expect(table.getByRole("columnheader")).toHaveText(["到馆","线上"]);
+  const dimension=table.getByRole("rowheader",{name:"预约"});
+  await expect(dimension).toHaveCSS("text-align","left");
+  await expect(dimension).toHaveCSS("border-bottom-style","solid");
+  const citation=table.getByRole("button",{name:"核查引文 1.1"});
+  await expect(citation).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
   await expect(table.getByText("提前一天")).toBeVisible();
   await expect(table.getByText("待核验")).toBeVisible();
   const region=reader.getByRole("region",{name:"横向比较内容"});

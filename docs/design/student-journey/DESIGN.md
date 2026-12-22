@@ -59,7 +59,9 @@ that changes an action. Group quota and logout. Only secondary research
 parameters collapse. Show the actual outgoing scope and limits before approval.
 
 For comparisons, size the matrix to the actual reading pane. In a narrow
-two-subject view, move each dimension above two equally wide values.
+two-subject view, use the Mac comparison structure. Put the left-aligned
+dimension above a single fine rule and two equally wide values. Keep
+footnote references small on screen and easy to tap.
 With more subjects in a narrow pane, keep related values together under
 one dimension and put each subject name next to its value. Preserve body
 type size, inline citations and the full text.
