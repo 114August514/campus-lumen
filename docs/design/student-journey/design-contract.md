@@ -63,6 +63,19 @@ claims must resolve to supplied reference IDs. Earlier assessment details
 stay readable without a model. Consent applies to this generation only.
 
 
+### Narrow comparisons
+
+| Evidence | Confidence | Keep | Change | Do not copy |
+| --- | --- | --- | --- | --- |
+| 390 px student screenshot | provided | Full question, inline verification, expand action | Free the 148 px dimension column | Off-screen second value |
+| [Google Store phone comparison](https://store.google.com/us/magazine/compare_pixel?hl=en-US) | observed in 390 px Chromium | Two equal columns with a shared dimension heading, sticky names | Left-align prose, preserve complete names | Product photography, commerce controls, clipped names |
+| [Material UI table](https://mui.com/material-ui/react-table/#sticky-header) | observed in 390 px Chromium | Header alignment on wide tables | Reflow when the matrix no longer fits | Horizontal scrolling as the only reading path |
+
+The narrow two-column reference governs the phone view. For more subjects,
+use a definition list under each dimension when the matrix cannot fit.
+This last adaptation is inferred. Verify real and synthetic long names,
+keyboard citation focus, unknown cells, expanded width and both reader modes.
+
 ## First-use extension for general information work
 
 | Evidence | Confidence | Keep | Change | Do not copy |

@@ -58,6 +58,12 @@ Remove the extra heading and card subtitles. Reserve quieter text for context
 that changes an action. Group quota and logout. Only secondary research
 parameters collapse. Show the actual outgoing scope and limits before approval.
 
+For comparisons, size the matrix to the actual reading pane. In a narrow
+two-subject view, move each dimension above two equally wide values.
+With more subjects in a narrow pane, keep related values together under
+one dimension and put each subject name next to its value. Preserve body
+type size, inline citations and the full text.
+
 ## 6. Components
 
 Keep V2 React, Material UI and shared theme overrides. Use flat lists,

@@ -304,11 +304,13 @@ test("a student can check, question, save, download and reopen a scoped brief",a
     await page.screenshot({animations:"disabled",path:"data/captures/ui-screenshots/brief-"+width+".png"});
   }
   await reader.getByRole("button",{name:"展开表格"}).click();
-  const grid=reader.getByLabel(/横向比较，左右滚动/);
+  const grid=reader.getByRole("region",{name:"横向比较内容"});
   await expect(grid).toBeFocused();
   await expect(grid).toBeInViewport();
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(()=>grid.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  await expect(grid.getByRole("columnheader")).toHaveText(["Alpha-1","Beta-1"]);
+  await expect.poll(()=>grid.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+  await expect(grid.getByText("可能符合")).toBeInViewport();
+  await expect(grid.getByText("可能不符合")).toBeInViewport();
   const cite=grid.getByRole("button",{name:/核查引文/}).first();
   await cite.click();
   await expect(snapshot.locator("mark")).toHaveCount(1);

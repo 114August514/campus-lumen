@@ -65,3 +65,13 @@ and a route back to direct study without answering follow-up questions.
 recent tasks and menu focus first. Reuse the measured sidebar and composer
 shell. Verify 320, 390, 1015 and 1440 px, including a real trial build with
 isolated accounts. No interaction should trigger hidden outbound requests.
+
+
+### Comparison reader
+
+Use the existing MUI table and citation buttons in DecisionTable. At a
+390 px viewport the normal article is 350 px wide. Compare localStorage
+and sessionStorage under each full-width dimension with no horizontal
+scroll. Test the available pane independently of the viewport, including
+the expanded reader, four long names, mixed languages and missing evidence.
+Keep citations beside the relevant text and return focus after verification.
