@@ -39,7 +39,7 @@ export async function researchSources(request:ReadingRequest,read:(id:string)=>P
       if (j<0) j=d.excerpts.push(span)-1;
       return (i+1)+"."+(j+1);
     });
-    return {text:p.text,references:[...new Set(references)]};
+    return {...(investigation&&p.kind?{kind:p.kind}:{}),text:p.text,references:[...new Set(references)]};
   });
   const result=Brief.parse({
     id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:request.question,

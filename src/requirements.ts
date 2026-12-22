@@ -11,6 +11,7 @@ const proposedImportance = z.enum(["hard", "soft", "unresolved"]);
 
 // Optional for existing saved tasks. The user reviews these before any external request.
 const researchPlan=z.object({
+  next:z.enum(["answer","campus","web"]).optional().catch(undefined),
   startUrl:z.string().url().optional(),
   extraQuery:z.string().trim().min(2).max(300).optional(),
   literature:z.boolean().optional(),

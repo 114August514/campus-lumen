@@ -98,8 +98,8 @@ export function SourceLookup({personal,browser,render,links,waiting,onClose,onOp
   }
   function close(){active.current?.abort();onClose()}
   const url=source?.url??publicLink(address);
-  const direct=directPages.find(p=>p.url===url);
-  const readable=links||(direct&&(!direct.render||render));
+  const canRead=(value:string)=>!!publicLink(value)&&(links||directPages.some(p=>p.url===value&&(!p.render||render)));
+  const readable=!!url&&canRead(url);
   const adapter=gated&&personal&&!new URL(gated).search?personalSiteFor(gated):undefined;
   const valid=privateMode?query.trim().length>=2&&!query.trim().startsWith("-"):!!url&&!!readable;
   function saveSites(origins:string[]){
@@ -251,7 +251,7 @@ export function SourceLookup({personal,browser,render,links,waiting,onClose,onOp
           }}
           renderOption={({key,...props},entry)=><li key={key} {...props}><Box sx={{minWidth:0,overflowWrap:"anywhere"}}>
             <Typography variant="body2">{entry.name}</Typography>
-            <Typography color="text.secondary" variant="caption">{new URL(entry.url).hostname}</Typography>
+            <Typography color="text.secondary" variant="caption">{new URL(entry.url).hostname} · {canRead(entry.url)?"可尝试读取":"仅访问原站"}</Typography>
           </Box></li>}
           getOptionKey={entry=>typeof entry==="string"?entry:entry.url} getOptionLabel={entry=>typeof entry==="string"?entry:entry.name}
           onChange={(_,entry)=>{clear();setSource(typeof entry==="string"?null:entry);setAddress(typeof entry==="string"?entry:entry?.name??"")}}
@@ -283,7 +283,7 @@ export function SourceLookup({personal,browser,render,links,waiting,onClose,onOp
             }}>从列表移除</Button>}
           </Box>}
         </>}
-        {!privateMode&&!gated&&url&&!readable&&<Button href={url} target="_blank" rel="noreferrer noopener">访问原站</Button>}
+        {!privateMode&&!gated&&url&&(!readable||error)&&<Button href={url} target="_blank" rel="noreferrer noopener">访问原站</Button>}
         {gated&&<Box>
           <Typography variant="body2">{adapter?login==="check"?"此页需要账号，可授权本机工具读取这一页。":login==="required"?"请先登录该平台。":"登录后回到这里继续。":browser?"此页需要登录，可在本机窗口打开。":"此页需要登录，请到原站查看。"}</Typography>
           {adapter?<Button disabled={busy} onClick={resume}>{login==="check"?"授权本机读取":login==="required"?"登录并继续":"我已登录，继续"}</Button>:browser?<Button onClick={()=>personalWebsite(gated)}>登录并继续</Button>:

@@ -15,15 +15,15 @@ import {analyzeSelectedSources} from "./source-analysis-batch";
 import type {SourceStore} from "./source-store";
 import {researchSources} from "./research";
 
-type Services={reader?:PublicReader|undefined;works?:typeof lookupWorks;model:LanguageModel;search:SearchProvider;content:ContentProvider;store:SourceStore;read:Researcher};
+type Services={startReader?:PublicReader|undefined;reader?:PublicReader|undefined;works?:typeof lookupWorks;model:LanguageModel;search:SearchProvider;content:ContentProvider;store:SourceStore;read:Researcher};
 export type Investigate=(request:Investigation,send:(update:ResearchUpdate)=>Promise<void>,signal:AbortSignal)=>Promise<void>;
 
 // The SDK runs the bounded tool steps. Only the approved public query leaves
 // for Exa. Model-written observations are never tool arguments to the provider.
-export function investigator({reader,works=lookupWorks,model,search,content,store,read}:Services):Investigate {
+export function investigator({reader,startReader,works=lookupWorks,model,search,content,store,read}:Services):Investigate {
   return async ({plan,amendment,completed},send,signal)=>{
     const rounds=[...completed];
-    if(plan.startUrl&&!catalogSource(plan.startUrl)&&!reader)throw Error("Anonymous reader unavailable");
+    if(plan.startUrl&&!catalogSource(plan.startUrl)&&!reader&&!startReader)throw Error("Anonymous reader unavailable");
     const seen=new Set<string>();
     const context=async(page:Pass["pages"][number])=>{
       const capture=await store.get(page.versionId);
@@ -95,14 +95,21 @@ export function investigator({reader,works=lookupWorks,model,search,content,stor
               }
               signal.throwIfAborted();
               await send({kind:"progress",label:"正在读取 "+chosen.length+" 个新网页"});
-              const inspected=reader?await readLinks(chosen,reader,store,signal):null;
-              const waiting=inspected?.filter(r=>r.status==="login").map(r=>r.url);
-              const acquired=!inspected&&chosen.length?await analyzeSelectedSources({
-                request:{sources:chosen},contentProvider:content,sourceStore:store,signal,
-              }):null;
-              const pages=inspected?inspected.flatMap(r=>r.status==="ok"?[r.source]:[]):acquired?.results.flatMap(r=>r.source?[{
-                title:r.source.title,url:r.source.url,versionId:r.source.sourceVersionId,acquiredAt:r.source.acquiredAt,
-              }]:[])??[];
+              // In the trial only an explicit starting page needs the anonymous relay.
+              // Discovered results keep using Exa. A gated start is never retried there.
+              const direct=reader?chosen:startReader&&first?chosen.slice(0,1):[];
+              const viaSearch=chosen.slice(direct.length);
+              const [inspected,acquired]=await Promise.all([
+                direct.length?readLinks(direct,(reader??startReader)!,store,signal):[],
+                viaSearch.length?analyzeSelectedSources({
+                  request:{sources:viaSearch},contentProvider:content,sourceStore:store,signal,
+                }):null,
+              ]);
+              const waiting=inspected.filter(r=>r.status==="login").map(r=>r.url);
+              const pages=[...inspected.flatMap(r=>r.status==="ok"?[r.source]:[]),
+                ...acquired?.results.flatMap(r=>r.source?[{
+                  title:r.source.title,url:r.source.url,versionId:r.source.sourceVersionId,acquiredAt:r.source.acquiredAt,
+                }]:[])??[]];
               const cost=result.costUsd===null||acquired?.costUsd===null?null:result.costUsd+(acquired?.costUsd??0);
               const pass=Pass.parse({provider:"exa",query,focus,gap,found:result.results.length,pages,cost,waiting,skipped:chosen.length-pages.length});
               rounds.push(pass);

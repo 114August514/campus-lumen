@@ -36,7 +36,8 @@ export async function runInvestigation(input:Investigation,signal:AbortSignal,on
   if(!done&&!signal.aborted)throw new Error("连接已中断，已完成的轮次仍可使用。");
 }
 
-export function DeepResearch({links,onAccess,requirements:w,initial,save,onReady,onPreview,onBusy,profile,workflow}:{
+export function DeepResearch({suggestedAction,links,onAccess,requirements:w,initial,save,onReady,onPreview,onBusy,profile,workflow}:{
+  suggestedAction:"campus"|"web"|"answer"|undefined;
   links:boolean;onAccess:(url:string)=>void;
   workflow?:Workflow|undefined;
   requirements:RequirementWorkspace;initial?:Investigation|undefined;profile:string;
@@ -110,12 +111,15 @@ export function DeepResearch({links,onAccess,requirements:w,initial,save,onReady
   const previous=state?.completed??[];
   return <>
     <Stack spacing={1.5} className="investigation" sx={{minWidth:0,flexBasis:state?"100%":"auto"}}>
-      {!state?<Button size="small" variant="contained" disabled={w.loading||!w.text.trim()} onClick={review} sx={{alignSelf:"flex-start"}}>深度研究</Button>:<>
+      {!state?<Button size="small" variant={suggestedAction==="campus"||suggestedAction==="answer"?"text":"contained"} disabled={w.loading||!w.text.trim()} onClick={review} sx={{alignSelf:"flex-start"}}>{suggestedAction==="web"?"确认调研方案":"深度研究"}</Button>:<>
         <Stack direction="row" useFlexGap sx={{flexWrap:"wrap",alignItems:"center",gap:1}}>
           <Typography variant="subtitle1" component="h2" role="status" sx={{flex:1}}>{status}</Typography>
           {running&&<Button variant="outlined" onClick={pause}>暂停并补充要求</Button>}
         </Stack>
         {running && <LinearProgress aria-label="深度研究进度"/>}
+        {running && previous.some(r=>r.pages.length>0) && <Typography variant="body2" role="status">
+          已读 {previous.reduce((n,r)=>n+r.pages.length,0)} 份资料
+        </Typography>}
         {previous.map((r,i)=><Box key={i}>
           <Typography variant="subtitle2">第 {i+1} 轮 · {r.provider==="crossref"?"Crossref":"Exa"}　{r.query}</Typography>
           {r.gap && <Typography variant="body2" sx={{color:"text.secondary"}}>补查原因　{r.gap}</Typography>}
@@ -183,7 +187,7 @@ export function DeepResearch({links,onAccess,requirements:w,initial,save,onReady
               </TextField>}
             </Stack>
           </Box>
-          <Typography variant="body2">{links?"网页检索词将发给 Exa":"网页检索词和网址将发给 Exa"}</Typography>
+          <Typography variant="body2">{links&&!inTrial?"网页检索词将发给 Exa":"网页检索词和网址将发给 Exa"}</Typography>
           {draft.plan.queries.map((q,i)=><TextField key={i} size="small" multiline value={q} disabled={i<draft.completed.length}
             label={(i===0?"首轮检索":i===1?"交叉核查":draft.plan.literature?"论文检索词（发给 Crossref）":"补充检索")+(i<draft.completed.length?"（已完成）":"")}
             slotProps={{htmlInput:{maxLength:300}}}

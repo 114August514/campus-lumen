@@ -10,12 +10,12 @@ import type { SelectedSource } from "./SourceAnalysis";
 import { SelectableDocumentRow } from "./SelectableDocumentRow";
 
 
-export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPreview}:{
-  initial:string;modelAvailable?:boolean;onClose:()=>void;onOpen:(brief:Brief)=>void;onPreview:(source:SelectedSource)=>void;
+export function CampusDialog({initial,saveDraft,saveError,modelAvailable=false,onClose,onOpen,onPreview}:{
+  initial:string|Brief;saveDraft:(()=>void)|undefined;saveError:string;modelAvailable?:boolean;onClose:()=>void;onOpen:(brief:Brief)=>void;onPreview:(source:SelectedSource)=>void;
 }) {
   const [dialog,setDialog]=useState<HTMLDivElement|null>(null);
   const [list,setList]=useState<HTMLDivElement|null>(null);
-  const [query,setQuery]=useState(initial);
+  const [query,setQuery]=useState(typeof initial==="string"?initial:initial.goal);
   const [results,setResults]=useState<CampusResult>();
   const [searched,setSearched]=useState("");
   const [selected,setSelected]=useState<string[]>([]);
@@ -68,7 +68,21 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
   }
   useEffect(()=>{
     // Coalesce the development StrictMode mount/cleanup cycle before starting uv.
-    const start=window.setTimeout(()=>search(initial),0);
+    const start=window.setTimeout(()=>{
+      if(typeof initial==="string")return search(initial);
+      const campus=initial.reading?.campus;
+      if(!campus)return;
+      const urls=initial.choices.map(c=>c.members[0]!.source.url);
+      // Reload the exact selection, including later pages. Never restore a transfer grant.
+      void request("search",{query:initial.goal,snapshot:campus.snapshot,selected:urls},raw=>{
+        const data=CampusResult.parse(raw);
+        if(data.snapshot!==campus.snapshot||data.results.length!==urls.length||
+          data.results.some((r,i)=>r.url!==urls[i]||r.providerResultId!==campus.documents[i]?.documentId)){
+          setError("所选资料已变化，请重新搜索。");return;
+        }
+        setResults(data);setSelected(urls);setSearched(initial.goal);
+      });
+    },0);
     return ()=>{window.clearTimeout(start);active.current?.abort();};
   },[initial]);
   const canAnalyze=(urls:string[])=>modelAvailable && results?.allowExternalModel===true &&
@@ -109,6 +123,9 @@ export function CampusDialog({initial,modelAvailable=false,onClose,onOpen,onPrev
             <Button variant="contained" type="submit" disabled={loading||query.length>300}>搜索</Button>
           </Stack>
         </Box>
+        {saveDraft && <Alert severity="info" action={<Button size="small" onClick={saveDraft}>保存当前成果</Button>}>
+          {saveError||"当前成果未保存。"}
+        </Alert>}
         {error && <Alert severity="warning">{error}</Alert>}
         {loading && <LinearProgress aria-label="正在查找校内资料"/>}
         {results && <>

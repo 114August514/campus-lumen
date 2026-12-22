@@ -64,10 +64,19 @@ test("campus-only reading checks the original and reopens without contacting a m
   await page.reload();
   await page.getByRole("button",{name:"已保存",exact:true}).click();
   await page.locator(".source-panel").getByRole("button",{name:"预约",exact:true}).click();
+  await reader.getByRole("button",{name:"修改问题和来源"}).click();
+  await expect(choose).toBeChecked();
+  await page.getByRole("textbox",{name:"检索校内资料"}).fill("能否提前预约？");
+  await expect(choose).toBeChecked();
+  await page.getByRole("button",{name:"返回",exact:true}).click();
+  await page.getByRole("button",{name:"资料库",exact:true}).click();
+  const study=page.getByRole("dialog",{name:"问资料"});
+  await study.getByText("已保存的校内成果（1）").click();
+  await study.getByRole("button",{name:"预约",exact:true}).click();
   await page.setViewportSize({width:390,height:844});
   await reader.getByRole("button",{name:"核查引文 1.1"}).click();
   await expect(page.getByRole("dialog",{name:"核对原文"}).locator("mark")).toHaveText(quote);
-  expect(calls).toEqual(["/api/campus/search","/api/campus/read","/api/campus/read"]);
+  expect(calls).toEqual(["/api/campus/search","/api/campus/read","/api/campus/read","/api/campus/search"]);
 });
 
 test("campus continuation retries in place, retains cross-page selection and resets for a new query",async({page})=>{
@@ -126,4 +135,27 @@ test("campus continuation retries in place, retains cross-page selection and res
   await expect(dialog.getByRole("checkbox",{checked:true})).toHaveCount(0);
   await field.fill("无匹配");await btn("搜索").click();
   await expect(dialog.getByText(/未找到相关资料/)).toBeVisible();
+});
+
+test("a suggested campus lookup needs a click and never approves a model read",async({page})=>{
+  const query="校内的场馆开放安排在哪里？";
+  const lookups:unknown[]=[];
+  await page.route("**/api/health",r=>r.fulfill({json:{campusAvailable:true,modelConfigured:true}}));
+  await page.route("**/api/requirements/propose",r=>r.fulfill({json:{
+    goal:"开放安排",reply:"具体开放日期取决于场馆最新公告。",questions:[],suggestions:[],
+    plan:{next:"campus",approach:"查看场馆公告",publicQuery:"场馆开放",format:"answer"},
+  }}));
+  await page.route("**/api/campus/**",r=>{
+    lookups.push(r.request().postDataJSON());
+    return r.fulfill({json:{snapshot:"c".repeat(64),count:1,total:0,results:[]}});
+  });
+  await page.goto("/");
+  const box=page.getByRole("textbox",{name:"你的问题",exact:true});
+  await box.fill(query);await box.press("Enter");
+  const button=page.getByRole("button",{name:"查校内资料",exact:true});
+  await expect(button).toBeVisible();
+  expect(lookups).toEqual([]);
+  await button.click();
+  await expect(page.getByText(/未找到相关资料/)).toBeVisible();
+  expect(lookups).toEqual([{query}]);
 });

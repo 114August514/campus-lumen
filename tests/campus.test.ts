@@ -226,3 +226,16 @@ test("campus continuation pins the snapshot and a denied member prevents externa
   expect(Brief.parse(await response.json()).reading?.processing).toBe("local-only");
   expect(calls).toBe(0);
 });
+
+test("reselect only previous URLs in the same snapshot without granting a model request",async()=>{
+  const {app}=fixture();
+  const search=(body:object)=>app.request("/api/campus/search",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+  const request={query,selected:[url]};
+  expect((await search(request)).status).toBe(400);
+  expect((await search({...request,snapshot:"3".repeat(64)})).status).toBe(409);
+  const response=await search({...request,snapshot});
+  expect(response.status).toBe(200);
+  const data=await response.json();
+  expect(data.allowExternalModel).toBe(false);
+  expect(data.results.map((r:{url:string})=>r.url)).toEqual([url]);
+});

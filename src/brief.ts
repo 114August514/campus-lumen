@@ -21,8 +21,10 @@ const Member=z.object({
 export type BriefMember=z.infer<typeof Member>;
 const Choice=z.object({name:z.string(),members:z.array(Member).min(1).max(4)});
 export type Choice=z.infer<typeof Choice>;
+export const PassageKind=z.enum(["conclusion","evidence","recommendation"]);
 const answerSchema=(maxPassages:number,exact=false)=>z.object({
   passages:z.array(z.object({
+    kind:PassageKind.optional(),
     text:exact?z.string().max(1000).refine(t=>!!t.trim()):z.string().trim().min(1).max(1000),
     references:z.array(z.string().min(1).max(24)).min(1).max(8),
   }).strict()).max(maxPassages),
@@ -58,10 +60,11 @@ export const ReadingProcessing=z.enum([
 ]);
 export type ReadingProcessing=z.infer<typeof ReadingProcessing>;
 
+const SourceScope=z.array(z.string().min(1).max(128)).max(16);
 export const BriefTurn=z.object({
   question:z.string().max(1200),
   answer:Answer,
-  sourceScope:z.array(z.string().min(1).max(128)).max(16).optional(),
+  sourceScope:SourceScope.optional(),
 });
 
 export const Brief=z.object({
@@ -82,6 +85,7 @@ export const Brief=z.object({
   goal:z.string().max(8000),requirements:z.array(confirmed).max(12),
   choices:z.array(Choice).min(1).max(6),
   openQuestions:z.array(z.string()).default([]),completed:z.array(z.int().nonnegative()).default([]),
+  followUpScope:SourceScope.optional(),
   note:z.string().max(4000),turns:z.array(BriefTurn).max(30),
 }).refine(b=>b.choices.length<=SOURCE_BATCH_LIMIT || (b.mode==="reading" && !!b.investigation && !b.reading?.campus && !b.reading?.files))
 .refine(b=>(b.mode==="reading" ? !!b.reading && (!b.reading.campus || b.reading.campus.documents.length===b.choices.length) && !b.requirements.length && !b.synthesis &&
@@ -218,6 +222,17 @@ export function contextScope(contexts:Context[]) {
   return [...new Set(contexts.map(c=>c.data.mode==="source"
     ? `${c.number}:${c.data.versionId}`
     : `${c.number}:${c.data.target.title.sourceVersionId}:${c.data.target.title.start}-${c.data.target.title.end}`))].sort();
+}
+
+// A legacy brief can only recover the last scope it actually used. An empty
+// selection is intentional. Stale or missing keys must never widen the scope.
+export function followUpSelection(brief:Brief,sources=briefSources(brief)){
+  const recorded=brief.followUpScope??brief.turns.at(-1)?.sourceScope;
+  const available=sources.flatMap(s=>s.context?[s.context]:[]);
+  const contexts=recorded?available.filter(c=>recorded.includes(contextScope([c])[0]!))
+    :brief.turns.length?[]:available;
+  const missing=recorded?recorded.length!==contexts.length:brief.turns.length>0;
+  return {contexts,missing};
 }
 
 export function sameContextScope(recorded:readonly string[]|undefined,current:readonly string[]) {

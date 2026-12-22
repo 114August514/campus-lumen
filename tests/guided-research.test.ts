@@ -10,9 +10,10 @@ import {briefMarkdown,loadBriefs,saveBrief} from "../src/brief-file";
 test("the model can suggest a catalog entry but cannot supply a new start URL",()=>{
   const proposal=(sourceNumber:number)=>groundIntentDraft("选择入口",{
     goal:"研究",questions:[],suggestions:[],
-    plan:{approach:"核对原文",format:"answer",publicQuery:"检索公开资料",sourceNumber,
+    plan:{next:"web",approach:"核对原文",format:"answer",publicQuery:"检索公开资料",sourceNumber,
       startUrl:"https://unapproved.invalid/",extraQuery:""},
   }).plan;
+  expect(proposal(1)?.next).toBe("web");
   expect(proposal(1)?.startUrl).toEqual(researchCatalog[0]!.url);
   expect(proposal(5000)?.startUrl).toBeUndefined();
   expect(proposal(0)?.extraQuery).toBeUndefined();
@@ -53,7 +54,7 @@ test("six sources survive quote mapping, save, reload and Markdown export in an 
     title:"材料"+i,url:"https://example.org/"+i,kind:"research-web"},"证据"+i));
   const req={question:"核对资料",versionIds:docs.map(c=>c.version.id),format:"digest" as const};
   const brief=await researchSources(req,async id=>docs.find(c=>c.version.id===id),
-    async input=>({passages:input.documents.map(d=>({text:d.text,citations:[{document:d.id,quote:d.text}]})),unanswered:[]}),
+    async input=>({passages:input.documents.map((d,i)=>({kind:i===1?"recommendation":"evidence",text:d.text,citations:[{document:d.id,quote:d.text}]})),unanswered:[]}),
     undefined,{queries:["首轮","次轮","跨学科"],literature:true,gaps:[]});
   expect(brief.reading!.answer.passages[5]?.references).toEqual(["6.1"]);
   let saved:string|null=null;
@@ -61,5 +62,6 @@ test("six sources survive quote mapping, save, reload and Markdown export in an 
   saveBrief(brief,memory);
   const markdown=briefMarkdown(loadBriefs(memory)[0]!);
   expect(markdown).toContain("[6.1]");
+  expect(markdown).toContain("**下一步**　证据1 [2.1]");
   expect(markdown).toContain("Crossref 题录");
 });

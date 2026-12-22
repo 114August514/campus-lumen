@@ -142,7 +142,15 @@ def invoke(root: Path, request: dict):
     # A separate grant for this public snapshot never grants access to other snapshots.
     selected_public = os.environ.get("CAMPUS_LUMEN_PUBLIC_MODEL_SNAPSHOT") == sid
     output = {"snapshot": sid, "count": len(allowed_ids), "total": 0, "allowExternalModel": allow_external, "items": []}
-    if request["action"] == "search":
+    if request["action"] == "search" and request.get("selected"):
+        if request.get("snapshot") != sid:
+            return output
+        rows = _rows_by_urls(index_path, request["selected"], allowed_ids)
+        for row in rows:
+            _check_public_row(row)
+        pairs = [(row, readable_title(row)) for row in rows]
+        output["total"] = len(pairs)
+    elif request["action"] == "search":
         raw_query = (request["query"] or "").strip()
         if request.get("snapshot", sid) != sid:
             return output  # The server rejects the changed snapshot before appending.
