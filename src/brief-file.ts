@@ -52,13 +52,19 @@ export function briefMarkdown(brief:Brief) {
     lines.push((brief.mode==="source"?"资料比较":"机会比较")+" · "+brief.createdAt.slice(0,10),"");
   }
   const report=brief.synthesis;
+  const comparison=brief.reading?.comparison;
   const refs=(values:string[])=>values.map(id=>"["+id.slice(1)+"]").join(" ");
-  if (report) {
-    lines.push("## 决策摘要","",plain(report.summary.text)+" "+refs(report.summary.refs),"","## 横向比较","",
-      "| 比较维度 | "+brief.choices.map(c=>plain(c.name)).join(" | ")+" |",
-      "| --- | "+"--- | ".repeat(brief.choices.length));
-    for (const row of report.table) lines.push("| "+plain(row.label)+" | "+row.cells.map(c=>
+  if(report)lines.push("## 决策摘要","",plain(report.summary.text)+" "+refs(report.summary.refs),"");
+  const table=comparison?.table??report?.table;
+  if (table) {
+    const columns=comparison?.columns??brief.choices;
+    lines.push("## 横向比较","",
+      "| 比较维度 | "+columns.map(c=>plain(c.name)).join(" | ")+" |",
+      "| --- | "+"--- | ".repeat(columns.length));
+    for (const row of table) lines.push("| "+plain(row.label)+" | "+row.cells.map(c=>
       c?plain(c.text)+" "+refs(c.refs):"待核验").join(" | ")+" |");
+  }
+  if (report) {
     lines.push("","## 优先行动","");
     report.actions.forEach((a,i)=>lines.push("- ["+(brief.completed.includes(i)?"x":" ")+"] "+plain(a.text)+" "+refs(a.refs)));
     if (report.searches.length) lines.push("","## 建议补查","");

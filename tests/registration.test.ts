@@ -49,3 +49,28 @@ test("requests per IP limited, mailbox limit holds across IPs",async()=>{
  for(let i=0;i<8;i++){advance(61000);svc.request(email,"p"+i)}
  await settle();expect(inbox).toHaveLength(17);
 });
+
+test("the first five verified registrations keep their seats across restart, not invitations or failed attempts",async()=>{
+ const db=new Database(":memory:");
+ db.run("CREATE TABLE registered (digest TEXT PRIMARY KEY, account TEXT UNIQUE NOT NULL)");
+ for(const id of ["z","m","a"])db.run("INSERT INTO registered VALUES(?,?)",[id,id]);
+ let code="";
+ const svc=registration(db,async (_,value)=>{code=value});
+ expect(["z","m","a","invited"].map(svc.unlimited)).toEqual([true,true,true,false]);
+ svc.request("pending@mail.ustc.edu.cn","x");
+ await settle();
+ const ids=[];
+ for(const n of [4,5,6]){
+  const address="fixture"+n+"@mail.ustc.edu.cn";
+  svc.request(address,"x");
+  await settle();
+  const id=svc.verify(address,code,"x")!;
+  expect(id).toBeTruthy();
+  ids.push(id);
+ }
+ expect(ids.map(svc.unlimited)).toEqual([true,true,false]);
+ const restart=registration(db,async()=>{});
+ expect(ids.map(restart.unlimited)).toEqual([true,true,false]);
+ expect(db.query("select count(*) from early_accounts").values()[0]).toEqual([5]);
+ db.close();
+});

@@ -58,8 +58,12 @@ export function extractText(html: string): string {
   $("script, style, noscript, template, svg, nav, footer, header, aside, [hidden], [aria-hidden='true']").remove();
   const blocks: string[] = [];
   const selector = "h1,h2,h3,h4,h5,h6,p,li,td,th,blockquote";
-  $(selector).each((_, el) => {
-    if ($(el).find(selector).length) return;
+  // Article text can be an untagged block with inline emphasis. Keep leaf
+  // blocks in document order without copying their enclosing layout or menus.
+  $(selector + ', main div, article div, [role="main"] div').each((_, el) => {
+    const block=$(el);
+    if(block.is("div") && (block.parents(selector).length || block.find("div,ul,ol,table,form,button").length))return;
+    if (block.find(selector).length) return;
     const value = clean($(el).text());
     if (value) blocks.push(value);
   });

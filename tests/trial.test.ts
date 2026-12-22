@@ -72,6 +72,24 @@ test("invited trial preserves account boundaries, shared budgets and free campus
     expect((await request("/api/sources/local/"+stored.versionId,a,"a")).status).toBe(404);
     expect(forwarded).toEqual([{url:publicUrl+"/gated"},{url:publicUrl}]);
     expect((await (await request("/api/health",b,"b")).json()).remaining).toBe(8);
+    // Exercise the same usage gate with synthetic roles in this private fixture DB.
+    const entry=new URL("../src/server/web-trial.ts",import.meta.url).pathname;
+    const check=Bun.spawn([process.execPath,"--no-env-file","-e",`
+      import {quota,withUsage,db} from "${entry}";
+      import assert from "node:assert/strict";
+      const user="test-seat",seat={user,unlimited:true},standard={user,unlimited:false};
+      db.run("INSERT INTO daily VALUES(?,0,70)",[user]);
+      const run=async(_,remaining)=>Response.json({remaining});
+      const signal=new AbortController().signal;
+      assert.equal(quota(standard),0);
+      assert.equal((await withUsage(standard,signal,run)).status,429);
+      assert.equal(quota(seat),null);
+      for(let i=0;i<12;i++)assert.equal((await (await withUsage(seat,signal,run,2)).json()).remaining,null);
+      const first=withUsage(seat,signal,run);
+      assert.equal((await withUsage(seat,signal,run)).status,429);
+      await first;
+    `],{cwd:dir,env:{CREDENTIALS_DIRECTORY:creds,PATH:process.env.PATH},stderr:"inherit"});
+    expect(await check.exited).toBe(0);
     await request("/api/logout",a,"a",{});
     expect((await request("/api/health",a,"a")).status).toBe(401);
   }finally{

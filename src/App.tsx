@@ -2,7 +2,7 @@ import {WorkflowDialog,type MethodStart} from "./WorkflowDialog";
 import {GuidedQuestions} from "./GuidedQuestions";
 import {instructions,type Workflow} from "./workflows";
 import {TrialControls} from "./TrialControls";
-import {inTrial,apiFetch} from "./session";
+import {inTrial,apiFetch,metered} from "./session";
 import {SourceLookup} from "./SourceLookup";
 import {InterestFeed} from "./InterestFeed";
 import {ProjectFiles} from "./ProjectFiles";
@@ -171,7 +171,7 @@ function Workspace({projects}: {projects:Projects}) {
   const activeCriteria=includeCriteria?requirements.confirmed.filter(r=>r.importance!=="unresolved"):[];
   const defaultQuestion=composer.trim() || requirements.context.trim() || messages.find(m=>m.role==="user")?.content || "";
   function readSources(ids=comparison.selected,question=defaultQuestion,format=requirements.proposal?.plan?.format) {
-    setStudy({question,versionIds:ids,format:format && format!=="comparison"?format:"answer"});
+    setStudy({question,versionIds:ids,format:format??"answer"});
     void comparison.refresh();
   }
   const [sourceDialog, setSourceDialog] = useState("");
@@ -514,6 +514,7 @@ function Workspace({projects}: {projects:Projects}) {
   const nextStep=showPlan&&!requirements.loading&&!requirements.pending.length&&!investigation?plan?.next:undefined;
   const suggestCampus=nextStep==="campus"&&campusAvailable&&requirements.text.trim().length<=300;
   const workspace=<ContextPanel onDirect={directAnswer} onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
+    onCompareReading={()=>readSources(comparison.selected,defaultQuestion,"comparison")}
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
     discovery={discovery}
@@ -719,7 +720,7 @@ function Workspace({projects}: {projects:Projects}) {
         <DialogTitle>确认发送检索请求</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={1.5}>
-            <Typography variant="body2">将发送至 Exa{inTrial?" · 消耗 1 次联网额度":""}</Typography>
+            <Typography variant="body2">将发送至 Exa{metered?" · 消耗 1 次联网额度":""}</Typography>
             {pendingLimit>WEB_FIRST_LIMIT && <Typography variant="body2">
               重新检索最多 {pendingLimit} 个网页，重复网址会合并。{!inTrial&&"本次请求可能产生额外费用。"}
             </Typography>}

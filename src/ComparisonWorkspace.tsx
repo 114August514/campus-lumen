@@ -123,8 +123,8 @@ export function useComparison() {
 }
 export type ComparisonWorkspace = ReturnType<typeof useComparison>;
 
-export function ComparisonPanel({workspace:w,requirements,onConditions}:{
-  workspace:ComparisonWorkspace;requirements:Requirement[];onConditions:()=>void;
+export function ComparisonPanel({workspace:w,requirements,onConditions,onCompareReading}:{
+  workspace:ComparisonWorkspace;requirements:Requirement[];onConditions:()=>void;onCompareReading:()=>void;
 }) {
   const [picking,setPicking]=useState(!w.selected.length);
   const chosen=w.sources.filter(s=>w.selected.includes(s.versionId));
@@ -156,13 +156,14 @@ export function ComparisonPanel({workspace:w,requirements,onConditions}:{
         <Button color="inherit" size="small" onClick={onConditions}>{conditions.length?"调整条件":"确认条件"}</Button>
       </Stack>
       {conditions.map(c=><Typography key={c.id} className="condition-preview">{c.description}</Typography>)}
-      {!conditions.length && <Typography variant="body2" sx={{color:"text.secondary"}}>请先确认一项必要条件或偏好。</Typography>}
+
     </Box>
     {requirements.length>12 && <Alert severity="warning">最多比较 12 项条件，请先精简。</Alert>}
-    <Typography variant="caption" sx={{color:"text.secondary"}}>比较会把所选正文和已确认条件发送给模型。</Typography>
+    <Button variant={conditions.length?"outlined":"contained"} disabled={w.loading} onClick={onCompareReading}>按问题生成对照表</Button>
+    {!!conditions.length && <Typography variant="caption" sx={{color:"text.secondary"}}>比较会把所选正文和已确认条件发送给模型。</Typography>}
     {w.loading?<Button onClick={w.cancel}>取消比较</Button>:retry?
       <Button variant="contained" onClick={()=>w.resume(requirements)}>继续未完成评估</Button>:
-      <Button variant="contained" disabled={disabled} onClick={()=>w.run(requirements)}>开始候选比较</Button>}
+      !!conditions.length&&<Button variant="contained" disabled={disabled} onClick={()=>w.run(requirements)}>开始候选比较</Button>}
     {w.results.length>0 && <Button onClick={()=>w.setOpen(true)}>查看最近比较</Button>}
     {!!chosen.length && <Box sx={{pt:1.5,borderTop:1,borderColor:"divider"}}>
       <Typography variant="body2">一份资料含多个项目？</Typography>

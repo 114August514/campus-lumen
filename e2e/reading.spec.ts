@@ -210,3 +210,89 @@ test("a fifth import stays available without replacing any selected project file
   await check(5).check();
   await expect(check(5)).toBeChecked();
 });
+
+test("a question can compare subjects in one document and reopen the cited table on a phone",async({page})=>{
+  const goal="对照两种参观方式";
+  await page.route("**/api/comparison/sources",r=>r.fulfill({json:{sources:[source]}}));
+  await page.route("**/api/sources/local/"+source.versionId,r=>r.fulfill({json:{content:quote}}));
+  await page.route("**/api/brief/read",r=>{
+    expect(r.request().postDataJSON()).toEqual({question:goal,versionIds:[source.versionId],format:"comparison"});
+    return r.fulfill({json:{...result,goal,reading:{...result.reading,format:"comparison",comparison:{
+      columns:[{name:"到馆",sources:[1]},{name:"线上",sources:[]}],
+      table:[{label:"预约",cells:[{text:"提前一天",refs:["E1.1"]},null]}]}}}});
+  });
+  await page.goto("/");
+  await page.getByRole("textbox",{name:"你的问题",exact:true}).fill(goal);
+  await page.getByRole("button",{name:"问资料",exact:true}).click();
+  const form=page.getByRole("dialog",{name:"问资料"});
+  await form.getByRole("button",{name:"对照表",exact:true}).click();
+  await form.getByRole("checkbox",{name:/校史馆参观指南/}).check();
+  await form.getByRole("button",{name:"生成对照表"}).click();
+  const reader=page.getByRole("dialog",{name:"对照表"});
+  const table=reader.getByRole("table");
+  await expect(table.getByRole("columnheader")).toHaveText(["比较维度","到馆","线上"]);
+  await expect(table.getByText("待核验")).toBeVisible();
+  await reader.getByRole("button",{name:"展开表格"}).click();
+  await table.getByRole("button",{name:"核查引文 1.1"}).click();
+  const modal=page.getByRole("dialog",{name:"核对原文"});
+  await expect(modal.locator("mark")).toHaveText(quote);
+  await modal.getByRole("button",{name:"关闭",exact:true}).click();
+  await reader.getByRole("button",{name:"收起表格"}).click();
+  await reader.getByRole("button",{name:"保存成果"}).click();
+  await expect(reader.getByText("已存本机")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button",{name:"已保存",exact:true}).click();
+  await page.locator(".source-panel").getByRole("button",{name:goal,exact:true}).click();
+  await page.setViewportSize({width:390,height:844});
+  await expect(table.getByRole("columnheader")).toHaveText(["到馆","线上"]);
+  const dimension=table.getByRole("rowheader",{name:"预约"});
+  await expect(dimension).toHaveCSS("text-align","left");
+  await expect(dimension).toHaveCSS("border-bottom-style","solid");
+  const citation=table.getByRole("button",{name:"核查引文 1.1"});
+  await expect(citation).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(table.getByText("提前一天")).toBeVisible();
+  await expect(table.getByText("待核验")).toBeVisible();
+  const region=reader.getByRole("region",{name:"横向比较内容"});
+  expect(await region.evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
+  expect(await reader.evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
+  await reader.getByRole("button",{name:"展开表格"}).click();
+  await expect(table.getByRole("columnheader")).toHaveText(["到馆","线上"]);
+  expect(await region.evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
+  await page.setViewportSize({width:1200,height:850});
+  await expect(table.getByRole("columnheader")).toHaveText(["比较维度","到馆","线上"]);
+});
+
+test("a narrow comparison pane stacks all subjects by dimension without losing long text",async({page})=>{
+  const goal="比较四种参观方式";
+  const names=["现场导览","线上展览","个人参观","无障碍讲解与线上同步字幕服务"];
+  const detail="这是合成的长文本。".repeat(12)+"LongUnbrokenReferenceNameForMobileLayout";
+  await page.route("**/api/comparison/sources",r=>r.fulfill({json:{sources:[source]}}));
+  await page.route("**/api/brief/read",r=>r.fulfill({json:{...result,goal,
+    reading:{...result.reading,format:"comparison",comparison:{
+      columns:names.map(name=>({name,sources:[1]})),
+      table:[{label:"开放范围",cells:names.map(()=>({text:detail,refs:["E1.1"]}))},
+        {label:"时间",cells:[null,null,null,{text:"周三",refs:["E1.1"]}]}],
+    }}}}));
+  await page.goto("/");
+  await page.getByRole("textbox",{name:"你的问题",exact:true}).fill(goal);
+  await page.getByRole("button",{name:"问资料",exact:true}).click();
+  const form=page.getByRole("dialog",{name:"问资料"});
+  await form.getByRole("button",{name:"对照表",exact:true}).click();
+  await form.getByRole("checkbox").check();
+  await form.getByRole("button",{name:"生成对照表"}).click();
+  const reader=page.getByRole("dialog",{name:"对照表"});
+  const grid=reader.getByRole("region",{name:"横向比较内容"});
+  await expect(grid.getByRole("columnheader")).toHaveText(["比较维度",...names]);
+  // Resize only the article, leaving a desktop viewport unchanged.
+  await reader.locator(".reader-article").evaluate(el=>{el.style.maxWidth="350px"});
+  await expect(grid.locator("dl").first().locator("dt")).toHaveText(names);
+  await expect(grid.getByText(detail,{exact:true})).toHaveCount(4);
+  await expect(grid.getByText("待核验")).toHaveCount(3);
+  await expect(grid.getByRole("button",{name:"核查引文 1.1"})).toHaveCount(5);
+  expect(await grid.evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
+  await page.setViewportSize({width:390,height:844});
+  await reader.getByRole("button",{name:"展开表格"}).click();
+  await expect(reader.getByRole("button",{name:"收起表格"})).toBeInViewport();
+  await expect(grid.locator("dl").first().locator("dt")).toHaveText(names);
+  expect(await grid.evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
+});

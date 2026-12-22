@@ -50,8 +50,14 @@ export const Synthesis=z.object({
 }).strict();
 export type Synthesis=z.infer<typeof Synthesis>;
 
-export const ReadingFormat=z.enum(["answer","digest","checklist"]);
-export const readingTitles={answer:"问题答复",digest:"资料要点",checklist:"操作清单"} as const;
+// Subjects and sources have different identities. A document may describe
+// several subjects, and a subject can draw evidence from several documents.
+const ReadingTable=z.object({
+  columns:z.array(z.object({name:z.string().trim().min(1).max(100),sources:z.array(z.int().positive()).max(6)}).strict()).min(2).max(4),
+  table:Synthesis.shape.table,
+}).strict();
+export const ReadingFormat=z.enum(["answer","digest","checklist","comparison"]);
+export const readingTitles={answer:"问题答复",digest:"资料要点",checklist:"操作清单",comparison:"对照表"} as const;
 export const ReadingProcessing=z.enum([
   "local-only",
   "model-assisted",
@@ -75,6 +81,7 @@ export const Brief=z.object({
   }).strict().optional(),
   reading:z.object({
     format:ReadingFormat,
+    comparison:ReadingTable.optional(),
     answer:answerSchema(MAX_LOCAL_PASSAGES,true),
     files:z.literal(true).optional(),
     campus:CampusProvenance.optional(),
@@ -99,7 +106,18 @@ export const Brief=z.object({
   (!m.target || (b.mode==="opportunity" && m.target.title.sourceVersionId===m.source.versionId)) &&
   (m.findings.length===b.requirements.length || (!m.findings.length && m.incomplete)) &&
   m.findings.every(f=>f.evidence.every(e=>e.sourceVersionId===m.source.versionId && e.end-e.start===e.quote.length)))),
-  "Mismatched result or citation");
+  "Mismatched result or citation")
+.refine(b=>{
+  const comparison=b.reading?.comparison;
+  if(!comparison)return true;
+  if(b.reading?.format!=="comparison"||b.reading.campus||b.reading.files)return false;
+  const groups=comparison.columns.map(c=>c.sources);
+  if(!groups.some(g=>g.length)||new Set(comparison.columns.map(c=>c.name)).size!==groups.length||
+    groups.some(g=>new Set(g).size!==g.length||g.some(i=>i>b.choices.length)))return false;
+  const ids=new Map<string,number>();
+  b.choices.forEach((c,i)=>c.members[0]!.excerpts?.forEach((_,j)=>ids.set("E"+(i+1)+"."+(j+1),i+1)));
+  return validTable(comparison.table,groups,ids);
+},"Mismatched comparison cell");
 export type Brief=z.infer<typeof Brief>;
 export function briefType(b:Brief) {
   return b.reading?.files?"项目文件摘录":b.investigation?"深度研究简报":b.reading?.campus?"校内资料摘录":b.reading ? readingTitles[b.reading.format] : "研究简报";
@@ -280,12 +298,14 @@ export function synthesisInputs(brief:Brief,background:string) {
 
 // Never allow a cell to cite a different candidate's passage, even when
 // that other passage is valid elsewhere in this same report.
+function validTable(table:Synthesis["table"],groups:number[][],ids:Map<string,number>){
+  return table.every(row=>row.cells.length===groups.length &&
+    row.cells.every((cell,i)=>!cell || (new Set(cell.refs).size===cell.refs.length &&
+      cell.refs.every(id=>groups[i]!.includes(ids.get(id)??-1))))) &&
+    groups.every((group,i)=>!group.length||table.some(row=>row.cells[i]));
+}
 export function validSynthesis(report:Synthesis,input:SynthesisRequest) {
   const ids=new Map(input.contexts.flatMap(c=>passages(c).map(p=>["E"+p.id,c.number] as const)));
-  const supported=(s:z.infer<typeof Statement>,group?:number[])=>new Set(s.refs).size===s.refs.length &&
-    s.refs.every(id=>ids.has(id) && (!group || group.includes(ids.get(id)!)));
-  return supported(report.summary) && report.actions.every(a=>supported(a)) &&
-    report.table.every(row=>row.cells.length===input.groups.length &&
-      row.cells.every((cell,i)=>!cell || supported(cell,input.groups[i]))) &&
-    input.groups.every((_,i)=>report.table.some(row=>row.cells[i]));
+  const supported=(s:z.infer<typeof Statement>)=>new Set(s.refs).size===s.refs.length && s.refs.every(id=>ids.has(id));
+  return supported(report.summary) && report.actions.every(a=>supported(a)) && validTable(report.table,input.groups,ids);
 }

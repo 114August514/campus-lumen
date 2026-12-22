@@ -2,7 +2,7 @@ import personalPlatforms from "../data/personal-platforms.json" with {type:"json
 import {PublicLink} from "./public-link";
 import { z } from "zod";
 import { CandidateSource } from "./comparison";
-import { Brief } from "./brief";
+import { Brief, ReadingFormat } from "./brief";
 
 // Personal channels have a separate user-approved, local-only workflow.
 export const personalDomains=Array.from(new Set(["xhslink.com","b23.tv","qun.qq.com","qm.qq.com",
@@ -15,7 +15,7 @@ export function publicHost(hostname:string){
 const query=z.string().trim().min(2).max(300);
 export const Plan=z.object({
   goal:z.string().trim().min(2).max(4000),queries:z.array(query).min(1).max(3),
-  format:z.enum(["digest","checklist","answer"]).optional(),
+  format:ReadingFormat.optional(),
   startUrl:PublicLink.refine(url=>publicHost(new URL(url).hostname)).optional(),
   literature:z.boolean().optional(),
   pages:z.union([z.literal(1),z.literal(2)]),

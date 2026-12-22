@@ -1,6 +1,7 @@
 // The server chooses the shelf. It is a namespace, never an authentication token.
 export const shelf=typeof document==="undefined"?"":document.documentElement.dataset.shelf??"";
 export const inTrial=!!shelf;
+export const metered=inTrial&&document.documentElement.dataset.unlimited!=="yes";
 export function accountKey(key:string){return shelf?key+"."+shelf:key}
 
 export async function apiFetch(input:string,init:RequestInit={}){

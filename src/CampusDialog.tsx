@@ -1,6 +1,6 @@
 import {Virtuoso} from "react-virtuoso";
 import { SOURCE_BATCH_LIMIT } from "./source-batch";
-import {apiFetch,inTrial} from "./session";
+import {apiFetch,inTrial,metered} from "./session";
 import {useEffect, useRef, useState} from "react";
 import {Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControlLabel, LinearProgress, Stack, TextField, Typography, useMediaQuery} from "@mui/material";
@@ -164,7 +164,7 @@ export function CampusDialog({initial,saveDraft,saveError,modelAvailable=false,o
       <Stack spacing={1.5}>
         <Typography variant="body2">{questionFor(review)}</Typography>
         {review.map(url=><Typography variant="body2" key={url}>{results?.results.find(r=>r.url===url)?.title}</Typography>)}
-        <Typography variant="body2">将问题、标题、获取时间和每份正文前 16,000 字符发给{inTrial?" Qoder，扣 1 次额度":"外部模型"}。</Typography>
+        <Typography variant="body2">将问题、标题、获取时间和每份正文前 16,000 字符发给{inTrial?" Qoder"+(metered?"，扣 1 次额度":""):"外部模型"}。</Typography>
         <FormControlLabel control={<Checkbox checked={permitted} onChange={e=>setPermitted(e.target.checked)}/>}
           label="我确认来源允许本次外发，内容不含第三方隐私"/>
       </Stack>

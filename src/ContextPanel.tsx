@@ -13,9 +13,9 @@ const names={sources:"来源",requirements:"需求",comparison:"比较",artifact
 export type ContextTab=keyof typeof names;
 const tabs=Object.keys(names) as ContextTab[];
 
-export function ContextPanel({onDirect,onInfo,onClose,onRead,onSelect,tab,onTabChange,searching,discovery,requirements,comparison,
+export function ContextPanel({onCompareReading,onDirect,onInfo,onClose,onRead,onSelect,tab,onTabChange,searching,discovery,requirements,comparison,
   onRestoreWorkspace,brief,onSearchTask}:{
-  onDirect:()=>void;onInfo:()=>void;onClose:()=>void;onRead:(ids?:string[])=>void;onSelect:(source:SelectedSource)=>void;
+  onCompareReading:()=>void;onDirect:()=>void;onInfo:()=>void;onClose:()=>void;onRead:(ids?:string[])=>void;onSelect:(source:SelectedSource)=>void;
   tab:ContextTab;onTabChange:(tab:ContextTab)=>void;searching:boolean;discovery:DiscoveryCheckpoint;
   requirements:RequirementWorkspace;comparison:ComparisonWorkspace;brief:BriefWorkspace;
   onRestoreWorkspace:(saved:SavedCheckpoint)=>void;
@@ -47,7 +47,7 @@ export function ContextPanel({onDirect,onInfo,onClose,onRead,onSelect,tab,onTabC
         {!requirements.editing && requirements.text.trim().length>=2 && <Button fullWidth className="pane-action"
           variant="outlined" disabled={requirements.loading||searching} onClick={onSearchTask}>预览检索内容</Button>}
       </>}
-      {t===tab && t==="comparison" && <ComparisonPanel workspace={comparison} requirements={requirements.confirmed}
+      {t===tab && t==="comparison" && <ComparisonPanel onCompareReading={onCompareReading} workspace={comparison} requirements={requirements.confirmed}
         onConditions={()=>onTabChange("requirements")}/>}
       {t===tab && t==="artifacts" && <BriefLibrary w={brief} onRead={()=>onRead()} onCompare={()=>onTabChange("comparison")}/>}
     </Box>)}

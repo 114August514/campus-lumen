@@ -121,3 +121,40 @@ test("selected line numbers distinguish identical lines and preserve exact bound
   const bad=reader(async()=>({passages:[{text:"错误",citations:[{document:"D2",quote:"请带证件。",start:0}]}],unanswered:[]}));
   expect((await bad(request)).status).toBe(502);
 });
+
+test("comparison columns describe subjects, independent of documents or personal criteria",async()=>{
+  const question="对照两种服务的办理地点和时间";
+  const req={...request,question,format:"comparison" as const};
+  const c1={document:"D1",quote:"来访者可在一楼查阅。"};
+  const c2={document:"D2",quote:"展厅二楼仅周五开放。"};
+  const comparison={
+    columns:[{name:"现场查阅",documents:["D1"]},{name:"参观展厅",documents:["D2"]}],
+    rows:[{label:"地点",cells:[{text:"一楼",citations:[c1]},{text:"二楼",citations:[c2]}]},
+      {label:"时间",cells:[null,{text:"周五",citations:[c2]}]}]};
+  const read=(table:unknown)=>reader(async()=>({...draft,comparison:table}))(req);
+  const saved=Brief.parse(await (await read(comparison)).json());
+  expect(saved.requirements).toEqual([]);
+  expect(saved.reading?.comparison?.table[1]?.cells[1]?.refs).toEqual(["E2.1"]);
+  expect(briefMarkdown(saved)).toContain("| 时间 | 待核验 | 周五 [2.1] |");
+  const altered=structuredClone(saved);
+  altered.reading!.comparison!.table[1]!.cells[1]!.refs=["E1.1"];
+  expect(Brief.safeParse(altered).success).toBe(false);
+  const swapped={...comparison,columns:[...comparison.columns].reverse()};
+  expect((await read(swapped)).status).toBe(502);
+  expect((await read({...comparison,rows:[{label:"地点",cells:[null]}]})).status).toBe(502);
+});
+
+test("one source can support multiple subjects, using line references in each cell",async()=>{
+ const body="租用：只在工作日开放。\n归还：每天开放。";
+ const cap=createSourceVersionFromText({url:"https://example.org/desk",title:"服务时间",kind:"guide"},body);
+ const req={question:"比较租用与归还",versionIds:[cap.version.id],format:"comparison" as const};
+ const brief=await researchSources(req,async()=>cap,async input=>{
+   const range=(first:number)=>({document:"D1",first,last:first});
+   return numberedReading(input).resolve({passages:[{text:"开放时间不同",citations:[range(1),range(2)]}],unanswered:[],
+     comparison:{columns:["租用","归还"].map(name=>({name,documents:["D1"]})),
+       rows:[{label:"可用时间",cells:[{text:"工作日",citations:[range(1)]},{text:"每天",citations:[range(2)]}]}]}});
+ });
+ expect(brief.choices.length).toBe(1);
+ expect(brief.reading?.comparison?.table[0]?.cells.map(c=>c?.refs)).toEqual([["E1.1"],["E1.2"]]);
+ expect(briefSources(brief)[0]?.quotes[1]?.evidence.quote).toBe("归还：每天开放。");
+});

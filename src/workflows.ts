@@ -1,3 +1,4 @@
+import {ReadingFormat} from "./brief";
 import {z} from "zod";
 import {apiFetch} from "./session";
 
@@ -8,7 +9,7 @@ export const Method=z.object({
 });
 export const Workflow=Method.extend({
   id:z.uuid(),rounds:z.int().min(1).max(3),
-  format:z.enum(["digest","checklist","answer"]),
+  format:ReadingFormat,
 }).strict();
 export type Workflow=z.infer<typeof Workflow>;
 export function instructions(w:Workflow){

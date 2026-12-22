@@ -11,7 +11,7 @@ import { SelectableDocumentList, SelectableDocumentRow } from "./SelectableDocum
 
 export type StudySelection=Pick<ReadingRequest,"format"|"question"|"versionIds">;
 
-const actions={answer:"生成答复",digest:"整理要点",checklist:"生成清单"};
+const actions={answer:"生成答复",digest:"整理要点",checklist:"生成清单",comparison:"生成对照表"};
 
 export function StudyDialog({initial,savedCampus,onSaved,sources,refreshing,failed,onRefresh,onPreview,onClose,onReady,onSearch}:{
   initial:StudySelection;savedCampus:Brief[];onSaved:(brief:Brief)=>void;sources:CandidateSource[];refreshing:boolean;failed:boolean;
@@ -85,7 +85,7 @@ export function StudyDialog({initial,savedCampus,onSaved,sources,refreshing,fail
           onChange={e=>setQuestion(e.target.value)}/>
         <ToggleButtonGroup color="primary" fullWidth exclusive size="small" aria-label="成果形式"
           value={format} disabled={busy} onChange={(_,f:StudySelection["format"]|null)=>{if(f)setFormat(f);}}>
-          {Object.entries(readingTitles).map(([key,label])=><ToggleButton sx={{minHeight:38,py:0.5,borderColor:"divider"}} key={key} value={key}>{label}</ToggleButton>)}
+          {Object.entries(readingTitles).map(([key,label])=><ToggleButton sx={{minHeight:38,py:0.5,px:0.25,borderColor:"divider"}} key={key} value={key}>{label}</ToggleButton>)}
         </ToggleButtonGroup>
         <Box>
           <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",mb:0.5}}>

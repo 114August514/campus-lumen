@@ -67,3 +67,9 @@ test("provider-extracted text becomes a deterministic, versioned public source",
   expect(a.version.scope).toEqual({ kind: "public" });
   expect(a.version.publishedAt).toBeNull();
 });
+
+test("leaf text blocks in an article retain inline notes once and exclude external UI",()=>{
+  const html='<div>工具栏</div><article><div><p>工作日开放</p><div><strong>注：</strong>周三下午维护。</div></div>'+
+    '<div><button>更多</button></div><nav><div>导航</div></nav><ul><li><div>东门</div></li></ul></article>';
+  expect(extractText(html)).toBe("工作日开放\n注：周三下午维护。\n东门");
+});
