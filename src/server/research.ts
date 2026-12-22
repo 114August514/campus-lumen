@@ -46,7 +46,7 @@ export async function researchSources(request:ReadingRequest,read:(id:string)=>P
     }))];
   }
   const passages=draft.passages.map(p=>({
-    ...(investigation&&p.kind?{kind:p.kind}:{}),text:p.text,references:references(p.citations),
+    ...((investigation||request.format==="checklist")&&p.kind?{kind:p.kind}:{}),text:p.text,references:references(p.citations),
   }));
   if(draft.comparison&&request.format!=="comparison")throw new InvalidBriefReference();
   const comparison=draft.comparison&&{

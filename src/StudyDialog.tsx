@@ -2,9 +2,10 @@ import { SOURCE_BATCH_LIMIT } from "./source-batch";
 import {apiFetch} from "./session";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, LinearProgress, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery } from "@mui/material";
+  IconButton, LinearProgress, Stack, TextField, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import RefreshRounded from "@mui/icons-material/RefreshRounded";
-import { Brief, briefSources, readingTitles, validAnswer } from "./brief";
+import {ReadingFormatPicker} from "./ReadingFormatPicker";
+import { Brief, briefSources, validAnswer } from "./brief";
 import type { CandidateSource } from "./comparison";
 import { ReadingRequest } from "./research";
 import { SelectableDocumentList, SelectableDocumentRow } from "./SelectableDocumentRow";
@@ -83,10 +84,7 @@ export function StudyDialog({initial,savedCampus,onSaved,sources,refreshing,fail
           slotProps={{htmlInput:{maxLength:4000}}} disabled={busy} error={question.trim().length>4000}
           helperText={question.trim().length>4000?"请将问题精简到 4,000 字以内。":undefined}
           onChange={e=>setQuestion(e.target.value)}/>
-        <ToggleButtonGroup color="primary" fullWidth exclusive size="small" aria-label="成果形式"
-          value={format} disabled={busy} onChange={(_,f:StudySelection["format"]|null)=>{if(f)setFormat(f);}}>
-          {Object.entries(readingTitles).map(([key,label])=><ToggleButton sx={{minHeight:38,py:0.5,px:0.25,borderColor:"divider"}} key={key} value={key}>{label}</ToggleButton>)}
-        </ToggleButtonGroup>
+        <ReadingFormatPicker value={format} disabled={busy} onChange={setFormat}/>
         <Box>
           <Stack direction="row" sx={{alignItems:"center",justifyContent:"space-between",mb:0.5}}>
             <Typography variant="subtitle2" component="h2">选择资料</Typography>

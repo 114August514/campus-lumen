@@ -11,7 +11,7 @@ import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { BriefLayout, type BriefPane } from "./BriefLayout";
 import { BriefQuestions } from "./BriefQuestions";
-import { contextScope,followUpSelection,briefSources, briefType, choiceStatus, importanceLabels, nextSteps, readingProcessingLabel, referenceId, statusColors, statusLabels,
+import { isChecklistStep,contextScope,followUpSelection,briefSources, briefType, choiceStatus, importanceLabels, nextSteps, readingProcessingLabel, referenceId, statusColors, statusLabels,
   type Brief, type BriefSource } from "./brief";
 import { downloadBrief } from "./brief-file";
 import type { BriefWorkspace } from "./useBrief";
@@ -119,7 +119,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
         </Stack>;
       })}
       {!localExcerpts && answer.passages.map((p,i)=><Stack direction="row" key={i} spacing={1} sx={{alignItems:"flex-start"}}>
-        {format==="checklist" && <Checkbox checked={brief.completed.includes(i)} sx={{p:0.25}}
+        {isChecklistStep(format,p.kind) && <Checkbox checked={brief.completed.includes(i)} sx={{p:0.25}}
           slotProps={{input:{"aria-label":"完成步骤 "+(i+1)}}}
           onChange={()=>update({completed:brief.completed.includes(i)?brief.completed.filter(x=>x!==i):[...brief.completed,i]})}/>}
         {format==="digest" && !brief.investigation && <Typography color="primary.main" sx={{minWidth:20,fontWeight:600}}>{i+1}.</Typography>}

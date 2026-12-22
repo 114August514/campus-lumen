@@ -15,7 +15,7 @@ test("campus-only reading checks the original and reopens without contacting a m
     if(path==="/api/campus/search")return route.fulfill({json:{snapshot,total:1,count:1,allowExternalModel:false,
       results:[{url:source.url,title:source.title,publishedAt:null,author:publisher,providerResultId:documentId}]}});
     if(path==="/api/campus/read"){
-      expect(request.postDataJSON()).toEqual({query:"预约",snapshot,urls:[source.url]});
+      expect(request.postDataJSON()).toEqual({query:"预约",snapshot,urls:[source.url],documentIds:[documentId]});
       return route.fulfill({json:{
         id:"80ffb82d-8e5c-4cf3-bd42-825e6108cc4a",createdAt:source.acquiredAt,mode:"reading",goal:"预约",
         reading:{format:"digest",processing:"local-only",campus:{snapshot,documents:[{documentId,publisher,publishedAt:null,format:"html"}]},
@@ -84,7 +84,7 @@ test("campus continuation retries in place, retains cross-page selection and res
   const q="大学生研究计划";
   let attempts=0;
   const rows=Array.from({length:13},(_,i)=>({title:"材料 "+(i+1),url:"https://example.ustc.edu.cn/"+i,
-    publishedAt:null,author:"教务处",providerResultId:String(i),allowExternalModel:i!==0}));
+    publishedAt:null,author:"教务处",providerResultId:i.toString(16).padStart(16,"0"),allowExternalModel:i!==0}));
   const reads:unknown[]=[];
   await page.route("**/api/health",r=>r.fulfill({json:{campusAvailable:true,modelConfigured:true}}));
   await page.route("**/api/campus/read",r=>{reads.push(r.request().postDataJSON());return r.fulfill({status:409,json:{}});});
@@ -125,7 +125,7 @@ test("campus continuation retries in place, retains cross-page selection and res
   expect(reads).toHaveLength(0);
   await confirm.getByRole("button",{name:"确认发送"}).click();
   await expect(dialog.getByText(/版本已变化/)).toBeVisible();
-  expect(reads).toEqual([{snapshot,query:q,urls:rows.slice(10).map(r=>r.url),useModel:true}]);
+  expect(reads).toEqual([{snapshot,query:q,urls:rows.slice(10).map(r=>r.url),documentIds:rows.slice(10).map(r=>r.providerResultId),useModel:true}]);
   await btn("模型分析").click();
   await expect(confirm.getByRole("checkbox")).not.toBeChecked();
   await confirm.getByRole("button",{name:"取消"}).click();
@@ -158,4 +158,50 @@ test("a suggested campus lookup needs a click and never approves a model read",a
   await button.click();
   await expect(page.getByText(/未找到相关资料/)).toBeVisible();
   expect(lookups).toEqual([{query}]);
+});
+
+test("students can edit a question without losing selection, reconfirm a format and stop while keeping the original",async({page})=>{
+  const snapshot="4".repeat(64),documentId="e".repeat(16);
+  const url="https://example.ustc.edu.cn/notice",name="校内公告";
+  const reads:unknown[]=[];
+  await page.setViewportSize({width:390,height:844});
+  await page.route("**/api/health",r=>r.fulfill({json:{campusAvailable:true,modelConfigured:true}}));
+  await page.route("**/api/campus/search",r=>r.fulfill({json:{snapshot,count:1,total:1,allowExternalModel:true,
+    results:[{title:name,url,publishedAt:null,author:"测试",providerResultId:documentId}]}}));
+  let release!:()=>void;
+  const paused=new Promise<void>(r=>{release=r});
+  await page.route("**/api/campus/read",async r=>{
+    reads.push(r.request().postDataJSON());
+    await paused;
+    await r.abort().catch(()=>{});
+  });
+  await page.goto("/");
+  await page.getByRole("textbox",{name:"你的问题",exact:true}).fill("借用");
+  await page.getByRole("button",{name:"校内资料",exact:true}).click();
+  const selected=page.getByRole("checkbox",{name});
+  await selected.check();
+  const open=page.getByRole("button",{name:"模型分析"});
+  await open.click();
+  const modal=page.getByRole("dialog",{name:"分析所选资料"});
+  const confirm=modal.getByRole("button",{name:"确认发送"});
+  const permission=modal.getByRole("checkbox");
+  await permission.check();
+  await modal.getByRole("button",{name:"对照表",exact:true}).click();
+  await expect(permission).not.toBeChecked();
+  await permission.check();
+  const goal="对照两校区的器材借用时段";
+  await modal.getByRole("textbox",{name:"问题",exact:true}).fill(goal);
+  await expect(confirm).toBeDisabled();
+  expect(reads).toEqual([]);
+  await permission.check();await confirm.click();
+  await expect.poll(()=>reads.length).toBe(1);
+  expect(reads[0]).toEqual({query:goal,snapshot,urls:[url],documentIds:[documentId],useModel:true,format:"comparison"});
+  await page.getByRole("button",{name:"停止等待"}).click();
+  release();
+  await expect(selected).toBeChecked();
+  await open.click();
+  await expect(modal.getByRole("textbox",{name:"问题",exact:true})).toHaveValue(goal);
+  await expect(confirm).toBeDisabled();
+  await expect(modal.getByRole("button",{name:"对照表",exact:true})).toHaveAttribute("aria-pressed","true");
+  expect(reads).toHaveLength(1);
 });

@@ -1,4 +1,4 @@
-import { Brief, briefType, briefSources, choiceStatus, importanceLabels, nextSteps, readingProcessingLabel, referenceId, statusLabels, synthesisInputs, validSynthesis, validAnswer } from "./brief";
+import { Brief, isChecklistStep, briefType, briefSources, choiceStatus, importanceLabels, nextSteps, readingProcessingLabel, referenceId, statusLabels, synthesisInputs, validSynthesis, validAnswer } from "./brief";
 
 const LIBRARY="campus-lumen.saved-briefs.v1";
 type StoragePort=Pick<Storage,"getItem"|"setItem">;
@@ -42,7 +42,7 @@ export function briefMarkdown(brief:Brief) {
     lines.push(readingProcessingLabel(brief,sources.length),"");
     if(brief.investigation)lines.push("## 综合结论","");
     for (const [i,p] of answer.passages.entries()) {
-      const prefix=format==="checklist"?"- ["+(brief.completed.includes(i)?"x":" ")+"] ":format==="digest"?"- ":"";
+      const prefix=isChecklistStep(format,p.kind)?"- ["+(brief.completed.includes(i)?"x":" ")+"] ":format==="digest"?"- ":"";
       lines.push(prefix+(p.kind==="recommendation"?"**下一步**　":"")+plain(p.text)+" "+p.references.map(id=>"["+id+"]").join(" "),"");
     }
     if (brief.openQuestions.length || answer.unanswered.length) {

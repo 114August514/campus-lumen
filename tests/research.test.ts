@@ -158,3 +158,18 @@ test("one source can support multiple subjects, using line references in each ce
  expect(brief.reading?.comparison?.table[0]?.cells.map(c=>c?.refs)).toEqual([["E1.1"],["E1.2"]]);
  expect(briefSources(brief)[0]?.quotes[1]?.evidence.quote).toBe("归还：每天开放。");
 });
+
+test("checklist keeps other parties' actions as cited context, not user checkboxes",async()=>{
+  const capture=createSourceVersionFromText({url:"https://example.org/studio",title:"借用",kind:"notice"},
+    "值班员核对登记。\n借用人归还钥匙。\n备注另附。");
+  const result=await researchSources({...request,question:"借用人还有哪些事要做？",versionIds:[capture.version.id]},
+    async()=>capture,async input=>numberedReading(input).resolve({
+      passages:[{kind:"context",text:"值班员核对登记。"},{kind:"action",text:"归还钥匙。"},{text:"备注另附。"}]
+        .map((p,i)=>({...p,citations:[{document:"D1",first:i+1,last:i+1}]})),unanswered:[],
+    }));
+  result.completed=[1];
+  const md=briefMarkdown(result);
+  expect(md).toContain("- [x] 归还钥匙。 [1.2]");
+  expect(md).toContain("值班员核对登记。 [1.1]");
+  expect(md).not.toContain("- [ ]");
+});

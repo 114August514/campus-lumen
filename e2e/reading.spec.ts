@@ -296,3 +296,24 @@ test("a narrow comparison pane stacks all subjects by dimension without losing l
   await expect(grid.locator("dl").first().locator("dt")).toHaveText(names);
   expect(await grid.evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
 });
+
+test("an institution's step remains a cited note in a student checklist",async({page})=>{
+  const goal="参观者需要做什么？";
+  await page.route("**/api/comparison/sources",r=>r.fulfill({json:{sources:[source]}}));
+  await page.route("**/api/brief/read",r=>r.fulfill({json:{...result,goal,
+    reading:{format:"checklist",answer:{passages:[
+      {kind:"action",text:"提前一天预约。",references:["1.1"]},
+      {kind:"context",text:"工作人员负责审核预约。",references:["1.1"]},
+    ],unanswered:[]}}}}));
+  await page.goto("/");
+  await page.getByRole("textbox",{name:"你的问题",exact:true}).fill(goal);
+  await page.getByRole("button",{name:"问资料",exact:true}).click();
+  const form=page.getByRole("dialog",{name:"问资料"});
+  await form.getByRole("button",{name:"操作清单",exact:true}).click();
+  await form.getByRole("checkbox").check();
+  await form.getByRole("button",{name:"生成清单"}).click();
+  const reader=page.getByRole("dialog",{name:"操作清单"});
+  await expect(reader.getByRole("checkbox",{name:/完成步骤/})).toHaveCount(1);
+  await expect(reader.getByText("工作人员负责审核预约。")).toBeVisible();
+  await expect(reader.getByRole("button",{name:"核查引文 1.1"})).toHaveCount(2);
+});

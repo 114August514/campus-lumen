@@ -3,12 +3,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { fileURLToPath } from "node:url";
 import { createSourceVersionFromText, verifiesCapture } from "../acquisition";
-import { Brief, briefSources, validAnswer, type ReadingProcessing } from "../brief";
-import { CampusSearch, CampusRead, CampusResult, CampusUrl } from "../campus";
+import { Brief, type ReadingProcessing } from "../brief";
+import { CampusDocumentId, CampusSearch, CampusRead, CampusResult, CampusUrl } from "../campus";
 import { verifiesEvidence, type Evidence } from "../domain";
-import { COMPARISON_TEXT_LIMIT } from "../ai/comparison";
-import { anchor } from "../opportunity-evidence";
-import { ReadingDraft, type Researcher } from "../research";
+import type { Researcher } from "../research";
+import { researchSources } from "./research";
 import type { SearchProvider, SearchRequest } from "../search/types";
 import type { ContentProvider, ContentRequest } from "../search/content-types";
 import { candidateSource } from "./comparison";
@@ -16,7 +15,7 @@ import { FileSourceStore, type SourceStore } from "./source-store";
 
 const digest=z.string().regex(/^[a-f0-9]{64}$/);
 const item=z.object({
-  allowExternalModel:z.boolean().optional(),canonical_url:CampusUrl,document_id:z.string().regex(/^[a-f0-9]{16}$/),title:z.string().min(1),
+  allowExternalModel:z.boolean().optional(),canonical_url:CampusUrl,document_id:CampusDocumentId,title:z.string().min(1),
   source_name:z.string(),format:z.string(),published_date:z.iso.date().nullable(),
   collected_at:z.iso.datetime({offset:true}),body_sha256:digest,
 });
@@ -30,26 +29,29 @@ type Invoke=(job:Job,signal?:AbortSignal)=>Promise<unknown>;
 export class CampusProvider implements SearchProvider,ContentProvider {
   readonly name="ustc-know";
   constructor(private invoke:Invoke,readonly store:SourceStore) {}
-  async search(request:SearchRequest & {offset?:number;snapshot?:string|undefined;selected?:string[]|undefined}) {
+  async search(request:SearchRequest & {offset?:number;snapshot?:string|undefined;selected?:string[]|undefined;documentIds?:string[]|undefined}) {
     const start=performance.now();
-    const page=CampusSearch.parse({query:request.query,limit:request.limit,offset:request.offset,snapshot:request.snapshot,selected:request.selected});
+    const page=CampusSearch.parse({query:request.query,limit:request.limit,offset:request.offset,snapshot:request.snapshot,selected:request.selected,documentIds:request.documentIds});
     const r=reply.parse(await this.invoke({action:"search",...page},request.signal));
+    if(page.documentIds && r.snapshot===page.snapshot && (r.items.length!==page.documentIds.length ||
+      r.items.some((d,i)=>d.document_id!==page.documentIds![i]||d.canonical_url!==page.selected![i])))
+      throw new Error("Wrong selected campus documents");
     return {provider:this.name,requestId:crypto.randomUUID(),searchTimeMs:Math.round(performance.now()-start),
       resolvedSearchType:"sqlite",costUsd:0,warnings:[],notices:[],snapshot:r.snapshot,total:r.total,nextOffset:r.nextOffset,count:r.count,
       allowExternalModel:r.allowExternalModel,
       results:r.items.map((d,i)=>({rank:page.offset+i+1,providerResultId:d.document_id,allowExternalModel:r.allowExternalModel && d.allowExternalModel!==false,title:d.title,url:d.canonical_url,
         author:d.source_name,publishedAt:d.published_date,providerScore:null,highlights:[]}))};
   }
-  async getContents(request:ContentRequest&{query?:string;snapshot?:string}) {
-    const input=CampusRead.parse({query:request.query,snapshot:request.snapshot,urls:request.urls});
+  async getContents(request:ContentRequest&{query?:string;snapshot?:string;documentIds?:string[]|undefined}) {
+    const input=CampusRead.parse({query:request.query,snapshot:request.snapshot,urls:request.urls,documentIds:request.documentIds});
     const output=reply.extend({items:z.array(full)}).parse(await this.invoke({action:"read",...input},request.signal));
     if(output.snapshot!==input.snapshot || output.items.length!==input.urls.length) throw new Error("Stale campus scope");
     const documents=output.items.map((d,i)=>{
-      if(d.canonical_url!==input.urls[i]) throw new Error("Wrong document");
+      if(d.canonical_url!==input.urls[i]||(input.documentIds&&d.document_id!==input.documentIds[i])) throw new Error("Wrong document");
       const capture=createSourceVersionFromText({url:d.canonical_url,title:d.title,kind:"campus-local"},d.body,
         {acquiredAt:d.collected_at,publishedAt:null,captureMethod:"direct-http",preserveText:true});
       if(capture.contentHash!==d.body_sha256 || !verifiesCapture(capture)) throw new Error("Changed body");
-      // USTC-Know addresses Unicode code points. V2 uses UTF-16 offsets.
+      // USTC-Know addresses Unicode code points. The reader uses UTF-16 offsets.
       const chars=Array.from(d.body);
       const excerpts:Evidence[]=d.evidence.slice(0,localExcerptLimit(output.items.length)).map(e=>{
         if(e.document_id!==d.document_id||e.body_sha256!==d.body_sha256||e.end>chars.length||
@@ -71,7 +73,8 @@ export function localCampus(project:string,root:string,storeDir=root+"/read-vers
   const helper=fileURLToPath(new URL(project==="embedded"?"./scripts/know-local.py":"../../scripts/know-local.py",import.meta.url));
   return new CampusProvider(async (job,signal)=>{
     const abort=AbortSignal.any([AbortSignal.timeout(12_000),...(signal?[signal]:[])]);
-    const envArgs=project==="embedded"?["--no-project","--python",process.env.LUMEN_PYTHON??"python3"]:["--no-sync","--project",project];
+    // Embedded trial workers can have a read-only home. Use uv’s temporary cache.
+    const envArgs=project==="embedded"?["--no-cache","--no-project","--python",process.env.LUMEN_PYTHON??"python3"]:["--no-sync","--project",project];
     const proc=Bun.spawn(["uv","run","--offline",...envArgs,"python","-B",helper,root],{
       stdin:new Blob([JSON.stringify(job)]),stdout:"pipe",stderr:"ignore",signal:abort,
       env:{PATH:process.env.PATH,HOME:process.env.HOME,PYTHONNOUSERSITE:"1",UV_NO_PROGRESS:"1",
@@ -112,44 +115,12 @@ export function campusRoutes(provider?:CampusProvider,researcher?:Researcher) {
       // Recheck the whole selected set on read, independently of the browser search result.
       if(allowExternalModel && input.data.useModel && researcher) {
         try {
-          const available=documents.map((d,i)=>({
-            doc:d,document:{id:"D"+(i+1),title:d.title,acquiredAt:d.capture.version.acquiredAt,
-              text:d.capture.version.content.slice(0,COMPARISON_TEXT_LIMIT)},excerpts:[] as Evidence[],
-          }));
-          const draft=ReadingDraft.parse(await researcher({
-            question:input.data.query,format:"answer",documents:available.map(a=>a.document),
-          },c.req.raw.signal));
-          const passages=draft.passages.map(p=>{
-            const refs=p.citations.map(ref=>{
-              const i=available.findIndex(a=>a.document.id===ref.document);
-              const target=available[i];
-              if(!target)throw new Error("bad doc");
-              const from=ref.start??0;
-              const end=ref.start===undefined?target.document.text.length:from+ref.quote.length;
-              if(end>target.document.text.length)throw new Error("out of bounds");
-              const span=anchor(target.doc.capture.version,ref.quote,from,end,true);
-              if(!span)throw new Error("unanchored");
-              let j=target.excerpts.findIndex(e=>e.start===span.start && e.end===span.end);
-              if(j<0)j=target.excerpts.push(span)-1;
-              return (i+1)+"."+(j+1);
-            });
-            return {text:p.text,references:[...new Set(refs)]};
-          });
-          const candidate=Brief.parse({
-            id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:input.data.query,
-            reading:{format:"answer",campus:provenance,processing:"model-assisted",answer:{passages,unanswered:draft.unanswered}},
-            requirements:[],note:"",turns:[],choices:available.map(a=>({name:a.doc.title,members:[{
-              source:candidateSource(a.doc.capture),excerpts:a.excerpts,findings:[],
-              incomplete:a.document.text.length<a.doc.capture.version.content.length,
-            }]})),
-          });
-          const contexts=briefSources(candidate).flatMap(s=>s.context?[s.context]:[]);
-          if(validAnswer(candidate.reading!.answer,contexts)) {
-            result=candidate;
-            processing="model-assisted";
-          } else {
-            processing="model-fallback-local";
-          }
+          // Resolve only this authorized batch, never the shared web library.
+          const captures=new Map(documents.map(d=>[d.capture.version.id,d.capture]));
+          const generated=await researchSources({
+            question:input.data.query,format:input.data.format??"answer",versionIds:[...captures.keys()],
+          },async id=>captures.get(id),researcher,c.req.raw.signal);
+          result=Brief.parse({...generated,reading:{...generated.reading,campus:provenance}});
         } catch (error) {
           if(c.req.raw.signal.aborted)throw new Error("aborted");
           const timedOut=error instanceof Error && (error.name==="TimeoutError" || /timeout|timed out/i.test(error.message));

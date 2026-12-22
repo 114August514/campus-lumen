@@ -7,6 +7,7 @@ import { readDocuments } from "../ai/research";
 import { Brief, BriefQuestion, briefSources } from "../brief";
 import { askBrief } from "./brief";
 import { scopeReceipts } from "./scope-receipts";
+import { CAMPUS_QUERY_LIMIT } from "../campus";
 import type { CampusProvider } from "./campus";
 
 export function trialModel() {
@@ -36,7 +37,7 @@ export function trialReader(model:NonNullable<ReturnType<typeof trialModel>>,cat
     const brief=Brief.parse(value);
     if(!brief.reading?.campus || brief.reading.processing!=="model-assisted")return;
     const sources=briefSources(brief).flatMap(s=>s.context?[{
-      number:s.number,url:s.member.source.url,version:s.member.source.versionId,
+      number:s.number,url:s.member.source.url,version:s.member.source.versionId,documentId:brief.reading!.campus!.documents[s.number-1]!.documentId,
       spans:s.quotes.map(({evidence:e})=>[e.start,e.end]),
     }]:[]);
     if(sources.length)put.run(owner,brief.id,JSON.stringify({snapshot:brief.reading.campus.snapshot,sources}));
@@ -44,10 +45,12 @@ export function trialReader(model:NonNullable<ReturnType<typeof trialModel>>,cat
   async function ask(owner:string,input:z.infer<typeof FollowUp>,signal:AbortSignal) {
     const row=get.get(owner,input.briefId);
     if(!row)throw Error("No receipt");
-    const scope=JSON.parse(row.scope) as {snapshot:string,sources:{number:number,url:string,version:string,spans:[number,number][]}[]};
+    const scope=JSON.parse(row.scope) as {snapshot:string,sources:{number:number,url:string,version:string,documentId?:string,spans:[number,number][]}[]};
     const selected=scope.sources.filter(s=>input.selected.includes(s.number));
     if(selected.length!==input.selected.length)throw Error("Scope changed");
-    const fresh=await catalog.getContents({snapshot:scope.snapshot,urls:selected.map(s=>s.url),query:input.question.slice(0,300),signal});
+    const ids=selected.flatMap(s=>s.documentId?[s.documentId]:[]);
+    const fresh=await catalog.getContents({snapshot:scope.snapshot,urls:selected.map(s=>s.url),
+      ...(ids.length===selected.length?{documentIds:ids}:{}),query:input.question.slice(0,CAMPUS_QUERY_LIMIT),signal});
     if(!fresh.allowExternalModel)throw Error("Corpus permission changed");
     const contexts=selected.map((s,i)=>{
       const version=fresh.documents[i]!.capture.version;

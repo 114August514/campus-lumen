@@ -1,6 +1,7 @@
 import { SOURCE_BATCH_LIMIT, MAX_LOCAL_PASSAGES } from "./source-batch";
 import {fileOrigin} from "./project-files";
 import { CampusProvenance } from "./campus";
+import { ReadingFormat, readingTitles } from "./reading-format";
 import { z } from "zod";
 import { COMPARISON_TEXT_LIMIT } from "./ai/comparison";
 import { CandidateSource, type CandidateComparison } from "./comparison";
@@ -8,6 +9,8 @@ import { Evidence, Requirement } from "./domain";
 import { aggregateStatus, AssessmentTarget, candidatesFor, Citation, evidenceOf, MatchStatus,
   type AssessmentRun } from "./opportunity-assessment";
 import { mentionKey, type OpportunityCheckpoint } from "./opportunities";
+
+export { ReadingFormat, readingTitles };
 
 const confirmed=Requirement.refine(r=>r.origin==="user");
 const Finding=z.object({
@@ -21,7 +24,11 @@ const Member=z.object({
 export type BriefMember=z.infer<typeof Member>;
 const Choice=z.object({name:z.string(),members:z.array(Member).min(1).max(4)});
 export type Choice=z.infer<typeof Choice>;
-export const PassageKind=z.enum(["conclusion","evidence","recommendation"]);
+export const PassageKind=z.enum(["conclusion","evidence","recommendation","action","context"]);
+// Older saved checklists treated every passage as a step. Preserve their indices.
+export function isChecklistStep(format:ReadingFormat,kind:z.infer<typeof PassageKind>|undefined){
+  return format==="checklist" && kind!=="context";
+}
 const answerSchema=(maxPassages:number,exact=false)=>z.object({
   passages:z.array(z.object({
     kind:PassageKind.optional(),
@@ -56,8 +63,6 @@ const ReadingTable=z.object({
   columns:z.array(z.object({name:z.string().trim().min(1).max(100),sources:z.array(z.int().positive()).max(6)}).strict()).min(2).max(4),
   table:Synthesis.shape.table,
 }).strict();
-export const ReadingFormat=z.enum(["answer","digest","checklist","comparison"]);
-export const readingTitles={answer:"问题答复",digest:"资料要点",checklist:"操作清单",comparison:"对照表"} as const;
 export const ReadingProcessing=z.enum([
   "local-only",
   "model-assisted",
@@ -110,7 +115,8 @@ export const Brief=z.object({
 .refine(b=>{
   const comparison=b.reading?.comparison;
   if(!comparison)return true;
-  if(b.reading?.format!=="comparison"||b.reading.campus||b.reading.files)return false;
+  if(b.reading?.format!=="comparison"||b.reading.files)return false;
+  if(b.reading.campus && (b.investigation||b.reading.processing!=="model-assisted"))return false;
   const groups=comparison.columns.map(c=>c.sources);
   if(!groups.some(g=>g.length)||new Set(comparison.columns.map(c=>c.name)).size!==groups.length||
     groups.some(g=>new Set(g).size!==g.length||g.some(i=>i>b.choices.length)))return false;
@@ -120,7 +126,8 @@ export const Brief=z.object({
 },"Mismatched comparison cell");
 export type Brief=z.infer<typeof Brief>;
 export function briefType(b:Brief) {
-  return b.reading?.files?"项目文件摘录":b.investigation?"深度研究简报":b.reading?.campus?"校内资料摘录":b.reading ? readingTitles[b.reading.format] : "研究简报";
+  if(b.reading?.campus)return b.reading.processing==="model-assisted"?"校内"+readingTitles[b.reading.format]:"校内资料摘录";
+  return b.reading?.files?"项目文件摘录":b.investigation?"深度研究简报":b.reading ? readingTitles[b.reading.format] : "研究简报";
 }
 
 export function readingProcessingLabel(brief:Brief,sourceCount:number) {
