@@ -171,7 +171,7 @@ function Workspace({projects}: {projects:Projects}) {
   const activeCriteria=includeCriteria?requirements.confirmed.filter(r=>r.importance!=="unresolved"):[];
   const defaultQuestion=composer.trim() || requirements.context.trim() || messages.find(m=>m.role==="user")?.content || "";
   function readSources(ids=comparison.selected,question=defaultQuestion,format=requirements.proposal?.plan?.format) {
-    setStudy({question,versionIds:ids,format:format && format!=="comparison"?format:"answer"});
+    setStudy({question,versionIds:ids,format:format??"answer"});
     void comparison.refresh();
   }
   const [sourceDialog, setSourceDialog] = useState("");
@@ -514,6 +514,7 @@ function Workspace({projects}: {projects:Projects}) {
   const nextStep=showPlan&&!requirements.loading&&!requirements.pending.length&&!investigation?plan?.next:undefined;
   const suggestCampus=nextStep==="campus"&&campusAvailable&&requirements.text.trim().length<=300;
   const workspace=<ContextPanel onDirect={directAnswer} onInfo={()=>setSourceDialog("工作区设置")} onClose={closePanel} onSelect={setSelectedSource} onRead={readSources}
+    onCompareReading={()=>readSources(comparison.selected,defaultQuestion,"comparison")}
     tab={contextTab} onTabChange={reveal} searching={searchState==="loading"} requirements={requirements} comparison={comparison} brief={brief}
     onSearchTask={()=>requestSearchConfirmation(composer.trim()||plan?.publicQuery||requirements.text)}
     discovery={discovery}

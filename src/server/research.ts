@@ -25,9 +25,14 @@ export async function researchSources(request:ReadingRequest,read:(id:string)=>P
     question:request.question,format:request.format,...(request.research?{research:request.research}:{}),documents:available.map(a=>a.document),
   },signal));
   signal?.throwIfAborted();
-  const passages=draft.passages.map(p=>{
-    const references=p.citations.map(ref=>{
-      const i=available.findIndex(a=>a.document.id===ref.document);
+  function documentIndex(id:string) {
+    const index=available.findIndex(a=>a.document.id===id);
+    if(index<0)throw new InvalidBriefReference();
+    return index;
+  }
+  function references(citations:typeof draft.passages[number]["citations"]){
+    return [...new Set(citations.map(ref=>{
+      const i=documentIndex(ref.document);
       const d=available[i];
       if (!d) throw new InvalidBriefReference();
       const from=ref.start??0;
@@ -38,13 +43,22 @@ export async function researchSources(request:ReadingRequest,read:(id:string)=>P
       let j=d.excerpts.findIndex(e=>e.start===span.start && e.end===span.end);
       if (j<0) j=d.excerpts.push(span)-1;
       return (i+1)+"."+(j+1);
-    });
-    return {...(investigation&&p.kind?{kind:p.kind}:{}),text:p.text,references:[...new Set(references)]};
-  });
+    }))];
+  }
+  const passages=draft.passages.map(p=>({
+    ...(investigation&&p.kind?{kind:p.kind}:{}),text:p.text,references:references(p.citations),
+  }));
+  if(draft.comparison&&request.format!=="comparison")throw new InvalidBriefReference();
+  const comparison=draft.comparison&&{
+    columns:draft.comparison.columns.map(c=>({name:c.name,sources:c.documents.map(id=>documentIndex(id)+1)})),
+    table:draft.comparison.rows.map(row=>({
+      label:row.label,cells:row.cells.map(cell=>cell&&{text:cell.text,refs:references(cell.citations).map(id=>"E"+id)}),
+    })),
+  };
   const result=Brief.parse({
     id:crypto.randomUUID(),createdAt:new Date().toISOString(),mode:"reading",goal:request.question,
     ...(investigation?{investigation}:{}),
-    reading:{format:request.format,processing:"model-assisted",answer:{passages,unanswered:draft.unanswered}},requirements:[],
+    reading:{format:request.format,...(comparison?{comparison}:{}),processing:"model-assisted",answer:{passages,unanswered:draft.unanswered}},requirements:[],
     choices:available.map(({capture,document,excerpts})=>({
       name:document.title,members:[{source:candidateSource(capture),excerpts,findings:[],
         incomplete:document.text.length<capture.version.content.length}],
@@ -52,6 +66,7 @@ export async function researchSources(request:ReadingRequest,read:(id:string)=>P
     note:"",turns:[],openQuestions:request.versionIds.filter(id=>!available.some(a=>a.capture.version.id===id))
       .map(id=>"未能读取快照 "+id.slice(0,12)+"，本次未纳入。"),
   });
+  if(request.format==="comparison"&&!comparison)result.openQuestions.push("未生成对照表，请核对比较对象和所选资料。");
   const contexts=briefSources(result).flatMap(s=>s.context?[s.context]:[]);
   if (!validAnswer(result.reading!.answer,contexts)) throw new InvalidBriefReference();
   return result;

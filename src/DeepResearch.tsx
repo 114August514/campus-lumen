@@ -60,7 +60,7 @@ export function DeepResearch({suggestedAction,links,onAccess,requirements:w,init
     setDraft(state??{
       plan:{goal:[w.context,workflow&&"研究方法："+instructions(workflow),profile,...w.confirmed.filter(r=>r.importance!=="unresolved").map(r=>r.description)].filter(Boolean).join("\n"),
         queries:[suggested?.publicQuery??"",suggested?.verifyQuery??"",suggested?.extraQuery??""].slice(0,rounds),
-        format:workflow?.format??"digest",
+        format:workflow?.format??suggested?.format??"digest",
         startUrl:catalogSource(suggested?.startUrl)?.url,literature:rounds===3&&!!suggested?.literature,pages:2},
       completed:[],amendment:"",
     });
@@ -176,7 +176,7 @@ export function DeepResearch({suggestedAction,links,onAccess,requirements:w,init
                 </TextField>
               </Stack>
               <TextField select size="small" label="成果形式" value={draft.plan.format??"digest"}
-                onChange={e=>setDraft({...draft,plan:{...draft.plan,format:e.target.value as "digest"|"answer"|"checklist"}})}>
+                onChange={e=>setDraft({...draft,plan:{...draft.plan,format:e.target.value as keyof typeof readingTitles}})}>
                 {Object.entries(readingTitles).map(([v,label])=><MenuItem key={v} value={v}>{label}</MenuItem>)}
               </TextField>
               {draft.plan.queries.length===3&&<TextField select size="small" label="第三轮来源" disabled={complete===3}

@@ -22,7 +22,8 @@ export function DecisionTable({brief,wide,toggle,onQuote}:{
   const table=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(wide)table.current?.focus();},[wide]);
   const sources=briefSources(brief);
-  const rows=brief.synthesis?.table.map(row=>({
+  const columns=brief.reading?.comparison?.columns??brief.choices;
+  const rows=(brief.reading?.comparison??brief.synthesis)?.table.map(row=>({
     label:row.label,
     cells:row.cells.map(cell=>cell?{...cell,color:undefined as string|undefined}:null),
   }))??brief.requirements.map((r,i)=>({
@@ -46,7 +47,7 @@ export function DecisionTable({brief,wide,toggle,onQuote}:{
     </Stack>
     <TableContainer ref={table} tabIndex={0} aria-label="横向比较，左右滚动查看候选" sx={{maxHeight:wide?"calc(100dvh - 180px)":520,border:1,
       borderColor:"divider",borderRadius:0.75,overscrollBehavior:"contain",scrollPaddingInlineStart:148,scrollPaddingBlockStart:48}}>
-      <Table stickyHeader aria-label="候选横向比较" sx={{tableLayout:"fixed",minWidth:148+brief.choices.length*185,
+      <Table stickyHeader aria-label="候选横向比较" sx={{tableLayout:"fixed",minWidth:148+columns.length*185,
         "& .MuiTableCell-root":{p:wide?{xs:1.25,md:2}:1.5,verticalAlign:"top",overflowWrap:"anywhere"},
         "& .MuiTableCell-root:not(:last-of-type)":{borderRight:1,borderColor:"divider"},
         "& .MuiTableCell-root.dimension":{position:"sticky",left:0,bgcolor:"background.paper",zIndex:1,width:148,fontWeight:600},
@@ -54,7 +55,7 @@ export function DecisionTable({brief,wide,toggle,onQuote}:{
         "& thead .MuiTableCell-root.dimension":{bgcolor:"background.default",zIndex:3}}}>
         <TableHead><TableRow>
           <TableCell className="dimension" scope="col">比较维度</TableCell>
-          {brief.choices.map((c,i)=><TableCell key={i} scope="col">{c.name}</TableCell>)}
+          {columns.map((c,i)=><TableCell key={i} scope="col">{c.name}</TableCell>)}
         </TableRow></TableHead>
         <TableBody>{rows.map((row,i)=><TableRow key={i}>
           <TableCell className="dimension" component="th" scope="row">{row.label}</TableCell>

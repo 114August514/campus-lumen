@@ -72,6 +72,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
   wide:boolean;toggle:()=>void;locate:(id:string)=>void;search:(query:string)=>void;
   brief:Brief;sources:BriefSource[];update:BriefWorkspace["update"];onOpen:Open;
 }) {
+  if(wide && brief.reading?.comparison)return <DecisionTable brief={brief} wide toggle={toggle} onQuote={locate}/>;
   if (brief.reading) {
     const {answer,format,campus,files,processing}=brief.reading;
     const localExcerpts=(campus||files) && format==="digest" && processing!=="model-assisted";
@@ -127,6 +128,7 @@ function Reading({brief,sources,update,onOpen,wide,toggle,locate,search}:{
           {p.kind==="conclusion"?<strong>{p.text}</strong>:p.text} <Citations refs={p.references.map(id=>"E"+id)} onQuote={locate}/>
         </Typography>
       </Stack>)}
+      {brief.reading.comparison&&<DecisionTable brief={brief} wide={false} toggle={toggle} onQuote={locate}/>}
       {answer.unanswered.length>0 && <Stack spacing={1.25} sx={{pt:2,borderTop:1,borderColor:"divider"}}>
         <Typography variant="h4" component="h2">还需核实</Typography>
         {answer.unanswered.map((q,i)=><Box key={i} sx={{pt:i?1:0,borderTop:i?1:0,borderColor:"divider"}}>

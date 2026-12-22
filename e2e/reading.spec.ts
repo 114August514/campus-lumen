@@ -210,3 +210,40 @@ test("a fifth import stays available without replacing any selected project file
   await check(5).check();
   await expect(check(5)).toBeChecked();
 });
+
+test("a question can compare subjects in one document and reopen the cited table on a phone",async({page})=>{
+  const goal="对照两种参观方式";
+  await page.route("**/api/comparison/sources",r=>r.fulfill({json:{sources:[source]}}));
+  await page.route("**/api/sources/local/"+source.versionId,r=>r.fulfill({json:{content:quote}}));
+  await page.route("**/api/brief/read",r=>{
+    expect(r.request().postDataJSON()).toEqual({question:goal,versionIds:[source.versionId],format:"comparison"});
+    return r.fulfill({json:{...result,goal,reading:{...result.reading,format:"comparison",comparison:{
+      columns:[{name:"到馆",sources:[1]},{name:"线上",sources:[]}],
+      table:[{label:"预约",cells:[{text:"提前一天",refs:["E1.1"]},null]}]}}}});
+  });
+  await page.goto("/");
+  await page.getByRole("textbox",{name:"你的问题",exact:true}).fill(goal);
+  await page.getByRole("button",{name:"问资料",exact:true}).click();
+  const form=page.getByRole("dialog",{name:"问资料"});
+  await form.getByRole("button",{name:"对照表",exact:true}).click();
+  await form.getByRole("checkbox",{name:/校史馆参观指南/}).check();
+  await form.getByRole("button",{name:"生成对照表"}).click();
+  const reader=page.getByRole("dialog",{name:"对照表"});
+  const table=reader.getByRole("table");
+  await expect(table.getByRole("columnheader")).toHaveText(["比较维度","到馆","线上"]);
+  await expect(table.getByText("待核验")).toBeVisible();
+  await reader.getByRole("button",{name:"展开表格"}).click();
+  await table.getByRole("button",{name:"核查引文 1.1"}).click();
+  const modal=page.getByRole("dialog",{name:"核对原文"});
+  await expect(modal.locator("mark")).toHaveText(quote);
+  await modal.getByRole("button",{name:"关闭",exact:true}).click();
+  await reader.getByRole("button",{name:"收起表格"}).click();
+  await reader.getByRole("button",{name:"保存成果"}).click();
+  await expect(reader.getByText("已存本机")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button",{name:"已保存",exact:true}).click();
+  await page.locator(".source-panel").getByRole("button",{name:goal,exact:true}).click();
+  await page.setViewportSize({width:390,height:844});
+  await expect(table.getByText("提前一天")).toBeVisible();
+  expect(await reader.evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
+});

@@ -1,3 +1,4 @@
+import {ReadingFormat} from "./brief";
 import {researchCatalog} from "./search/research-catalog";
 import { z } from "zod";
 import { Requirement } from "./domain";
@@ -17,7 +18,7 @@ const researchPlan=z.object({
   literature:z.boolean().optional(),
   verifyQuery:z.string().trim().min(2).max(300).optional(),
   publicQuery:z.string().trim().min(2).max(300),
-  format:z.enum(["answer","digest","checklist","comparison"]),
+  format:ReadingFormat,
   approach:z.string().trim().min(1).max(300),
 });
 
