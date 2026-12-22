@@ -1,28 +1,28 @@
-# Domain language
+# Campus Lumen 产品与领域定义
 
-Campus Lumen is a general-purpose intelligent information and decision-support workspace for university students. It helps people obtain, organize, filter, research and compare information, inspect the evidence and make their own decisions. USTC students are the initial audience. Research opportunities, internships, competitions, exchange and policy questions are validation scenarios. A question can end with a cited explanation, an organized note or a checklist. Neither an opportunity nor a choice between options is required.
+Campus Lumen 是面向大学生的智能信息研究与决策辅助工作台。学生可以查找、整理、筛选和比较资料，核对依据，自主判断。中科大学生是初始用户。科研、实习、竞赛、交流、课程与政策查询都是验证场景。一次任务可以止于一个有出处的回答。
 
-## Core concepts
+## 核心概念
 
-- Source: acquired document or other information origin; access scope and provenance are explicit.
-- SourceVersion: immutable evidence-bearing version with acquisition time, publication time if known, and original content or permitted excerpt.
-- Evidence: exact location/quotation in a SourceVersion.
-- Claim: a scoped assertion with evidence; support, refutation, inference, temporal applicability and unresolved conflicts remain distinguishable.
-- Entity: a person, organization or other subject mentioned in information being studied.
-- Opportunity: an optional specialized object for a concrete participation option within a source. A general information task needs no opportunity.
-- Requirement: user-confirmed hard constraint, soft preference, or unresolved question. AI suggestions never silently become hard constraints.
-- Assessment: per-condition match and reason with evidence. Unknown is neither met nor violated. Evidence quality is separate from relevance.
-- Conversation: basic interaction context; a Project optionally groups conversations, shared sources, goals and artifacts. Workspace is the UI over the same state.
-- Artifact: durable analysis, comparison, checklist or user note, with dependencies where applicable.
-- Task: independently observable execution; partial results, cancellation, resumption and side questions are supported as capabilities evolve.
+| 概念 | 含义 |
+| --- | --- |
+| 来源 Source | 信息的出处及其访问、使用范围。同一来源可以有多个版本。 |
+| 来源版本 SourceVersion | 某次取得的不可变内容或获准保留的摘录。获取时间与发布时间分开记录。 |
+| 证据 Evidence | 特定来源版本中的原文及位置。能定位引文只证明原文存在。 |
+| 主张 Claim | 有适用范围的陈述，可能得到证据支持、受到反驳或仍待核实。 |
+| 实体 Entity | 研究涉及的人、组织或其他对象。一份资料可以描述多个对象，一个对象也可以有多份来源。 |
+| 机会 Opportunity | 可以参与的一项具体选择，仅在相关任务中使用。 |
+| 需求 Requirement | 用户确认的必要条件、偏好或待明确事项。想了解某项信息不代表偏好某个答案。 |
+| 评估 Assessment | 根据证据对某个条件作出的判断及理由。未知不能视为满足或违反。 |
+| 项目 Project、对话 Conversation、工作区 Workspace | 对话承载交互，项目组织相关对话、资料、背景与成果，工作区呈现研究状态。 |
+| 任务 Task | 围绕一个目标开展的工作。用户可以查看进度、中断、补充要求和继续。 |
+| 成果 Artifact | 可保留的答复、笔记、对照表、清单或简报，保留相关来源和证据。 |
 
-## Product invariants
+## 产品原则
 
-- Acquisition is separable but first-class: public supply, on-demand search, authorized local reading, user import.
-- User-authored and AI-inferred information remain distinct; conflicting facts and temporal ambiguity are not collapsed into a score.
-- Default adaptive filtering exposes reasons, unknowns and exclusions; summaries are readable and important conclusions cite evidence.
-- Clarification is optional and incremental; users can request a current answer or interrupt. Side questions read a snapshot and do not mutate the main task by default.
-- Public and private data are isolated. Private sources are not shared by default. Login credentials stay in the authorized execution environment. Transfer to external models and sharing require appropriate authorization.
-- Archive after 30 inactive days by default, configurable, excluding pinned/running work; archive is reversible and distinct from deletion. GC targets safe-to-rebuild objects, preserving reachable evidence versions and user data.
-- One low-floor/high-ceiling interaction: chat unfolds into a workspace, not a separate product. Google-inspired UI, USTC-inspired independent brand; no official affiliation claim.
-- Feedback includes demand, evidence, source suggestions and general product feedback. Community features depend on actual user demand.
+- 按需澄清，允许直接回答。旁支提问默认基于当时的资料和状态，不改写主任务。
+- 区分用户原话、助手推断和已确认条件。解释筛选依据和排除原因。将相关性与证据质量分开，保留冲突、时效限制和未知。
+- 结合获准的上下文进行分析。重要结论可回到原文，原文摘录与模型判断清楚区分。信息不足时提出具体补查建议，最终决定由学生作出。
+- 获取、阅读、模型处理和公开分享分别授权。恢复任务保留手动选择，不扩大资料范围、不自动重发请求。
+
+[使用指南](docs/guide.md) · [资料授权与任务恢复](docs/adr/0010-research-scope.md) · [运行环境](docs/operations/README.md)

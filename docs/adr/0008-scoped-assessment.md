@@ -1,62 +1,21 @@
-# 0008 — Assess one evidence set at a time
+# 0008 — 每次只评估一组已核对的证据
 
-Accepted for Sprint 2.3, refs #28, #7 and ADR 0007.
+Sprint 2.3 采纳，关联 #28、#7 和 [0007](0007-opportunity-evidence.md)。语义判断以后续 [0009](0009-semantic-assessment.md) 为准。
 
-## Decision
+## 决策
 
-An assessment request covers one selected mention and 1–12 explicitly
-confirmed hard conditions or preferences. The browser resolves identity
-decisions into candidates and dispatches at most two independent requests
-at once. Unknown questions stay in the browser. Users may compare up to
-four candidates. No rule removes a candidate or ranks people.
+一次请求只包含一条选中的机会记录和已确认条件。未确定的问题留在浏览器。身份经复核后才归组，组内各条记录分别评估，不自动排除候选或给人排名。限制见[评估契约](../../src/opportunity-assessment.ts)和[工作区](../../src/useOpportunityAssessment.ts)。
 
-The server retrieves the public version and verifies the content hash,
-title and evidence. It reconstructs recognized table rows and compares
-the exact column spans. A table cannot be submitted as prose. Prose
-requires explicit user review of attribution, exact excerpt verification,
-bounded scope and same-line checks for positions. The local service cannot
-authenticate a user's attestation or establish semantic entailment.
-The server records a fingerprint of each emitted public prose span set
-under the ignored capture directory. A fingerprint covers the immutable
-version, kind and labeled offsets, never user decisions or goals.
-Replaying a widened scope, even with real quotes, fails. If these local
-receipts are cleared or predate this feature, resolve the source again.
+1. 服务端重新获取公开版本，核对正文摘要值、标题和原文。表格按行列重建，不能改用正文路径提交。正文要求用户确认归属、限定范围和唯一位置，岗位还须核对同一行。本机服务无法独立证明用户确实完成了核查。
+2. [范围回执](../../src/server/scope-receipts.ts)只记录公开正文的版本、类别和带字段名的区间指纹，不记录用户目标或决策。即使引文真实，扩大范围的重放也会被拒绝。回执已清理或旧记录没有回执时需重新识别。
+3. 模型只接收本条记录内的命名摘录和需要解释的条件。引用必须属于该集合，重名或重复引用不能充作独立证据。相同版本和位置只计算一次。旧进度中的重复标签可恢复为一条原文。整份来源的比较另行处理。
 
-The configured model sees only named quotations from this mention and
-confirmed conditions needing interpretation. The model cites keys from
-that set. The application resolves references back to the original offsets,
-rejects nonexistent or duplicate citations, and requires two distinct
-excerpts for a conflict. Two labels at the same version and offsets count
-only once. Old checkpoints referring to one identical span under two
-labels can restore that span once. Source comparison remains separate.
+## 冲突与恢复
 
-[Decision 0009](0009-semantic-assessment.md) replaces language heuristics.
-The model interprets time roles, applicability and evidential support.
-The application checks the returned structure and citations. A provider
-failure preserves any reusable prior judgments and leaves gaps unresolved.
-Timeout or cancellation does not guarantee a refund or upstream cancellation.
+组内结论相互矛盾或有证据支持的冲突时，显示冲突。否则只要有成员缺失或不确定，整体仍为未知。保留各自理由和原文。结论一致也不能证明实际资格。
 
-## Identity, conflicts and recovery
+进度保存选择、条件、各成员结果和证据。中断不自动重发。显式重试时比对输入，保留未变的有效结果，只重发缺失或无效的条件。更改分组或撤销相关证据确认后，依赖它的结果失效。停止等待不保证上游停止或退还费用。
 
-A user-confirmed group retains a result for each original mention. On a
-condition, contradictory answers or a cited conflict surface as conflict.
-Any other incomplete or unknown member keeps the combined answer unknown.
-Users can inspect all reasons and navigate to the exact excerpts. Agreement
-is provisional and does not prove eligibility.
+## 取舍
 
-Checkpoints record selection, conditions, member results and evidence. An
-interrupted browser request never resumes automatically. An explicit retry
-keeps completed answers for unchanged inputs and resends only missing or
-invalid conditions within a partial answer. Conditions and selection are
-compared to the previous run. Changing the grouping or revoking relevant
-evidence review invalidates the dependent results.
-
-## Alternatives and limits
-
-Reusing the whole-source assessment would let one position inherit another's
-requirements. Concatenating sources before assessment would obscure the
-provenance of conflicting judgments. Per-mention calls cost more for grouped
-opportunities, but bound the data exposed to each call and allow independent
-retries. Consistency checks cannot establish semantic entailment.
-Relevance, source authority and the applicability of general notices still
-require review.
+复用整份资料的结论可能导致岗位间串用条件，拼接多个来源也会掩盖冲突的出处。逐条调用会增加成本，但能限制每次外发的资料并允许独立重试。来源权威性、语义支持和通用说明的适用性仍需复核。参见[逐项评估实测](../experiments/opportunity-assessment.md)。

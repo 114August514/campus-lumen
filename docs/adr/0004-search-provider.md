@@ -1,60 +1,19 @@
-# 0004 — Pluggable search providers; Exa as first adapter candidate
+# 0004 — 可替换的搜索服务与查询扩展
 
-Status: provisional for Phase 1. Exa remains the first adapter candidate; no production default is selected.
+初期试选。Exa 是首个适配器，服务可替换。
 
-## Context
+## 决策
 
-The product needs semantic information discovery, source diversity, freshness controls, domain filters and usable source snippets. A homegrown keyword matcher is not an acceptable product search strategy. Search snippets and provider relevance scores are discovery metadata, not evidence or confidence.
+检索要能处理自然语言查询、时间范围和域名过滤，并让用户检查来源和消耗。领域层依赖[搜索契约](../../src/search/types.ts)，首个适配器复用 Exa 官方 SDK。保留替换服务的能力。候选服务及当时的限制见[搜索服务评估](../experiments/search-provider.md)。
 
-## Decision
+结果保留提供方的名次、摘要、匹配查询、请求标识、耗时、费用和警告。不同查询按规范化网址去重，不合成跨查询的置信分数。搜索结果只提供线索，正文获取与版本校验由 [0006](0006-selected-source-content.md) 单独约束。字面匹配只用作目录查找或诊断基线。
 
-- Define a provider-neutral `SearchProvider` contract.
-- 实验预算、样本规模和临时验证限制，不应未经评估直接成为正式产品的能力上限。分别评估平台能力、单次读取范围、界面分页和模型输入预算。内容未覆盖时说明实际范围，并保留继续查看的入口。
-- Implement the first adapter with the official `exa-js` SDK (MIT).
-- Start with Exa `auto` search and `highlights: true`; request only concise discovery context. Fetch full content only for selected sources in a later step.
-- Preserve provider request IDs, search time, cost, resolved search type, warnings/notices, result rank and provider score for inspection.
-- Do not treat provider scores as probabilities or highlights as verified Evidence.
-- Keep Tavily and Brave as alternatives. Compare on the same Chinese/USTC and cross-domain task set before choosing a production default.
-- Keep the local literal matcher only as a deterministic diagnostic baseline, not as product search.
-- When a model is configured and the explicit experimental flag is enabled, optionally generate at most two complementary semantic search queries. Always execute the original user query as well; if planning fails or is unavailable, fall back to that original query.
-- Send only user-confirmed hard conditions and preferences to the planner. Exclude unresolved conditions and inferred suggestions.
-- Execute at most two provider queries concurrently. Merge duplicate results by canonical URL, retain the provider ranks and query matches, and never synthesize a cross-query confidence or relevance score.
-- Display the generated queries, their purposes, total elapsed time and external provider cost separately from model-planning cost. Search remains an explicit user action.
+## 可选查询扩展
 
-## Evidence
+模型可以围绕用户核准的目标补充查询。原始检索词始终参与搜索，规划失败时仍可直接查询。只有已确认的条件和偏好可以随请求作为筛选上下文。检索必须由用户发起，列出实际执行的查询及目的，区分搜索费用和模型规划费用。
 
-The ChatGPT-connected Exa search integration found official USTC 2027 research and training-program pages in Chinese queries. This is an index-quality signal only; it is not a local project API integration. The project machine currently has no Exa/Tavily/Brave/Firecrawl API key configured.
+[规划与合并](../../src/server/search-discovery.ts)控制请求范围和并发。[配套对照实验](../experiments/search-planning-benchmark.md)保留初次验证、后续实测、手工评定方法和局限。是否启用扩展应看原始查询的覆盖、来源质量、时效、延迟和成本。服务配置见[本机开发](../operations/development.md#按需启用服务)。
 
-The official Exa JavaScript SDK is MIT-licensed and exposes typed search results, highlights, request metadata, cost and cancellation/timeout controls.
+## 影响
 
-## Limitations
-
-- No live request has been made from the Campus Lumen application because `EXA_API_KEY` is not configured.
-- Search quality on Chinese USTC opportunities, freshness, primary-source recall and cost remain unmeasured in the project.
-- Full source retrieval and exact Evidence creation are separate steps.
-- External provider terms, retention, user consent and service authorization must be checked before production use.
-
-## Consequences
-
-The application can use a mature search provider without coupling domain logic to it. If Exa underperforms, replace the adapter or add another provider without changing the domain model.
-
-## Phase 1 semantic query planning
-
-POST /api/search/discover uses the configured model (when available) to propose
-up to two complementary natural-language queries, then searches the original
-user wording plus those suggestions through the existing provider adapter. The
-original query is never replaced. A planning error falls back to one direct
-provider search rather than blocking discovery. Search calls are bounded to two
-concurrent requests and final results are deduplicated by canonical URL. The UI
-shows each query and purpose, and how many queries surfaced each result.
-
-The planner receives only user-confirmed hard conditions and soft preferences;
-unresolved conditions are excluded. The user must explicitly initiate search.
-The UI warns that the goal and confirmed conditions may be sent to the configured
-model and that the generated queries are sent to the external search provider.
-
-This is a candidate query-expansion strategy, not a validated ranking algorithm. It is disabled by default and requires the explicit CAMPUS_LUMEN_SEARCH_PLANNER=1 flag.
-The local VLab tunnel exposes model metadata, but chat completions reject the placeholder credential with HTTP 401; no authorized model token or Exa key is configured in the project.
-Representative scenario fixtures verify the contract, but query quality,
-Chinese USTC recall, source diversity, freshness, cost and latency still need a
-small adjudicated benchmark before enabling model expansion in real use.
+服务变化不应侵入领域模型。更换或扩展服务前，使用相同的跨领域任务核查来源覆盖，并分别确认服务条款、数据留存和用户授权。

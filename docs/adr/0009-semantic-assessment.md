@@ -1,71 +1,40 @@
-# 0009 — Integrate model interpretation with verifiable evidence
+# 0009 — 模型解释语义，程序核验依据
 
-Accepted for Sprint 2.5, refs #33, #28 and #29. Updates the interpretation
-and evidence selection portions of [0007](0007-opportunity-evidence.md) and
-[0008](0008-scoped-assessment.md). The product is in the integration and
-delivery phase described in [AGENTS.md](../../AGENTS.md).
+Sprint 2.5 采纳，关联 #33、#28、#29。修订 [0007](0007-opportunity-evidence.md) 与 [0008](0008-scoped-assessment.md) 中有关语义判断和证据选择的做法。选型遵循[集成优先](0001-foundation.md#集成优先)。
 
-## Context and audit
+## 背景
 
-A clause that mentions two groups can grant a different right to each.
-A second date may describe the applicant. A caveat may describe an
-unrelated exception. Code that guessed meaning from tokens produced
-incorrect decisions even when all quotes were exact.
+同一句话可以给两个群体不同权利，一个日期也可能描述另一个主体。逐词匹配会在原文位置正确的情况下得出错误结论。
 
-| Area | Decision |
+| 范围 | 保留或撤回的做法 |
 | --- | --- |
-| Proposed `condition-support.ts` and `word-spans.ts` | Withdraw the word lists, segmenter, synonym mapping, clause polarity checks and enumeration expansion. They encoded the evaluation language in the product. |
-| `participation.ts`, `opportunities.ts` | Keep literal version-label checks and numeric year interval consistency as conservative identity vetoes. Compare the short label and the actual participation label independently. Never use these numbers to judge a requirement. Opaque labels can require separate treatment even when equivalent. |
-| `opportunity-evidence.ts`, `ai/opportunities.ts` | The model selects complete applicable excerpts, including governing qualifiers. Remove automatic list extension, material dictionaries and interpretation of negated headings. Code checks unique bounded spans. The user confirms prose attribution. |
-| `opportunity-table.ts` | Keep the existing narrow table adapter. Exact header names, placeholders and whole-cell count shapes serve layout validation. A suspicious column is withheld, never repaired by inference. |
-| `comparison.ts` and scoped assessment | Remove interpretation of raw dates, actor identity, institutional affiliation, permission, background, year of study and reason wording. Use one shared semantic contract and two independent evidence boundaries. |
+| 原拟议的 `condition-support.ts` 和 `word-spans.ts` | 撤回词表、分词、同义词、分句极性判断和枚举扩展，避免把评测样本固化成规则。 |
+| [期次](../../src/participation.ts)与[身份](../../src/opportunities.ts) | 保留版本标签和数值年份区间的一致性检查，只用于阻止可疑归组。单独核对简称和实际参与期，不用这些数字判断用户条件。不同写法可能暂时保持分离。 |
+| [证据范围](../../src/opportunity-evidence.ts)与[模型提取](../../src/ai/opportunities.ts) | 模型选取包含限定语的完整摘录，程序检查范围和唯一位置，用户确认归属。撤回材料字典、列表续接和否定标题推断。 |
+| [表格](../../src/opportunity-table.ts) | 保留表头、占位符和完整单元格格式的布局校验。可疑列交给用户核查，不推测修补。 |
+| [来源比较](../../src/comparison.ts)与[机会评估](../../src/opportunity-assessment.ts) | 共用语义契约，分别限制取证范围。代码不从自然语言猜测日期含义、主体、学校身份、许可、背景或年级。 |
 
-## Decision
+## 决策
 
-Use the existing Vercel AI SDK JSON mode and Zod validation from
-[0002](0002-ai-runtime.md). Each assessment sends only confirmed conditions
-to one model call per selected source or opportunity member. The former
-receives a bounded public snapshot, the latter only the reviewed title and
-field excerpts. No general language engine, new service or automatic search.
+复用 [0002](0002-ai-runtime.md) 的模型接口和结构校验。每次只针对选中的一份公开来源或一个机会成员处理已确认条件。前者使用有界快照，后者只用已核对的标题和字段摘录。评估不自动搜索。
 
-For each condition the model proposes a status, evidence relation,
-applicability, optional time or scope concern, explanation and citations.
-It interprets the full condition across languages, including exceptions,
-alternatives and uncertainty. The program checks allowed fields, version,
-exact excerpt, uniqueness and consistency of the supplied enums. A definite
-judgment requires an applicable relation consistent with the proposed
-status. A negative result also needs an explicit counterevidence pair. The
-condition excerpt must occur in this exact confirmed requirement and the
-opposing excerpt must occur in a cited passage. The model identifies the
-kind of incompatibility. A conflict needs two distinct passages. Inconsistent claims
-become unknown. Missing or invalid scoped responses remain retryable.
-Model reasons are display data. A second field from the same response
-is a consistency check, never an independent semantic reviewer.
+模型解释完整条件及其跨语言含义、例外、备选关系和不确定性，给出状态、证据关系、适用性、可选的时间或范围提示、理由与引用。程序核对字段、版本、原文、唯一性及枚举之间的一致性。
 
-A cold request without a configured model cannot infer a warning from
-prose. The API reports unavailable. Explicitly restored results and
-trusted local replay can retain a prior grounded result for the same
-inputs. A new client request cannot supply a prior verdict. No new
-server-side record of private goals or answers is kept.
+- 确定判断必须有适用且与状态一致的关系。判断违反条件还需给出一对反证，分别来自本条已确认条件和对应引文，模型说明不相容的类型。
+- 冲突需要两段不同的证据。状态不一致时保留未知，缺失或无效的答复可以重试。模型理由仅用于展示，同一次回复中的其他字段只能检查一致性。
+- 模型不可用且没有匹配的历史结果时，不能从正文生成新的语义警告。显式恢复和可信回放可复用相同输入的历史结果。客户端不得自行提供既往结论。该评估路径不额外在服务端存储私人目标或答案。
 
-## Alternatives
+## 方案取舍
 
-| Method | Reliability and generalization | Latency and cost | Maintenance |
-| --- | --- | --- | --- |
-| Handwritten language checks | Reproducible on known strings, brittle on unseen semantics | No model wait for intercepted rows | Per-domain exceptions and inconsistent logic |
-| Free-form model answer | Broad language coverage, no reliable citation or state contract | One generation | Hard to verify, resume or compare |
-| Structured model proposal with evidence gates (selected) | Generalizes across input domains. Can still make a consistent but wrong interpretation | One generation per member, with some extra output tokens. Previously intercepted cases now need a model | One shared contract and scoped adapters |
-| Second model for every verdict | May catch mistakes but can share the first model's biases | Up to twice the calls, an extra generation if sequential | More provider and failure handling |
+| 方法 | 可靠性与泛化 | 成本与维护 |
+| --- | --- | --- |
+| 手写语义规则 | 对已知字符串可重复，遇到新表达容易失效 | 命中时无需模型，但领域例外持续增加 |
+| 自由文本回答 | 覆盖面广，难以验证引用和恢复状态 | 一次生成，复核成本高 |
+| 带证据的结构化判断（采用） | 共享契约和范围适配器，仍可能一致地误判 | 每个成员一次生成，以前规则拦截的情况也需模型 |
+| 每次另调模型复核 | 可能发现错误，也可能共享偏差 | 调用数可翻倍，串行时增加等待时间和故障处理 |
 
-Use independent, pre-labelled holdouts and user verification of important
-decisions. Consider another review call only if observed risk and student
-benefit justify the added latency and cost. No automatic exclusion.
+只有实际风险和学生收益足以抵消新增等待与成本时，才考虑额外复核。重要判断交由用户查证，禁止自动排除候选。
 
-## Verification
+## 验证
 
-Keep deterministic tests for schema, citation integrity, cancellation,
-partial failures and recovery. Exercise prior language cases through the
-configured model separately. Freeze the contract before authors prepare
-unseen cases. Keep original outcomes and report all failures. See the
-[Sprint 2.5 validation notes](../experiments/semantic-assessment.md).
-A semantic fixture pass does not measure usefulness to students.
+共用[语义契约](../../src/semantic-assessment.ts)与[模型策略](../../src/ai/semantic-assessment.ts)。确定性测试覆盖结构、引用、取消、部分失败和恢复。独立样本按[验证约定](../operations/development.md#验证约定)执行，保留所有失败。详见[语义评测记录](../experiments/semantic-assessment.md)。

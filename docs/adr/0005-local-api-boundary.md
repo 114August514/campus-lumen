@@ -1,20 +1,15 @@
-# 0005 — Local Hono API boundary
+# 0005 — 本机服务边界
 
-Status: accepted for Phase 0 development.
+已采纳，适用于本机开发入口。
 
-## Context
+## 决策
 
-The React client must not contain model or search API credentials. Search providers should be replaceable and the browser should communicate with an application-owned boundary rather than calling provider APIs directly.
+浏览器通过应用自己的接口访问模型和搜索服务。凭据只由服务端管理。采用运行在 Bun 上的 Hono 作为模块化单体的接口边界，开发时由 Vite 代理请求。默认只绑定回环地址。
 
-## Decision
+[共享路由](../../src/server/app.ts)使用 Zod 校验请求，向上游传递取消信号，并对外返回不泄露内部信息的错误。通过依赖注入替换供应商或使用确定性测试。没有提供方时明确报告不可用，不能用模拟结果代替。
 
-- Use Hono for the first modular-monolith HTTP boundary, running on Bun.
-- Bind the development server to loopback by default.
-- Expose `GET /api/health` and a validated `POST /api/search`.
-- Inject a provider through `createApp` for deterministic tests; production wiring reads the optional `EXA_API_KEY` from the server environment.
-- Validate request payloads with the shared Zod schema. Propagate request cancellation. Return sanitized upstream errors.
-- Vite proxies `/api` to the local Hono server during development. The React workspace calls `POST /api/search` only when the user explicitly selects public-source search; normal chat messages do not automatically incur search-provider calls.
+## 适用范围
 
-## Limitations
+本机入口用于单人开发，不能直接在公网提供多人服务。共享工作区不意味着共享账户、资料目录或凭据。多人环境走独立的试用入口，使用自己的认证、隔离和配额控制。
 
-This is a local development boundary only. It has no user authentication, authorization, per-user quotas, persistence, rate limiting, CSRF strategy or production deployment hardening. Do not expose it publicly until these controls are designed and tested. A missing API key returns an explicit 503; the server must not fabricate results.
+[本机配置与健康检查](../operations/development.md) · [试用版部署](../operations/trial.md) · [服务边界测试](../../tests/server.test.ts)

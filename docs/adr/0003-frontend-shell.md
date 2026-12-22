@@ -1,53 +1,17 @@
-# 0003 — Reference-driven frontend shell and independent identity
+# 0003 — 从提问进入工作区，保持独立品牌
 
-Status: accepted for the Phase 0 prototype.
+已采纳。最初用于界面原型，后续具体布局由设计契约维护。
 
-## Context
+## 决策
 
-Campus Lumen should have a low-friction chat entry point and a high-ceiling workspace that exposes project context, sources and evidence without making users learn a separate product. The UI should borrow interaction patterns from Google Workspace, NotebookLM and Material Design, not copy their branding or proprietary assets.
+学生可以从一个问题开始，按需查看项目、资料、需求与证据，用同一工作区继续研究。沿用 React、Vite、Material UI 和 Emotion，复用成熟控件和主题机制。保留导航、主内容、上下文面板这三种职责，窄屏按需要显示。
 
-The local USTC VIS skill explicitly prohibits applying the official USTC logo or full VIS branding to independent products unless there is an explicit institutional affiliation. Campus Lumen v2 is currently described as an independent project and not an official university service.
+参考真实产品的交互方式，建立独立视觉身份。项目与学校无官方隶属关系，不使用学校官方标识或其他产品的品牌资产。只复用项目所有者确认的开放罗盘，不移植旧工程实现。
 
-## Decision
+## 取舍和验证
 
-- Use React + Vite + MUI 9 + Emotion as the first UI stack; reuse MUI controls and theming rather than writing a component library.
-- Use a three-part desktop workspace: project/history navigation, primary conversation/task area, and contextual sources/requirements panel. On mobile, navigation and context become drawers.
-- Chat and workspace are one interaction model. Conversation state is the entry point; the right panel progressively exposes structured context.
-- Use an independent slate-blue and neutral palette. Do not use USTC logo, wordmark, official lockup or claim official affiliation.
-- Keep source, task and result states explicit. Do not present simulated data as live retrieval.
-- Use Playwright for repeatable browser interaction and responsive smoke tests; inspect actual desktop and mobile screenshots before acceptance.
+最初的界面原型演练了提问、来源连接、导航和抽屉。当时的示例回复与占位状态只用来验证布局。首轮十项 Playwright 检查及桌面、手机截图不能证明已经接入实时检索或完成研究任务。后续实际操作与历史回放见[学生流程验证](../experiments/student-journey.md)。
 
-## Sprint 4 refinement
+现行[设计规范](../design/student-journey/DESIGN.md)定义视觉与品牌规则，[设计契约](../design/student-journey/design-contract.md)记录采集到的参考、适用范围和取舍，[前端交接](../design/student-journey/implementation-handoff.md)说明变更和验收流程。
 
-The [design contract](../design/student-journey/design-contract.md) and
-[theme](../../src/theme.ts) govern the current surfaces. The three parts
-remain available. The question is central, navigation collapses and the
-context panel opens on demand. Search results stay in the main column.
-The reader keeps sources beside a document and follow-up at desktop sizes,
-with source, reading and question tabs on phones. Use the original compass
-in V2 and future presentation materials. The SVG is the only shared asset.
-Keep V1 engineering independent. Keep independent service disclosure in help.
-
-## Original prototype
-
-- New conversation, prompt suggestions, message composition and local demo response.
-- Explicit public-source search action calls the application API; search results are labeled as unverified snippets, and a missing provider is shown as a configuration error rather than fabricated data.
-- Project/history navigation placeholders.
-- Context tabs for sources, user requirements and work artifacts, with explicit empty states.
-- Toggleable source/context panel on desktop and a drawer on mobile.
-- Source connection dialog explains that no account credentials are requested or saved.
-- Explicit prototype and independent-service disclaimers.
-
-## Limitations
-
-This is a frontend shell, not a connected product. It does not yet persist conversations, connect sources, run real searches, show verified evidence, compare candidates or save artifacts. Those states must be wired to application services before production use.
-
-## Validation
-
-Ten Playwright E2E tests cover desktop layout, prompt composition, local demo messaging, context-panel toggling, source-authorization explanation and mobile navigation/context drawers. Desktop and mobile screenshots were reviewed locally.
-
-## References
-
-- Google Labs, [NotebookLM gets a new look](https://blog.google/innovation-and-ai/models-and-research/google-labs/notebooklm-new-features-december-2024/): describes the unified Sources / Chat / Studio workspace pattern.
-- Google, [Create a notebook in Gemini Notebook](https://support.google.com/gemininotebook/answer/16206563?hl=zh-Hans): documents source management, chat and Studio artifacts.
-- MUI, [Theming](https://mui.com/material-ui/customization/theming/) and [components](https://mui.com/material-ui/all-components/): reusable implementation basis.
+初始参考包括 [NotebookLM 工作区](https://blog.google/innovation-and-ai/models-and-research/google-labs/notebooklm-new-features-december-2024/)、[Gemini Notebook](https://support.google.com/gemininotebook/answer/16206563?hl=zh-Hans) 以及 [Material UI 主题](https://mui.com/material-ui/customization/theming/)和[组件](https://mui.com/material-ui/all-components/)。

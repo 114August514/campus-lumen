@@ -1,77 +1,30 @@
-# Sprint 4 implementation handoff
+# 前端实现与验收入口
 
-Read CONTEXT.md, this directory's DESIGN.md and design-contract.md,
-then src/theme.ts and src/App.tsx. The shared open compass lives at
-public/campus-lumen-mark.svg. Use it without edits. No other V1 asset,
-layout or code belongs here.
+先看[协作约定](../../../AGENTS.md)和[产品概念](../../../CONTEXT.md)。[设计规范](DESIGN.md)定义视觉语言，[设计契约](design-contract.md)记录参考与取舍。样式以[主题](../../../src/theme.ts)和[现有样式表](../../../src/styles.css)为准。
 
-Begin with the measured Morphic shell and a data-free browser pass.
-Check the 256 px rail, 768 px input, 24 px reference corners and mobile
-insets before adapting them. Preserve the V2 MUI runtime. Build and
-review the question surface, source selector and reader before applying
-the same type, spacing, control hierarchy and disclosure to the other
-views. Keep the source viewer's serif text and exact version highlight.
+## Reference-First
 
-A student should be able to read an answer without learning a pipeline.
-The initial screen must permit a question, a public search and a choice
-of existing material. Confirm outbound text, never silently send notes
-and keep previous work accessible. Measure desktop (1440×900), tablet
-(1015 px) and phone (390×844) in Chromium. Check visible focus, drawer
-return, keyboard controls, no page overflow and no stuck scroll area.
-Use public, local, synthetic and live labels truthfully. Keep review
-captures outside the repository.
+适用于工作区、试用和登录。已有组件的简单功能接线可直接进行。新增布局、交互、信息架构或显著视觉变化时，依次完成以下步骤。
 
-## Browser evidence for #42
+1. 实际采集相近的产品界面，记录来源、视口和观察到的行为。登录优先看 Google Account，工作区优先看 NotebookLM、Gemini 和 Drive，细节参照 Material Design 3。已有明确主参考的控件遵守[设计契约](design-contract.md)，包括项目切换和窄屏比较。缺少实现细节时再查成熟开源实现。
+2. 用 `reference-design-contract` 写明保留、调整和不沿用的部分。区分真实界面、公开教程和推断，不用记忆代替采集。
+3. 用 `frontend-scaffold` 执行 Reference-Clone First。隔离验证选定的参考结构，再用已有 Material UI 主题和组件适配 Campus Lumen，遵守[独立品牌约定](DESIGN.md#8-voice--brand)。
+4. 依次执行 `frontend-design`、`frontend-engineering` 和 Impeccable，检查内容层级、术语、统一控件、键盘焦点和无障碍行为。
+5. 在真实浏览器中走完受影响的交互，查看桌面和手机截图后再判断视觉验收结果。
 
-An isolated, data-free Morphic geometry check measured 256/288 px rails
-and 768/358 px question surfaces on desktop and phone. The first adapted
-pass exposed wrapping toolbar labels at 320 px. Hiding nonessential icons
-at the smallest width kept the text. The integrated home, picker and
-reader then used the real local library and live model on the public
-library page. A reading request and follow-up, quote check, save and
-reopen succeeded. No student participant was involved.
+## 代码与验收入口
 
-Saved public opportunity results were separately restored in an isolated
-profile with outgoing POSTs intercepted. The original selection, review,
-comparison and exact citation were inspected in desktop and phone layouts.
-That is a replay of saved results, not another external discovery run.
+| 要改的界面 | 从哪里读代码 | 优先验证 |
+| --- | --- | --- |
+| 首页、项目与历史 | [ResearchHome](../../../src/ResearchHome.tsx) · [App](../../../src/App.tsx) | [项目切换与续研](../../../e2e/continuity.spec.ts) |
+| 工作区与需求 | [ContextPanel](../../../src/ContextPanel.tsx) | [长文本、键盘、恢复任务](../../../e2e/workspace.spec.ts) |
+| 校内资料、查找来源 | [CampusDialog](../../../src/CampusDialog.tsx) · [SourceLookup](../../../src/SourceLookup.tsx) | [跨页勾选](../../../e2e/campus.spec.ts) · [登录与公开网址边界](../../../e2e/link-access.spec.ts) |
+| 调研方案、工作流 | [DeepResearch](../../../src/DeepResearch.tsx) · [WorkflowDialog](../../../src/WorkflowDialog.tsx) | [审批范围和工作流复用](../../../e2e/workflows.spec.ts) |
+| 原文、简报与对照表 | [BriefReader](../../../src/BriefReader.tsx) · [DecisionTable](../../../src/DecisionTable.tsx) | [引用、保存、窄屏和多对象](../../../e2e/reading.spec.ts) · [机会简报](../../../e2e/opportunities.spec.ts) |
+| 试用登录与额度 | [Login](../../../src/Login.tsx) · [TrialControls](../../../src/TrialControls.tsx) | [账号隔离](../../../tests/trial.test.ts) · [额度和外发提示](../../../e2e/trial-quota.spec.ts) |
 
-For the right pane, reproduce Open Notebook's vertical source and note
-layout first. Test the left/right split, single scroll region and mobile
-drawer, then use flat Campus Lumen property rows. Check the long task,
-several sources, generated outputs, a clean browser and inline editing
-with touch and keyboard. Do not silently move old confirmed preferences.
+## 浏览器检查
 
-For #46–48, verify the Morphic rail and input in isolation, then extend the
-existing project styles. Check new, ongoing, interrupted and reopened states
-in Chromium. Use real public topics and synthetic private files. Confirm no
-campus documents or private files leave their intended context and no
-external request starts on refresh.
+在 Chromium 中核对桌面、平板和手机，包含 1440、1015、390 和 320 px。改变正文区宽度再测一次。窄屏可用 localStorage 与 sessionStorage 验证双列对齐，另测四个长标题、缺失项和展开后返回。点开引文后应能定位对应版本，关闭后焦点回到原位置。
 
-Reuse the research plan dialog for #52. Keep the existing desktop width and
-full-screen phone layout, a searchable optional starting page, editable public
-queries, and one review action. Show the recipient beside each new scope.
-Check the original citations after saving and reopening a six-source report.
-
-For #54 retain the CampusDialog/ProjectFiles geometry, mobile full-screen mode,
-fixed footer and keyboard focus return. Verify the public and personal actions
-use different labels and that neither pre-fills personal content.
-
-For #58 and #57 keep the trial login standalone and the workspace shared. Verify
-account switches, mobile quota controls, a method run from a fresh conversation,
-and a route back to direct study without answering follow-up questions.
-
-#61 keeps the question cards and four persistent input actions. Check the current project, saved work,
-recent tasks and menu focus first. Reuse the measured sidebar and composer
-shell. Verify 320, 390, 1015 and 1440 px, including a real trial build with
-isolated accounts. No interaction should trigger hidden outbound requests.
-
-
-### Comparison reader
-
-Use the existing MUI table and citation buttons in DecisionTable. At a
-390 px viewport use about 341 px for the two-column Mac layout. Compare localStorage
-and sessionStorage under each full-width dimension with no horizontal
-scroll. Test the available pane independently of the viewport, including
-the expanded reader, four long names, mixed languages and missing evidence.
-Keep citations beside the relevant text and return focus after verification.
+[运行测试](../../operations/development.md#验证)时使用隔离身份，私有场景用合成文件。证据按[验证约定](../../operations/development.md#验证约定)记录，已有观察见[浏览器验证记录](../../experiments/student-journey.md)。

@@ -1,41 +1,24 @@
-# Public opportunity acceptance — Sprint 2.4
+# 公开机会综合验收 · Sprint 2.4
 
-Engineering checks on 2026-12-18, refs #29, #7 and #5. These are operator-selected
-cases with manually chosen conditions and expected statuses. No student trial,
-independent adjudication, search recall or provider quality estimate is implied.
+2026-12-18 · #29、#7、#5。操作者选定案例、条件与预期结果。未进行学生试用或独立标注，不能据此估计检索召回率和服务质量。本文记录当时的结果，后续 [ADR 0009](../adr/0009-semantic-assessment.md) 已取代该次测试的自动文本扩展规则。
 
-## Inputs
+## 固定输入
 
-The [manifest](../../experiments/opportunity-workflow/versions.ts) pins full
-version identifiers. Matching a title alone is insufficient. Source text,
-model outputs, receipts and screenshots stay in the ignored capture tree.
-The original provider capture and an independently extracted table from
-the same PDF are different immutable versions of a single source.
+[清单](../../experiments/opportunity-workflow/versions.ts)固定完整版本标识。标题相同不足以重放。原文、模型输出、回执和截图保存在 Git 忽略的采集目录。服务商摘录和从同一 PDF 独立解析的完整表格属于同一来源的两个不可变版本。
 
-| Case | Public source | Version prefix | Check |
+| 案例 | 公开来源 | 版本前缀 | 检查内容 |
 | --- | --- | --- | --- |
-| Positions | [Westlake 2026 PDF](https://en.westlake.edu.cn/PDF/2026Summer_Research_Internship_Opportunities.pdf) | `04577105`, `25b0d6bd` | Partial and full versions, 5 extraction requests each |
-| Research | [FuSEP](https://fusep.ustc.edu.cn/fusep/) | `381dfb8c` | Fees and local-student uncertainty |
-| Historical | [USTC notice](https://www.teach.ustc.edu.cn/notice/notice-teaching/20163.html) | `d0ecb9e4` | Different summer, second-year eligibility |
-| Internship | [Technical studentship](https://careers.cern/jobs/tsc-co/) | `c1a02b52` | Study duration at selection |
-| Competition | [Organizer](https://ipb.ustc.edu.cn/2026/1209/c27527a762133/page.htm) and [university](https://ustc.edu.cn/info/1360/26244.htm) | `fe4dc32f`, `6253d071` | Manual identity, individual registration and deadline |
+| 岗位 | [Westlake 2026 PDF](https://en.westlake.edu.cn/PDF/2026Summer_Research_Internship_Opportunities.pdf) | `04577105`, `25b0d6bd` | 短版与完整版各提取 5 次 |
+| 科研 | [FuSEP](https://fusep.ustc.edu.cn/fusep/) | `381dfb8c` | 费用与本地学生适用性 |
+| 历史公告 | [USTC notice](https://www.teach.ustc.edu.cn/notice/notice-teaching/20163.html) | `d0ecb9e4` | 不同年份与大二资格 |
+| 实习 | [Technical studentship](https://careers.cern/jobs/tsc-co/) | `c1a02b52` | 选拔时的在读年限 |
+| 竞赛 | [Organizer](https://ipb.ustc.edu.cn/2026/1209/c27527a762133/page.htm) and [university](https://ustc.edu.cn/info/1360/26244.htm) | `fe4dc32f`, `6253d071` | 人工归组、个人报名与截止时间 |
 
-## Preparation
+## 准备
 
-Reuse the selected public store and point `CAMPUS_LUMEN_PUBLIC_SNAPSHOTS`
-at the earlier public pilot directory containing the pinned internship and
-organizer notices. The initial four university and internship snapshots
-and the short provider PDF extract are local prerequisites. Do not point
-the application at a private corpus. A changed public page requires a new
-reviewed version and a new manifest entry.
+使用已有的公开资料库，将 `CAMPUS_LUMEN_PUBLIC_SNAPSHOTS` 指向含指定实习和主办方通知的公开试验目录。原有四份高校和实习快照、服务商的短版 PDF 摘录须事先备齐。不得使用私人语料。页面内容改变后须重新审核并更新清单。
 
-The following optional operator step prepares the other two inputs.
-It uses pdfplumber outside the application because the PDF has wrapped
-cells whose boundaries are lost in plain text. No new application runtime
-or PDF upload API is involved. The fixture adapter checks the PDF digest
-and complete sequence before emitting normalized pipe rows. The preparation
-command checks the extracted version, saves it, and retrieves the public
-campus announcement only if missing.
+以下可选步骤会联网，需事先确认范围。由于换行单元格在纯文本里丢失了边界，测试用 pdfplumber 核对原始 PDF 摘要和完整行序，生成规范化表格。准备程序校验并保存该版本，仅在缺少校方公告时补取公告。
 
 ```sh
 curl -fsS https://en.westlake.edu.cn/PDF/2026Summer_Research_Internship_Opportunities.pdf -o /tmp/westlake.pdf
@@ -43,102 +26,54 @@ uv run --no-project --with pdfplumber==0.11.9 experiments/opportunity-workflow/p
 bun experiments/opportunity-workflow/prepare.ts /tmp/westlake-table.md
 ```
 
-## Run
+## 运行方式
+
+按目的选择一条命令。实时调用会发送资料并可能计费。回放时把 `opportunity-run-XXXXXX` 换成实测输出的目录名。
 
 ```sh
-# Saved public tables, no network
+# 本机表格检查，不联网
 bun run experiment:opportunities
-# Opt in to configured model calls for the frozen public versions
+# 使用固定公开版本调用模型
 bun run experiment:opportunities --live
-# Use the directory name printed by that run, with no model or search calls
+# 回放已有录制，不调用模型或搜索
 bun run experiment:opportunities --replay opportunity-run-XXXXXX
-# Opt in to model calls only for missing inputs, preserving the original run
+# 仅为缺失输入调用模型，保留原录制
 bun run experiment:opportunities --live-missing opportunity-run-XXXXXX
-# Separate opt-in real Chromium workflow with configured model
+# 独立的真实浏览器测试，会调用已配置的模型
 CAMPUS_LUMEN_LIVE_OPPORTUNITIES=1 bun run test:e2e --workers=1 e2e/opportunities.live.spec.ts
 ```
 
-Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` when using an installed Chromium.
-Stop other development servers first so the tests use the intended public
-stores. The application defaults to reading the selected store in
-`data/captures/selected`. Neither replay nor the regular test suite opts in
-to the live cases. Replay uses the local recorded responses keyed by their
-exact application inputs. A changed request fails offline replay instead
-of silently using an old assessment. `--live-missing` writes a new run,
-counts fresh and reused responses separately and can make up to 13 calls
-if all inputs have changed. It is a mixed run. Use `--live` for a fresh
-provider check, including after prompt or provider changes.
+先停止其他开发服务，避免测试复用错误的资料库。现有 Chromium 和默认目录见[本机开发](../operations/development.md)。普通测试不主动启用实测。
 
-## Recording compatibility
+离线回放按完整请求匹配，输入变化时拒绝沿用旧结论。`--live-missing` 单独写入新记录并区分复用和新增调用，本组输入全部变化时最多需要 13 次。修改提示词或服务商后，使用 `--live` 进行全新验证。
 
-Starting with Sprint 2.5 the run directory stores the prompt contract
-hash, model name and generation settings. The provider rejects prior
-recordings with a missing or different contract. Replay the original
-Sprint 2.4 results at commit `6120750`. For current runs, see
-[semantic assessment](semantic-assessment.md).
+Sprint 2.5 起记录提示词契约摘要、模型名和生成参数。缺少契约或契约不同的录制会被拒绝。复现本轮历史结果用提交 `6120750`，后续实验见[语义评估](semantic-assessment.md)。
 
-## Sprint 2.4 outcomes and limits
+## 结果与局限
 
-- The saved 16,000-unit provider extract ends inside row 50. It yielded
-  49 candidates and one skipped row, with 25 empty requirements cells.
-  Comparing the official ruled cells to the extracted fields exposed a
-  displaced title fragment in row 46's count column. The revised parser
-  withholds that count, retaining 317 exact spans and 48 assessable positions.
-  The earlier [resolution result](opportunity-resolution.md) counted 318
-  text matches before this correction. Exact text alone missed the bad column.
-- The six-page PDF gave 55 numbered rows and 27 empty requirements cells.
-  Pages of 12, 12, 12, 12 and 7 rows preserved 358 exact title, organization
-  and field spans in the normalized snapshot. Checked the page 5 and 6 layouts
-  against the original. Coordinates address normalized text, not PDF pixels.
-- An initial prose run lost three single notices to repeated titles. A
-  unique heading now anchors these. All five notices resolved. In the
-  integrated run the configured model made 5 resolution and 8 assessment
-  calls. The first assessment completed at 43.761 s and the run took 63.221 s
-  after the table checks. All 17 expected statuses passed and the saved
-  run replayed successfully without model calls. This timing includes the
-  fixture's two sequential resolution batches. It is not a user latency
-  distribution. A second run with the same 13 calls passed all 17 checks
-  in 82.497 s, with a first assessment at 56.143 s. Checks now also require
-  the relevant fields and selected supporting phrases, including supervisor,
-  background, fees, study duration and registration deadline. Replaying the
-  first run passed these stricter checks too before the materials list
-  fix below. There were no new Exa calls. Model credit cost was unavailable.
-- Another 13-call run left FuSEP local eligibility unknown but failed one
-  of the 17 evidence checks. The proposed materials quote stopped at a
-  recommendation letter, omitting the next item about a passport. The
-  bounded list rule in [ADR 0007](../adr/0007-opportunity-evidence.md)
-  recovered this warning. The changed input correctly missed its previous
-  assessment in offline replay. A mixed check reused 12 recorded responses
-  and requested 1 new assessment. All 17 checks passed, then passed again
-  in offline replay of the new recording with zero model calls.
-- A separate fresh run after the first list fix passed all 17 checks
-  in 42.260 s, with a first completed assessment at 34.845 s. A review
-  using synthetic mixed-role and waiver examples found that extending
-  every list could wrongly include a different applicant's requirement.
-  The final rule extends only through adjacent unqualified document names.
-  Both affected recordings needed one updated assessment each. The first
-  two recordings still matched all request inputs without a new call.
-- The final end-to-end run used 13 fresh calls, with no reused responses.
-  It passed 17 checks on 8 assessed mentions. The first complete assessment
-  arrived at 48.184 s and the run took 56.887 s. The final five local
-  recordings (three fresh and two mixed) each replayed all 17 checks
-  offline. These repeat the same scenarios and are not independent samples.
-- The three checked positions retained their own supervisors. Row 1 stated
-  a background preference, row 3 had no requirements and row 55 specified
-  physical sciences or engineering. Row dates were absent, leaving 2027
-  participation unknown. A historical 2026 research notice conflicted with
-  2027, and FuSEP eligibility for a local student stayed unresolved. The
-  internship study-duration evidence was located at selection time.
-- The two competition notices agreed on personal registration and the
-  deadline. The operator manually grouped them, kept separate citations,
-  and restored both results. An initial browser assertion expected exactly
-  two citations. One run produced a third valid reference to submission
-  instructions. The browser now opens every result citation, checks its
-  version, text range and highlight, and requires individual registration
-  evidence from each source. No automatic cross-source recall claim follows.
-- A separate live browser check exposed a model treating unmentioned
-  preferences as violations on row 55. Added an absence guard and retained
-  the test. The browser cases cover explicit review, real model responses,
-  the last row's original-text highlight, desktop/mobile layouts, and save
-  and restore. Deterministic browser tests separately cover interruption,
-  retries and disagreement. There was no human usability test.
+### 原文与岗位
+
+- 服务商的 16,000 单位摘录截断于第 50 行，得到 49 个候选，跳过一个残行，25 个资格单元格为空。核对 PDF 后发现第 46 行的名额列混入标题片段。[早期识别](opportunity-resolution.md)的 318 处匹配没有发现错列。修正后暂不使用该名额，保留 317 处引文和 48 个可评估岗位。
+- 完整 PDF 共 6 页、55 个编号行，27 个要求单元格为空。五批分别读取 12、12、12、12 和 7 行，保留 358 处标题、组织和字段原文。另对照第 5、6 页版面。位置指向规范化文本，不表示 PDF 像素。
+- 三个抽查岗位的导师各自独立。第 1 行说明了背景偏好，第 3 行没有要求，第 55 行要求物理科学或工程背景。三行均缺少参与日期，2027 年可否参加仍未知。2026 年旧公告与 2027 年要求冲突，FuSEP 对本地学生是否适用仍未解决。实习在读年限按选拔时点核对。
+
+### 模型运行
+
+初次正文抽取有三份单独公告因标题重复而遗漏。改用唯一标题行定位后，五份公告均识别成功。完整运行包括 5 次识别和 8 次评估。以下为当时的单次测量，没有新增 Exa 调用，模型额度成本未知。
+
+| 运行 | 首份评估 | 耗时 | 结果 |
+| --- | --- | --- | --- |
+| 首轮整合 | 43.761 秒 | 63.221 秒 | 17 项状态通过，离线回放通过。耗时从表格检查后算起，含两批串行识别。 |
+| 同范围复测 | 56.143 秒 | 82.497 秒 | 17 项通过。新增导师、背景、费用、在读年限和截止时间的字段与原文检查，首轮录制在材料列表修正前也通过了这些检查。 |
+| 首次列表修正后全新运行 | 34.845 秒 | 42.260 秒 | 17 项通过。 |
+| 最终全新运行 | 48.184 秒 | 56.887 秒 | 13 次新调用，8 条记录、17 项检查通过。最终 5 份本机录制均可离线通过，包括 3 份全新和 2 份混合运行。 |
+
+另一次 13 次调用的运行中，FuSEP 本地资格仍为未知，但 17 项证据检查有一项失败。引文止于推荐信，遗漏了下一项护照要求。当时的列表扩展补回了该提示，后来由 [ADR 0007](../adr/0007-opportunity-evidence.md) 所指的语义判断方案替代。输入改变后原回放失配，混合运行复用 12 份答复、新增 1 次评估，随后离线通过全部检查。
+
+合成的多角色和豁免样例又暴露出自动延长列表可能串用条件。当时改为只延续相邻且没有新限定语的材料名称，两份受影响的录制各需更新一次评估，最初两份录制仍可直接复用。以上重复试验使用同一组案例，不能作为独立样本。
+
+### 浏览器核查
+
+竞赛两份公告都支持个人报名及相同截止时间。操作者人工归组，分别保留引用，恢复时两份结果都在。早期断言要求恰好两处引用，但一次运行给出了第三处有效的提交说明。随后逐一打开每条引用、核对版本、范围和高亮，并要求两个来源都支持个人报名。未证明自动归组召回率。
+
+另一次真实浏览器检查发现模型把第 55 行未提及的偏好判成违反，当时增加了缺失保护并保留回归样例。真实检查还覆盖人工复核、末行定位、桌面与手机、保存与恢复。中断、重试和冲突由独立的确定性测试覆盖。

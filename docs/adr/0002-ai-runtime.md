@@ -1,33 +1,18 @@
-# 0002 — Reuse an application model SDK; keep domain orchestration owned
+# 0002 — 模型接入和任务编排的职责边界
 
-Status: accepted for the first vertical slice, subject to provider-level validation.
+首个端到端功能已采纳。各服务商的能力需分别验证。
 
-## Context
+## 背景
 
-Campus Lumen needs provider portability, typed structured outputs, tool calls, streaming, cancellation and bounded multi-step execution. Rebuilding model clients and tool loops would duplicate mature infrastructure. Coding-agent CLIs are useful developer tools but should not become a production dependency.
+应用需要可替换的模型服务、结构化输出、工具调用、流式传输、取消和有步数上限的多步执行。重复开发客户端和工具循环会增加维护成本。开发用的编码助手也不宜成为产品服务的运行依赖。
 
-## Decision
+## 决策
 
-- Use Vercel AI SDK Core as the application-facing TypeScript model interface for the first vertical slice.
-- Use `@ai-sdk/openai-compatible` for OpenAI-compatible gateways such as Magpie or another authorized OpenAI-compatible endpoint. Magpie is the selected development deployment dependency; no additional provider abstraction or Agent Runtime is introduced. See [gateway operations](../operations/magpie-gateway.md).
-- Use Zod to validate model-proposed payloads. Use `Output.json()` only where JSON mode has been tested; validate the result with the application's own Zod schema.
-- Use AI SDK tools and bounded step limits for model tool calls. The application owns tool authorization, access scope, task state, persistence, cancellation, retry policy and domain decisions.
-- Keep provider/model selection configuration-based. No model name or gateway URL is a domain invariant.
-- OMP may be used as an isolated developer coding harness. Do not embed OMP or Codex CLI in the product service.
-- Do not adopt LangGraph, Mastra, or a custom agent runtime until a real workflow demonstrates a gap that AI SDK Core cannot cover.
+- 用 Vercel AI SDK Core 接入 TypeScript 应用，用 `@ai-sdk/openai-compatible` 连接兼容网关。开发环境采用 [Magpie](../operations/magpie-gateway.md)。具体模型与端点由[配置](../../src/ai/provider.ts)决定。
+- 对已验证支持 JSON 的服务使用 `Output.json()`，返回值仍经本项目的 Zod 契约校验。部分 Qoder 测试中严格结构化输出和工具模式不稳定或超时，因此能力开关默认关闭。
+- 复用 SDK 的工具调用和步数控制。应用负责工具授权、访问范围、任务状态、持久化、取消、重试及业务判断。服务失败时保留可用结果和依据。
+- OMP、Codex CLI 等只用于开发。现有能力没有出现可复现的工作流阻塞前，不引入 LangGraph、Mastra 或自研代理运行时。
 
-## Evidence
+## 证据与限制
 
-On 2026-12-17, VLab model discovery and Qwen3.8-Flash chat/tool-call requests succeeded. An AI SDK tool call was executed and its result returned to the model in a two-step run. A small synthetic extraction produced three quote-attached proposals with exact offsets. OMP 19.0.1 also used an isolated OpenAI-compatible provider profile and its read tool successfully.
-
-## Limitations
-
-- Provider compatibility is not uniform. Structured JSON Schema response mode and strict tool schemas were unreliable or timed out in some Qoder tests; capability flags therefore default off. JSON mode and Zod post-validation are used in the current experiment.
-- Long-source extraction has variable latency and has timed out. It is not a production-ready service or an accuracy benchmark.
-- Exact quotation presence verifies location, not semantic entailment, source authority, temporal validity, or eligibility.
-- Model proposals must not become supported facts or automatic exclusions without independent evaluation.
-- VLab service usage and deployment authorization must be confirmed before shared/production use.
-
-## Consequences
-
-We reuse the provider and tool execution machinery, while keeping product semantics replaceable and testable. The first vertical slice can proceed with explicit partial results and evidence review; unresolved provider quality does not block the rest of the product.
+[运行时实验](../experiments/model-runtime.md)记录网关、工具调用、抽取与独立开发工具验证。长文调用曾超时，测试结果不能代表生产可用性或语义准确率。共享部署前需核实上游服务和 Vlab 的使用授权。引用与语义判断的分工见 [0009](0009-semantic-assessment.md)。
