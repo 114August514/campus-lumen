@@ -239,3 +239,50 @@ test("reselect only previous URLs in the same snapshot without granting a model 
   expect(data.allowExternalModel).toBe(false);
   expect(data.results.map((r:{url:string})=>r.url)).toEqual([url]);
 });
+
+test("campus comparisons bind every column to the selected snapshot and preserve citations on export",async()=>{
+  const secondUrl="https://example.ustc.edu.cn/lab";
+  const secondId="a".repeat(16),secondQuote="每周三下午开放。";
+  const other={...item,title:"实验室",document_id:secondId,canonical_url:secondUrl,body:secondQuote,
+    body_sha256:createHash("sha256").update(secondQuote).digest("hex")};
+  const campus=new CampusProvider(async job=>({
+    snapshot,count:2,total:2,allowExternalModel:true,items:[
+      {...item,evidence:[evidence]},{...other,evidence:[{document_id:secondId,body_sha256:other.body_sha256,start:0,end:secondQuote.length,quote:secondQuote}]},
+    ],
+  }),{get:async()=>null,save:async()=>({created:true})});
+  const sent:unknown[]=[];
+  let wrong=false;
+  const app=createApp({campus,researcher:async input=>{
+    sent.push(input);
+    const one={document:"D1",quote},two={document:"D2",quote:secondQuote};
+    return {passages:[{text:"实验室周三开放",citations:[two]}],unanswered:[],comparison:{
+      columns:[{name:"窗口",documents:["D1"]},{name:"实验室",documents:["D2"]}],
+      rows:[{label:"办理方式",cells:[{text:"到窗口",citations:[wrong?two:one]},null]},
+        {label:"时间",cells:[null,{text:"周三下午",citations:[two]}]}],
+    }};
+  }});
+  const req={query:"比较办理方式与时间",snapshot,urls:[url,secondUrl],documentIds:[item.document_id,secondId],
+    useModel:true,format:"comparison"};
+  const post=(value:object)=>app.request("/api/campus/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(value)});
+  expect((await post({...req,useModel:false})).status).toBe(400);
+  expect((await post({...req,documentIds:[secondId,item.document_id]})).status).toBe(409);
+  expect(sent).toHaveLength(0);
+  const brief=Brief.parse(await (await post(req)).json());
+  expect(brief.reading?.processing).toBe("model-assisted");
+  expect(brief.reading?.campus?.documents.map(d=>d.documentId)).toEqual(req.documentIds);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({question:req.query,format:"comparison",documents:[{id:"D1",text:body},{id:"D2",text:secondQuote}]});
+  expect(JSON.stringify(sent)).not.toContain(snapshot);
+  expect(JSON.stringify(sent)).not.toContain(secondUrl);
+  let saved:string|null=null;
+  const memory={getItem:()=>saved,setItem:(_:string,s:string)=>{saved=s}};
+  saveBrief(brief,memory);
+  const report=briefMarkdown(loadBriefs(memory)[0]!);
+  expect(report).toContain("| 办理方式 | 到窗口 [1.1] | 待核验 |");
+  expect(report).toContain("| 时间 | 待核验 | 周三下午 [2.1] |");
+  wrong=true;
+  const invalid=Brief.parse(await (await post(req)).json());
+  expect(invalid.reading?.processing).toBe("model-fallback-local");
+  expect(invalid.reading?.comparison).toBeUndefined();
+  expect(briefMarkdown(invalid)).toContain(secondQuote);
+});

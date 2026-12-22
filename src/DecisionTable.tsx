@@ -83,8 +83,9 @@ export function DecisionTable({brief,wide,toggle,onQuote}:{
         "& button":{scrollMarginBlockStart:80},
       }}>
       {matrix ? <Table stickyHeader aria-label="候选横向比较" sx={{tableLayout:"fixed",
-        "& .MuiTableCell-root":{p:wide?2:1.5,verticalAlign:"top",overflowWrap:"anywhere"},
-        "& .MuiTableCell-root:not(:last-of-type)":{borderRight:1,borderColor:"divider"},
+        "& .MuiTableCell-root":{p:wide?2:1.5,verticalAlign:"top",overflowWrap:"anywhere",borderBottomColor:"divider"},
+        "& .MuiTableCell-root:not(:last-child)":{borderRight:1,borderRightColor:"divider"},
+        "& tbody tr:last-child > .MuiTableCell-root":{borderBottomColor:"transparent"},
         "& .dimension":{width:dimensionWidth,fontWeight:600},
         "& .MuiTableCell-head":{bgcolor:"background.default",fontWeight:600}}}>
         <TableHead><TableRow>

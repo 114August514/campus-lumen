@@ -95,8 +95,23 @@ def _check_public_row(row: dict) -> None:
         raise ValueError("Outside public selection")
 
 
-def _rows_by_urls(index_path: Path, urls: list[str], allowed_ids: frozenset[str]) -> list[dict]:
-    """Fetch selected authorized public documents directly from the verified SQLite index."""
+def _rows_by_urls(index_path: Path, urls: list[str], allowed_ids: frozenset[str],
+                  document_ids: list[str] | None = None) -> list[dict]:
+    """Use the existing primary key for current selections. Older clients only have URLs."""
+    if document_ids is not None:
+        if len(document_ids) != len(urls) or not allowed_ids.issuperset(document_ids):
+            raise ValueError("Invalid selection")
+        with closing(connect_read(index_path)) as conn:
+            rows = []
+            for doc_id, url in zip(document_ids, urls):
+                match = conn.execute("SELECT record FROM docs WHERE id=? AND excluded=0", (doc_id,)).fetchone()
+                row = json.loads(match[0]) if match else {}
+                if row.get("document_id") != doc_id or row.get("canonical_url") != url:
+                    raise ValueError("Mismatched campus document")
+                rows.append(row)
+            return rows
+
+
     by_url: dict[str, dict] = {}
     url_set = set(urls)
     with closing(sqlite3.connect(index_path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
@@ -145,7 +160,7 @@ def invoke(root: Path, request: dict):
     if request["action"] == "search" and request.get("selected"):
         if request.get("snapshot") != sid:
             return output
-        rows = _rows_by_urls(index_path, request["selected"], allowed_ids)
+        rows = _rows_by_urls(index_path, request["selected"], allowed_ids, request.get("documentIds"))
         for row in rows:
             _check_public_row(row)
         pairs = [(row, readable_title(row)) for row in rows]
@@ -171,7 +186,7 @@ def invoke(root: Path, request: dict):
         else:
             output["total"] = count
     elif request["action"] == "read" and request["snapshot"] == sid:
-        selected_rows = _rows_by_urls(index_path, request["urls"], allowed_ids)
+        selected_rows = _rows_by_urls(index_path, request["urls"], allowed_ids, request.get("documentIds"))
         for r in selected_rows:
             _check_public_row(r)
         pairs = [(r, readable_title(r)) for r in selected_rows]
