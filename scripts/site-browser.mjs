@@ -7,7 +7,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { publicAddress } from "../src/server/public-address.ts";
-import { PublicLink, publicLink } from "../src/public-link.ts";
+import { PublicLink, publicLink } from "../src/domain/public-link.ts";
 
 async function resolvePublic(host, allowSecureDns) {
   let ips = await resolve4(host);

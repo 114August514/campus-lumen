@@ -1,7 +1,7 @@
 import { generateText, Output, type LanguageModel } from "ai";
 import { modelTaskSignal } from "./task-signal";
 import { z } from "zod";
-import { ReadingDraft, readingTableDraft, type ReadingInput } from "../research";
+import { ReadingDraft, readingTableDraft, type ReadingInput } from "../domain/research";
 
 export const READING_VERSION = "source-reading-v5";
 const range = z

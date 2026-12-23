@@ -12,7 +12,7 @@
 
 模型可以围绕用户核准的目标补充查询。原始检索词始终参与搜索，规划失败时仍可直接查询。只有已确认的条件和偏好可以随请求作为筛选上下文。检索必须由用户发起，列出实际执行的查询及目的，区分搜索费用和模型规划费用。
 
-[规划与合并](../../src/server/search-discovery.ts)控制请求范围和并发。[配套对照实验](../experiments/search-planning-benchmark.md)保留初次验证、后续实测、手工评定方法和局限。是否启用扩展应看原始查询的覆盖、来源质量、时效、延迟和成本。服务配置见[本机开发](../operations/development.md#按需启用服务)。
+[规划与合并](../../src/server/services/search-discovery.ts)控制请求范围和并发。[配套对照实验](../experiments/search-planning-benchmark.md)保留初次验证、后续实测、手工评定方法和局限。是否启用扩展应看原始查询的覆盖、来源质量、时效、延迟和成本。服务配置见[本机开发](../operations/development.md#按需启用服务)。
 
 ## 影响
 

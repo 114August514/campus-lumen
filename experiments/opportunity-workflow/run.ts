@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createApp } from "../../src/server/app";
-import { verifiesEvidence, type Requirement } from "../../src/domain";
+import { verifiesEvidence, type Requirement } from "../../src/domain/evidence";
 import {
   deriveOpportunityCandidates,
   mentionKey,
@@ -8,7 +8,7 @@ import {
   OpportunityResolution,
   resolutionMentions,
   type OpportunityMention,
-} from "../../src/opportunities";
+} from "../../src/domain/opportunities";
 import {
   aggregateStatus,
   evidenceOf,
@@ -17,8 +17,8 @@ import {
   targetFor,
   type Citation,
   type MatchStatus,
-} from "../../src/opportunity-assessment";
-import { createCheckpoint, restoreCheckpoint } from "../../src/workspace-checkpoint";
+} from "../../src/domain/opportunity-assessment";
+import { createCheckpoint, restoreCheckpoint } from "../../src/domain/workspace-checkpoint";
 import { checkTables } from "./tables";
 import { provider, type RunMode } from "./provider";
 import { snapshot, versions, type Scenario } from "./versions";

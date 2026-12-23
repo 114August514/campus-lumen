@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import { z } from "zod";
-import { createSourceVersionFromText } from "../../src/acquisition";
+import { createSourceVersionFromText } from "../../src/domain/acquisition";
 import { configuredModel } from "../../src/ai/provider";
 import { assessCandidate } from "../../src/ai/comparison";
 import { proposeOpportunities } from "../../src/ai/opportunities";
 import { proposeScopedMatches } from "../../src/ai/opportunity-assessment";
 import { generation, SEMANTIC_VERSION } from "../../src/ai/semantic-assessment";
-import { verifiesEvidence, type Requirement } from "../../src/domain";
-import { groundOpportunityMentions } from "../../src/opportunities";
+import { verifiesEvidence, type Requirement } from "../../src/domain/evidence";
+import { groundOpportunityMentions } from "../../src/domain/opportunities";
 import {
   Citation,
   evidenceOf,
@@ -15,9 +15,9 @@ import {
   OpportunityAssessmentRequest,
   ScopedDraft,
   DraftEnvelope,
-} from "../../src/opportunity-assessment";
-import { candidateSource, compareSnapshot } from "../../src/server/comparison";
-import { assessOpportunity } from "../../src/server/opportunity-assessment";
+} from "../../src/domain/opportunity-assessment";
+import { candidateSource, compareSnapshot } from "../../src/server/services/comparison";
+import { assessOpportunity } from "../../src/server/services/opportunity-assessment";
 import { scopeReceipts } from "../../src/server/scope-receipts";
 
 const Case = z.object({

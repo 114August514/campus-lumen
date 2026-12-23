@@ -2,7 +2,7 @@ import { clarifyWhenNeeded } from "./guide";
 import { researchCatalog } from "../search/research-catalog";
 import { modelTaskSignal } from "./task-signal";
 import { generateText, Output, type LanguageModel } from "ai";
-import { groundIntentDraft, IntentRequest, type IntentProposal } from "../requirements";
+import { groundIntentDraft, IntentRequest, type IntentProposal } from "../domain/requirements";
 
 export async function proposeIntent(
   model: LanguageModel,

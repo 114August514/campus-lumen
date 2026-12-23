@@ -1,4 +1,4 @@
-import type { PublicSource } from "../../src/acquisition";
+import type { PublicSource } from "../../src/domain/acquisition";
 
 // Operator-selected primary sources for a cross-domain feasibility pilot.
 // Not an exhaustive search index, gold dataset, or guarantee that applications remain open.

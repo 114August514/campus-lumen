@@ -174,10 +174,10 @@ copy of the plan. Project files and campus matches use flat document rows.
 ## Document selection
 
 The review found that opening a preview could change selection. The
-[shared row](../../../src/SelectableDocumentRow.tsx) separates these actions
+[shared row](../../../src/components/SelectableDocumentRow.tsx) separates these actions
 when a preview exists. A checkbox selects the document. The title opens the
 original. When there is no preview, the label can toggle selection.
-[Campus tests](../../../e2e/campus.spec.ts) cover this separation.
+[Campus tests](../../../e2e/sources/campus.spec.ts) cover this separation.
 
 Comparison headers retain identity and a link to details. Warnings stay
 outside the matrix to keep the headers aligned. For styling and example

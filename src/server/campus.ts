@@ -1,16 +1,22 @@
-import { localExcerptLimit } from "../source-batch";
+import { localExcerptLimit } from "../domain/source-batch";
 import { Hono } from "hono";
 import { z } from "zod";
 import { fileURLToPath } from "node:url";
-import { createSourceVersionFromText, verifiesCapture } from "../acquisition";
-import { Brief, type ReadingProcessing } from "../brief";
-import { CampusDocumentId, CampusSearch, CampusRead, CampusResult, CampusUrl } from "../campus";
-import { verifiesEvidence, type Evidence } from "../domain";
-import type { Researcher } from "../research";
-import { researchSources } from "./research";
+import { createSourceVersionFromText, verifiesCapture } from "../domain/acquisition";
+import { Brief, type ReadingProcessing } from "../domain/brief";
+import {
+  CampusDocumentId,
+  CampusSearch,
+  CampusRead,
+  CampusResult,
+  CampusUrl,
+} from "../domain/campus";
+import { verifiesEvidence, type Evidence } from "../domain/evidence";
+import type { Researcher } from "../domain/research";
+import { researchSources } from "./services/research";
 import type { SearchProvider, SearchRequest } from "../search/types";
 import type { ContentProvider, ContentRequest } from "../search/content-types";
-import { candidateSource } from "./comparison";
+import { candidateSource } from "./services/comparison";
 import { FileSourceStore, type SourceStore } from "./source-store";
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);

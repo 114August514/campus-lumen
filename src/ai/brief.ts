@@ -1,6 +1,6 @@
 import { modelTaskSignal } from "./task-signal";
 import { generateText, Output, type LanguageModel } from "ai";
-import { Answer } from "../brief";
+import { Answer } from "../domain/brief";
 
 export const BRIEF_PROMPT_VERSION = "brief-question-v3";
 export type BriefInput = {

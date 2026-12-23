@@ -2,7 +2,7 @@ import { generateText, stepCountIs, tool } from "ai";
 import { z } from "zod";
 import { configuredModel } from "../../src/ai/provider";
 import { extractClaimProposals } from "../../src/ai/extraction";
-import { SourceVersion } from "../../src/domain";
+import { SourceVersion } from "../../src/domain/evidence";
 
 const { model, modelId } = configuredModel();
 const sourceText = [

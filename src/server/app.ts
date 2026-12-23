@@ -1,46 +1,54 @@
-import { GuideRequest, type Guide } from "../workflows";
+import { GuideRequest, type Guide } from "../domain/workflows";
 import { channelRoutes, type ChannelAccess } from "./channels";
 import { localFileRoutes } from "./project-files";
 import { stream } from "hono/streaming";
-import { AuthorizedInvestigation } from "../investigation";
-import type { Investigate } from "./investigation";
+import { AuthorizedInvestigation } from "../domain/investigation";
+import type { Investigate } from "./services/investigation";
 import { campusRoutes, type CampusProvider } from "./campus";
-import { ReadingRequest, type Researcher } from "../research";
-import { researchSources } from "./research";
-import { BriefQuestion, SynthesisRequest } from "../brief";
+import { ReadingRequest, type Researcher } from "../domain/research";
+import { researchSources } from "./services/research";
+import { BriefQuestion, SynthesisRequest } from "../domain/brief";
 import type { BriefResponder, BriefAuthor } from "../ai/brief";
 import { ZodError } from "zod";
-import { askBrief, synthesizeBrief, InvalidBriefEvidence, InvalidBriefReference } from "./brief";
+import {
+  askBrief,
+  synthesizeBrief,
+  InvalidBriefEvidence,
+  InvalidBriefReference,
+} from "./services/brief";
 import { scopeReceipts, type ScopeReceipts } from "./scope-receipts";
 import type { OpportunityAssessor } from "../ai/opportunity-assessment";
 import {
   OpportunityAssessmentRequest,
   type OpportunityAssessment,
-} from "../opportunity-assessment";
+} from "../domain/opportunity-assessment";
 import {
   assessOpportunity,
   InvalidAssessmentScope,
   MissingAssessor,
-} from "./opportunity-assessment";
-import { OpportunityRequest, OpportunityResolution } from "../opportunities";
-import { InvalidOpportunityCursor, resolveOpportunities } from "./opportunities";
+} from "./services/opportunity-assessment";
+import { OpportunityRequest, OpportunityResolution } from "../domain/opportunities";
+import { InvalidOpportunityCursor, resolveOpportunities } from "./services/opportunities";
 import type { OpportunityAnalyzer } from "../ai/opportunities";
 import { Hono } from "hono";
-import { ComparisonRequest, type CandidateComparison } from "../comparison";
+import { ComparisonRequest, type CandidateComparison } from "../domain/comparison";
 import { COMPARISON_TEXT_LIMIT } from "../ai/comparison";
-import { candidateSource, compareSnapshot, MissingAnalyzer } from "./comparison";
+import { candidateSource, compareSnapshot, MissingAnalyzer } from "./services/comparison";
 import type { CandidateAnalyzer } from "../ai/comparison";
-import { IntentRequest, IntentProposal } from "../requirements";
-import type { IntentProposal as IntentProposalValue } from "../requirements";
-import { verifiesCapture } from "../acquisition";
+import { IntentRequest, IntentProposal } from "../domain/requirements";
+import type { IntentProposal as IntentProposalValue } from "../domain/requirements";
+import { verifiesCapture } from "../domain/acquisition";
 import { SearchRequestSchema, type SearchProvider } from "../search/types";
 import type { ContentProvider } from "../search/content-types";
 import {
   discoverPublicSources,
   SearchDiscoveryRequestSchema,
   type SearchPlanner,
-} from "./search-discovery";
-import { analyzeSelectedSources, SourceAnalysisBatchRequestSchema } from "./source-analysis-batch";
+} from "./services/search-discovery";
+import {
+  analyzeSelectedSources,
+  SourceAnalysisBatchRequestSchema,
+} from "./services/source-analysis-batch";
 import type { FileSourceStore, SourceStore } from "./source-store";
 import {
   analyzeSelectedSource,
@@ -51,7 +59,7 @@ import {
   SourceSnapshotPersistenceError,
   SourceTextUnavailableError,
   type SourceAnalyzer,
-} from "./source-analysis";
+} from "./services/source-analysis";
 
 export type AppDependencies = {
   channels?: ChannelAccess;

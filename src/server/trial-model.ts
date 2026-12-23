@@ -4,10 +4,10 @@ import { z } from "zod";
 import { createLanguageModel } from "../ai/provider";
 import { answerBrief } from "../ai/brief";
 import { readDocuments } from "../ai/research";
-import { Brief, BriefQuestion, briefSources } from "../brief";
-import { askBrief } from "./brief";
+import { Brief, BriefQuestion, briefSources } from "../domain/brief";
+import { askBrief } from "./services/brief";
 import { scopeReceipts } from "./scope-receipts";
-import { CAMPUS_QUERY_LIMIT } from "../campus";
+import { CAMPUS_QUERY_LIMIT } from "../domain/campus";
 import type { CampusProvider } from "./campus";
 
 export function trialModel() {

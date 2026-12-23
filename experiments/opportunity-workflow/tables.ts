@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
-import { verifiesEvidence } from "../../src/domain";
+import { verifiesEvidence } from "../../src/domain/evidence";
 import {
   appendOpportunityPage,
   OpportunityCheckpoint,
   resolutionMentions,
-} from "../../src/opportunities";
-import { targetFor } from "../../src/opportunity-assessment";
-import { resolveOpportunities } from "../../src/server/opportunities";
+} from "../../src/domain/opportunities";
+import { targetFor } from "../../src/domain/opportunity-assessment";
+import { resolveOpportunities } from "../../src/server/services/opportunities";
 import { snapshot } from "./versions";
 
 export async function checkTable(name: "original" | "complete") {

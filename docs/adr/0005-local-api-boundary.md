@@ -12,4 +12,4 @@
 
 本机入口用于单人开发，不能直接在公网提供多人服务。共享工作区不意味着共享账户、资料目录或凭据。多人环境走独立的试用入口，使用自己的认证、隔离和配额控制。
 
-[本机配置与健康检查](../operations/development.md) · [试用版部署](../operations/trial.md) · [服务边界测试](../../tests/server.test.ts)
+[本机配置与健康检查](../operations/development.md) · [试用版部署](../operations/trial.md) · [服务边界测试](../../tests/server/server.test.ts)

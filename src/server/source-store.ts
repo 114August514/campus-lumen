@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile, readdir, link, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import type { Capture } from "../acquisition";
-import { verifiesCapture } from "../acquisition";
+import type { Capture } from "../domain/acquisition";
+import { verifiesCapture } from "../domain/acquisition";
 
 export interface SourceStore {
   list?(): Promise<Capture[]>;

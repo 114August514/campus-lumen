@@ -6,7 +6,7 @@
 
 ## 2. Color
 
-[主题](../../../src/theme.ts)维护颜色值与语义色，[样式表](../../../src/styles.css)维护页面级样式。主色用于操作、选中、焦点和证据引用。警告与错误色只表示真实状态，并配文字。不要另建页面色板。
+[主题](../../../src/styles/theme.ts)维护颜色值与语义色，[样式表](../../../src/styles/styles.css)维护页面级样式。主色用于操作、选中、焦点和证据引用。警告与错误色只表示真实状态，并配文字。不要另建页面色板。
 
 ## 3. Typography
 
@@ -14,7 +14,7 @@
 
 ## 4. Spacing & Grid
 
-沿用主题间距。工作区宽度不足时先收起辅助内容。保持正文可读行长，允许面板内部滚动，禁止整页横向溢出。产品实际尺寸见[样式表](../../../src/styles.css)，参考产品的测量值只用于对照。
+沿用主题间距。工作区宽度不足时先收起辅助内容。保持正文可读行长，允许面板内部滚动，禁止整页横向溢出。产品实际尺寸见[样式表](../../../src/styles/styles.css)，参考产品的测量值只用于对照。
 
 ## 5. Layout & Composition
 
@@ -24,7 +24,7 @@
 
 ## 6. Components
 
-复用 React、Material UI 的控件与主题。普通信息用平面列表，按钮触发操作，链接访问原站。支持键盘和触控。共享组件的行为以[资料行](../../../src/SelectableDocumentRow.tsx)、[项目切换](../../../src/ResearchHome.tsx)和[比较表](../../../src/DecisionTable.tsx)为准。
+复用 React、Material UI 的控件与主题。普通信息用平面列表，按钮触发操作，链接访问原站。支持键盘和触控。共享组件的行为以[资料行](../../../src/components/SelectableDocumentRow.tsx)、[项目切换](../../../src/features/conversation/ResearchHome.tsx)和[比较表](../../../src/features/comparison/DecisionTable.tsx)为准。
 
 调研方案保留可清除的起点、可编辑的检索词以及确认操作。次要参数可以折叠，接收方、发送范围、阅读预算和费用放在决定旁。题录与全文、公开与个人渠道、检索与选读要可区分。
 

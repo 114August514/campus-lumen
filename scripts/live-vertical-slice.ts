@@ -1,11 +1,11 @@
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { IntentProposal } from "../src/requirements";
-import { CandidateComparison } from "../src/comparison";
-import type { SearchDiscoveryResponse } from "../src/server/search-discovery";
-import type { SourceAnalysisBatchResponse } from "../src/server/source-analysis-batch";
-import type { Requirement } from "../src/domain";
+import { IntentProposal } from "../src/domain/requirements";
+import { CandidateComparison } from "../src/domain/comparison";
+import type { SearchDiscoveryResponse } from "../src/server/services/search-discovery";
+import type { SourceAnalysisBatchResponse } from "../src/server/services/source-analysis-batch";
+import type { Requirement } from "../src/domain/evidence";
 
 const scenarios = [
   {

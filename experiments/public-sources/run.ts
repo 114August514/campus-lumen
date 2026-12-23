@@ -5,8 +5,8 @@ import {
   findEvidence,
   verifiesCapture,
   type Capture,
-} from "../../src/acquisition";
-import { verifiesEvidence } from "../../src/domain";
+} from "../../src/domain/acquisition";
+import { verifiesEvidence } from "../../src/domain/evidence";
 import { catalog, probes } from "./catalog";
 
 const allowed = new Set(catalog.map((s) => new URL(s.url).href));

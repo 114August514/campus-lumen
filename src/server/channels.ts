@@ -1,16 +1,20 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { readLinks, readViaVlab } from "./link-reader";
-import { PublicLink, type PublicReader } from "../public-link";
+import { readLinks, readViaVlab } from "./services/link-reader";
+import { PublicLink, type PublicReader } from "../domain/public-link";
 import { createHash } from "node:crypto";
-import { ReadingDraft, type Researcher } from "../research";
+import { ReadingDraft, type Researcher } from "../domain/research";
 import { Hono } from "hono";
 import { z } from "zod";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { capturePublicSource, createSourceVersionFromText, type FetchPage } from "../acquisition";
+import {
+  capturePublicSource,
+  createSourceVersionFromText,
+  type FetchPage,
+} from "../domain/acquisition";
 import {
   siteRequest,
   browserSite,
@@ -23,8 +27,8 @@ import {
   personalResults,
   personalSites,
   type PersonalQuery,
-} from "../channels";
-import { candidateSource } from "./comparison";
+} from "../domain/channels";
+import { candidateSource } from "./services/comparison";
 import type { SourceStore } from "./source-store";
 
 type Reach = (

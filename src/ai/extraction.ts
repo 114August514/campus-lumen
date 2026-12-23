@@ -10,7 +10,7 @@ import {
   type Evidence as EvidenceValue,
   type Requirement as RequirementValue,
   type SourceVersion as SourceVersionValue,
-} from "../domain";
+} from "../domain/evidence";
 
 export const ClaimDraftSchema = z.object({
   statement: z.string().trim().min(1).max(500),

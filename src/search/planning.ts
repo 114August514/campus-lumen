@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Requirement } from "../domain";
+import { Requirement } from "../domain/evidence";
 
 export const SearchPlanRequestSchema = z
   .object({

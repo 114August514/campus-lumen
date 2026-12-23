@@ -1,6 +1,6 @@
 // Runs in the existing Vlab Playwright installation, one public page per process.
 import { chromium } from "playwright";
-import { PublicLink, type PageRead } from "../src/public-link";
+import { PublicLink, type PageRead } from "../src/domain/public-link";
 import { inspectPage, pinnedRequest, type PublicResponse } from "../src/server/public-fetch";
 import rendered from "../data/rendered-pages.json";
 import { readFileSync } from "node:fs";

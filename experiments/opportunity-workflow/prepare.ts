@@ -1,4 +1,4 @@
-import { capturePublicSource, createSourceVersionFromText } from "../../src/acquisition";
+import { capturePublicSource, createSourceVersionFromText } from "../../src/domain/acquisition";
 import { FileSourceStore } from "../../src/server/source-store";
 import { versions } from "./versions";
 

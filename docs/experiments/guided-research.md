@@ -10,7 +10,7 @@
 
 后续轮次可选读同一轮授权检索产生的未读结果。暂停保留已完成的轮次，继续时不保留未读候选。第三轮还测试了 [Crossref 公开元数据](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)，只有该轮检索词交给 Crossref。题录支持核对出版信息，不能证明论文结论。
 
-调研范围与恢复条件见[计划契约](../../src/investigation.ts)和[执行服务](../../src/server/investigation.ts)。该轮未用登录渠道，相关可行性见[独立调查](personal-discovery.md)。
+调研范围与恢复条件见[计划契约](../../src/domain/investigation.ts)和[执行服务](../../src/server/services/investigation.ts)。该轮未用登录渠道，相关可行性见[独立调查](personal-discovery.md)。
 
 ## 实际验证与边界
 

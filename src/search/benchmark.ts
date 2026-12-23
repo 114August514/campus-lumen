@@ -1,4 +1,7 @@
-import type { SearchDiscoveryResponse, DiscoverySearchResult } from "../server/search-discovery";
+import type {
+  SearchDiscoveryResponse,
+  DiscoverySearchResult,
+} from "../server/services/search-discovery";
 
 function canonical(value: string): string {
   try {

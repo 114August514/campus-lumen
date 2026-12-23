@@ -1,4 +1,4 @@
-import { PageRead, PublicLink, type PublicReader } from "../public-link";
+import { PageRead, PublicLink, type PublicReader } from "../domain/public-link";
 import pages from "../../data/rendered-pages.json" with { type: "json" };
 
 // Keep the fixed-ID route for existing rendered pages.

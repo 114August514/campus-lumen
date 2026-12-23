@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createLanguageModel, modelConfigFromEnv } from "../../src/ai/provider";
 import { extractClaimProposals } from "../../src/ai/extraction";
-import { SourceVersion, verifiesEvidence } from "../../src/domain";
+import { SourceVersion, verifiesEvidence } from "../../src/domain/evidence";
 
 type Fixture = { id: string; task: string; content: string; goldQuotes: string[] };
 

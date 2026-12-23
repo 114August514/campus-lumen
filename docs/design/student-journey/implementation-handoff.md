@@ -1,6 +1,6 @@
 # 前端实现与验收入口
 
-先看[协作约定](../../../AGENTS.md)和[产品概念](../../../CONTEXT.md)。[设计规范](DESIGN.md)定义视觉语言，[设计契约](design-contract.md)记录参考与取舍。样式以[主题](../../../src/theme.ts)和[现有样式表](../../../src/styles.css)为准。
+先看[协作约定](../../../AGENTS.md)和[产品概念](../../../CONTEXT.md)。[设计规范](DESIGN.md)定义视觉语言，[设计契约](design-contract.md)记录参考与取舍。样式以[主题](../../../src/styles/theme.ts)和[现有样式表](../../../src/styles/styles.css)为准。
 
 ## Reference-First
 
@@ -16,12 +16,12 @@
 
 | 要改的界面 | 从哪里读代码 | 优先验证 |
 | --- | --- | --- |
-| 首页、项目与历史 | [ResearchHome](../../../src/ResearchHome.tsx) · [App](../../../src/App.tsx) | [项目切换与续研](../../../e2e/continuity.spec.ts) |
-| 工作区与需求 | [ContextPanel](../../../src/ContextPanel.tsx) | [长文本、键盘、恢复任务](../../../e2e/workspace.spec.ts) |
-| 校内资料、查找来源 | [CampusDialog](../../../src/CampusDialog.tsx) · [SourceLookup](../../../src/SourceLookup.tsx) | [跨页勾选](../../../e2e/campus.spec.ts) · [登录与公开网址边界](../../../e2e/link-access.spec.ts) |
-| 调研方案、工作流 | [DeepResearch](../../../src/DeepResearch.tsx) · [WorkflowDialog](../../../src/WorkflowDialog.tsx) | [审批范围和工作流复用](../../../e2e/workflows.spec.ts) |
-| 原文、简报与对照表 | [BriefReader](../../../src/BriefReader.tsx) · [DecisionTable](../../../src/DecisionTable.tsx) | [引用、保存、窄屏和多对象](../../../e2e/reading.spec.ts) · [机会简报](../../../e2e/opportunities.spec.ts) |
-| 试用登录与额度 | [Login](../../../src/Login.tsx) · [TrialControls](../../../src/TrialControls.tsx) | [账号隔离](../../../tests/trial.test.ts) · [额度和外发提示](../../../e2e/trial-quota.spec.ts) |
+| 首页、项目与历史 | [ResearchHome](../../../src/features/conversation/ResearchHome.tsx) · [App](../../../src/app/App.tsx) | [项目切换与续研](../../../e2e/workspace/continuity.spec.ts) |
+| 工作区与需求 | [ContextPanel](../../../src/app/ContextPanel.tsx) | [长文本、键盘、恢复任务](../../../e2e/workspace/workspace.spec.ts) |
+| 校内资料、查找来源 | [CampusDialog](../../../src/features/sources/CampusDialog.tsx) · [SourceLookup](../../../src/features/sources/SourceLookup.tsx) | [跨页勾选](../../../e2e/sources/campus.spec.ts) · [登录与公开网址边界](../../../e2e/sources/link-access.spec.ts) |
+| 调研方案、工作流 | [DeepResearch](../../../src/features/research/DeepResearch.tsx) · [WorkflowDialog](../../../src/features/research/WorkflowDialog.tsx) | [审批范围和工作流复用](../../../e2e/research/workflows.spec.ts) |
+| 原文、简报与对照表 | [BriefReader](../../../src/features/briefs/BriefReader.tsx) · [DecisionTable](../../../src/features/comparison/DecisionTable.tsx) | [引用、保存、窄屏和多对象](../../../e2e/research/reading.spec.ts) · [机会简报](../../../e2e/research/opportunities.spec.ts) |
+| 试用登录与额度 | [Login](../../../src/features/account/Login.tsx) · [TrialControls](../../../src/features/account/TrialControls.tsx) | [账号隔离](../../../tests/server/trial.test.ts) · [额度和外发提示](../../../e2e/workspace/trial-quota.spec.ts) |
 
 ## 浏览器检查
 

@@ -15,6 +15,6 @@ Sprint 2.2 采纳，关联 #27 和 #7。[0009](0009-semantic-assessment.md) 后�
 
 ## 取舍与限制
 
-全文查找容易把相同句子定位到另一行，让模型重建整张表还会遇到截断和输出预算问题。已知布局由[表格适配器](../../src/opportunity-table.ts)直接提取，其他布局通过[原文范围校验](../../src/opportunity-evidence.ts)和用户复核处理。
+全文查找容易把相同句子定位到另一行，让模型重建整张表还会遇到截断和输出预算问题。已知布局由[表格适配器](../../src/domain/opportunity-table.ts)直接提取，其他布局通过[原文范围校验](../../src/domain/opportunity-evidence.ts)和用户复核处理。
 
 混排文档只处理可识别的表格。PDF 布局、文字识别、陌生表头、跨岗位通用条件和复合岗位仍需复查。评估前必须重新打开所选版本并核验摘录。参见[识别与回放实验](../experiments/opportunity-resolution.md)。

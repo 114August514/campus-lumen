@@ -2,7 +2,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { configuredModel } from "../../src/ai/provider";
 import { extractClaimProposals } from "../../src/ai/extraction";
-import { verifiesCapture, type Capture } from "../../src/acquisition";
+import { verifiesCapture, type Capture } from "../../src/domain/acquisition";
 import { catalog } from "../public-sources/catalog";
 
 const directory = process.argv[2] ?? "data/captures/public-Yojwhu";

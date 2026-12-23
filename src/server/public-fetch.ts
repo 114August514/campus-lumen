@@ -2,8 +2,8 @@ import { resolve4 } from "node:dns/promises";
 import { get } from "node:https";
 import { publicAddress } from "./public-address";
 import { load } from "cheerio";
-import { extractText } from "../acquisition";
-import { PublicLink, type PageRead } from "../public-link";
+import { extractText } from "../domain/acquisition";
+import { PublicLink, type PageRead } from "../domain/public-link";
 
 export { publicAddress };
 

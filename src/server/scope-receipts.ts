@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Field, type OpportunityScope } from "../opportunity-evidence";
-import type { OpportunityMention } from "../opportunities";
+import { Field, type OpportunityScope } from "../domain/opportunity-evidence";
+import type { OpportunityMention } from "../domain/opportunities";
 
 type ScopeRecord = Pick<OpportunityMention, "title" | "kind"> & { scope: OpportunityScope };
 

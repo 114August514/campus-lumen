@@ -1,13 +1,13 @@
 import { modelTaskSignal } from "./task-signal";
 import { generateText, Output, type LanguageModel } from "ai";
-import type { SourceVersion } from "../domain";
+import type { SourceVersion } from "../domain/evidence";
 import { z } from "zod";
-import { AttributedExcerpt, Field } from "../opportunity-evidence";
+import { AttributedExcerpt, Field } from "../domain/opportunity-evidence";
 import {
   OpportunityDrafts,
   OPPORTUNITY_MENTION_LIMIT,
   OPPORTUNITY_TEXT_LIMIT,
-} from "../opportunities";
+} from "../domain/opportunities";
 
 const AttributedDrafts = OpportunityDrafts.extend({
   opportunities: z

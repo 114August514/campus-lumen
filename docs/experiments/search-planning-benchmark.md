@@ -48,4 +48,4 @@ bun run benchmark:search-planning -- --all --output /tmp/campus-lumen-search-pla
 
 ## 历史问题与后续修复
 
-当时实现把总预算平分给每条查询。总上限为五、查询数为三时，每条只取两项，可能挤掉直接搜索里的重要结果。[后续实现](../../src/server/search-discovery.ts)保留原始查询预算，[回归测试](../../tests/server-search-discovery.test.ts)覆盖了规划器把原始查询排在最后的情况。以上历史数据未经重新评分，修复本身不能证明扩展更相关。
+当时实现把总预算平分给每条查询。总上限为五、查询数为三时，每条只取两项，可能挤掉直接搜索里的重要结果。[后续实现](../../src/server/services/search-discovery.ts)保留原始查询预算，[回归测试](../../tests/server/server-search-discovery.test.ts)覆盖了规划器把原始查询排在最后的情况。以上历史数据未经重新评分，修复本身不能证明扩展更相关。

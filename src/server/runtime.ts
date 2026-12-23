@@ -1,13 +1,13 @@
-import type { PublicReader } from "../public-link";
+import type { PublicReader } from "../domain/public-link";
 import { guide } from "../ai/guide";
 import type { LanguageModel } from "ai";
 import type { SearchProvider } from "../search/types";
 import type { ContentProvider } from "../search/content-types";
 import type { FileSourceStore } from "./source-store";
 import type { AppDependencies } from "./app";
-import { investigator, type Investigate } from "./investigation";
+import { investigator, type Investigate } from "./services/investigation";
 import { readDocuments } from "../ai/research";
-import type { Researcher } from "../research";
+import type { Researcher } from "../domain/research";
 import { answerBrief, authorBrief, type BriefResponder, type BriefAuthor } from "../ai/brief";
 import { scopeReceipts } from "./scope-receipts";
 import { proposeScopedMatches, type OpportunityAssessor } from "../ai/opportunity-assessment";
@@ -15,9 +15,9 @@ import { proposeOpportunities, type OpportunityAnalyzer } from "../ai/opportunit
 import { assessCandidate, type CandidateAnalyzer } from "../ai/comparison";
 import { proposeIntent } from "../ai/requirements";
 import { planSearchQueries } from "../ai/search-planning";
-import type { SearchPlanner } from "./search-discovery";
+import type { SearchPlanner } from "./services/search-discovery";
 import { extractClaimProposals } from "../ai/extraction";
-import type { SourceAnalyzer } from "./source-analysis";
+import type { SourceAnalyzer } from "./services/source-analysis";
 
 export function workspaceServices(
   model: LanguageModel | undefined,

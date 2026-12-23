@@ -1,5 +1,5 @@
 import { generateText, Output, type LanguageModel } from "ai";
-import { Guide, type GuideRequest } from "../workflows";
+import { Guide, type GuideRequest } from "../domain/workflows";
 import { modelTaskSignal } from "./task-signal";
 
 export const clarifyWhenNeeded =

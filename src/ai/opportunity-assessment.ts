@@ -1,8 +1,8 @@
 import { modelTaskSignal } from "./task-signal";
 import { generateText, Output, type LanguageModel } from "ai";
 import { assessmentPolicy, generation } from "./semantic-assessment";
-import type { Requirement } from "../domain";
-import type { Citation } from "../opportunity-assessment";
+import type { Requirement } from "../domain/evidence";
+import type { Citation } from "../domain/opportunity-assessment";
 
 export type AssessmentInput = {
   evidence: Partial<Record<Citation, string>>;

@@ -1,7 +1,7 @@
 import { createApp } from "./app";
 import { workspaceServices } from "./runtime";
 import { FileSourceStore } from "./source-store";
-import { AuthorizedInvestigation } from "../investigation";
+import { AuthorizedInvestigation } from "../domain/investigation";
 import { channelRoutes, PublicReadRequest } from "./channels";
 import { vlabReader, vlabPublicReader } from "./vlab-reader";
 import { Database } from "bun:sqlite";
@@ -10,7 +10,7 @@ import { deliver } from "./deliver";
 import { existsSync } from "node:fs";
 import type { Context } from "hono";
 import { trialModel, trialReader, FollowUp, TrialUnavailable } from "./trial-model";
-import { CampusRead } from "../campus";
+import { CampusRead } from "../domain/campus";
 import { type TrialAccount, webTrial, db, withUsage, engine, content, quota } from "./web-trial";
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";

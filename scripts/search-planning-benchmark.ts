@@ -3,9 +3,9 @@ import { dirname, resolve } from "node:path";
 import { configuredModel } from "../src/ai/provider";
 import { planSearchQueries } from "../src/ai/search-planning";
 import { exaSearchProviderFromEnv } from "../src/search/exa-provider";
-import { discoverPublicSources } from "../src/server/search-discovery";
+import { discoverPublicSources } from "../src/server/services/search-discovery";
 import { compareSearchRuns } from "../src/search/benchmark";
-import type { Requirement } from "../src/domain";
+import type { Requirement } from "../src/domain/evidence";
 
 type Scenario = { id: string; query: string; confirmedRequirements: Requirement[] };
 const scenarios: Scenario[] = [

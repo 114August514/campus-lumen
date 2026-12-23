@@ -1,15 +1,15 @@
-import { localExcerptLimit } from "../source-batch";
+import { localExcerptLimit } from "../domain/source-batch";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { Brief, briefSources, validAnswer, type ReadingProcessing } from "../brief";
-import { FileFormat, FileQuestion, ProjectFile, fileOrigin } from "../project-files";
-import { Evidence } from "../domain";
+import { Brief, briefSources, validAnswer, type ReadingProcessing } from "../domain/brief";
+import { FileFormat, FileQuestion, ProjectFile, fileOrigin } from "../domain/project-files";
+import { Evidence } from "../domain/evidence";
 import { COMPARISON_TEXT_LIMIT } from "../ai/comparison";
-import { anchor } from "../opportunity-evidence";
-import { ReadingDraft, type Researcher } from "../research";
+import { anchor } from "../domain/opportunity-evidence";
+import { ReadingDraft, type Researcher } from "../domain/research";
 
 export function verifiesProjectFile(file: ProjectFile) {
   if (!file.text.trim()) return false;

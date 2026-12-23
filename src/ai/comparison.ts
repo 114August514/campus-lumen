@@ -1,10 +1,10 @@
 import { modelTaskSignal } from "./task-signal";
 import { generateText, Output, type LanguageModel } from "ai";
 import { assessmentPolicy, generation } from "./semantic-assessment";
-import { AssessmentDrafts, type ComparisonRequest } from "../comparison";
-import type { SourceVersion } from "../domain";
+import { AssessmentDrafts, type ComparisonRequest } from "../domain/comparison";
+import type { SourceVersion } from "../domain/evidence";
 
-import { COMPARISON_TEXT_LIMIT } from "../source-batch";
+import { COMPARISON_TEXT_LIMIT } from "../domain/source-batch";
 export { COMPARISON_TEXT_LIMIT };
 export type CandidateAnalyzer = (
   source: SourceVersion,

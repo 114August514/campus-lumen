@@ -14,4 +14,4 @@
 
 ## 回归范围
 
-[合成测试](../../tests/opportunity-assessment.test.ts)检查跨行或跨版本串用、扩大正文范围、缺失与重复答复、引文不完整、来源分歧、取消、分组重试、失效与恢复。[浏览器测试](../../e2e/opportunities.spec.ts)另行检查先后两次回答、阅读器导航和按条件重试。
+[合成测试](../../tests/opportunities/opportunity-assessment.test.ts)检查跨行或跨版本串用、扩大正文范围、缺失与重复答复、引文不完整、来源分歧、取消、分组重试、失效与恢复。[浏览器测试](../../e2e/research/opportunities.spec.ts)另行检查先后两次回答、阅读器导航和按条件重试。
