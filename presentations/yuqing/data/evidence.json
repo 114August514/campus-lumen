@@ -1,0 +1,170 @@
+{
+  "scope": "校内公开快照 002f5f41cb；公开走查记录来自开发分支 cf706c3。",
+  "survey": {
+    "year": 2010,
+    "schools": 25,
+    "sample": 8353,
+    "rate": 7.4,
+    "items": [
+      [
+        "判断结果是否相关",
+        41
+      ],
+      [
+        "找到信息来源",
+        18
+      ]
+    ]
+  },
+  "campus": {
+    "sources": 69,
+    "count": 6339,
+    "formats": [
+      [
+        "网页",
+        4494
+      ],
+      [
+        "DOC",
+        574
+      ],
+      [
+        "DOCX",
+        552
+      ],
+      [
+        "PDF",
+        582
+      ],
+      [
+        "XLS",
+        44
+      ],
+      [
+        "XLSX",
+        62
+      ],
+      [
+        "PPTX",
+        31
+      ]
+    ],
+    "bench": [
+      {
+        "name": "读取摘录",
+        "before": 131.7,
+        "after": 94.6,
+        "mem0": 56.66,
+        "mem1": 55.39
+      },
+      {
+        "name": "恢复勾选",
+        "before": 79.6,
+        "after": 40.4,
+        "mem0": 25.49,
+        "mem1": 23.32
+      }
+    ],
+    "pairs": 6,
+    "raw": 8169,
+    "excludedRestricted": 84
+  },
+  "release": {
+    "unit": 243,
+    "browser": 69,
+    "searchLimit": 10,
+    "searchCount": 257,
+    "searchBatches": 26,
+    "netSources": 172,
+    "categories": {
+      "科研": 57,
+      "实习": 20,
+      "竞赛": 16,
+      "升学": 19,
+      "交流": 13,
+      "学习": 19,
+      "文献": 20,
+      "政策": 8
+    },
+    "sourceCountBasis": "普通入口 150 条与聚合目录 25 条按网址合并，共 172 个唯一地址。"
+  },
+  "task": {
+    "case": "一次课程项目研究，含虚构学生背景，隔离试用版",
+    "ms": [
+      [
+        "首次答复",
+        16549
+      ],
+      [
+        "补充约束",
+        22052
+      ],
+      [
+        "两轮调研及简报",
+        73904
+      ],
+      [
+        "调整方案",
+        14931
+      ],
+      [
+        "提炼工作流",
+        18192
+      ]
+    ],
+    "documents": 4,
+    "anchors": 27,
+    "references": 44,
+    "rounds": 2
+  },
+  "examples": {
+    "course": {
+      "sites": 4,
+      "metadata": 2,
+      "links": 19
+    },
+    "Zotero": {
+      "docs": 4,
+      "hosts": 1
+    },
+    "table": {
+      "grounded": 9,
+      "unknown": 1
+    },
+    "recovery": {
+      "docs": 4,
+      "retryMs": 85173
+    }
+  },
+  "semantics": {
+    "regression": {
+      "cases": 19,
+      "tests": 31,
+      "initial": [
+        29,
+        29
+      ],
+      "updated": 31
+    },
+    "independent": {
+      "cases": 6,
+      "domains": [
+        "奖学金",
+        "交流",
+        "研究生申请",
+        "租房",
+        "商品",
+        "本地服务"
+      ],
+      "checks": 18,
+      "passed": 18
+    },
+    "scope": "2026-12-18 模型实测，合成样本。独立样本首次使用与后续回归分开。"
+  },
+  "evidenceCheck": {
+    "input": "西湖大学公开岗位表",
+    "rows": 55,
+    "anchors": 358,
+    "scope": "原文锚点位于规范化文本中"
+  }
+}

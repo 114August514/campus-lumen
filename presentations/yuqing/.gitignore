@@ -1,0 +1,12 @@
+# Local media, identity overrides and generated material
+/public/*.mp4
+/public/*.webm
+/public/campus-lumen-mark.svg
+/data/*.local.json
+/.portable/
+/.slidev/
+/qa/
+/Campus-Lumen*.html
+/Campus-Lumen*.pdf
+/*.pptx
+/*.zip
