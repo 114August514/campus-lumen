@@ -5,11 +5,11 @@ export const COMPARISON_TEXT_LIMIT = 16000;
 export const SOURCE_BATCH_LIMIT = 4;
 
 // The local readers return up to four excerpts per document for small batches.
-export const localExcerptLimit = (count:number) => count <= 2 ? 4 : 3;
+export const localExcerptLimit = (count: number) => (count <= 2 ? 4 : 3);
 export const MAX_LOCAL_PASSAGES = SOURCE_BATCH_LIMIT * localExcerptLimit(SOURCE_BATCH_LIMIT);
 
 // Imports fill vacant slots only. Never displace a selection made before or during a refresh.
-export function addToSelection(current:string[], additions:string[]) {
+export function addToSelection(current: string[], additions: string[]) {
   const selected = new Set(current);
   for (const id of additions) {
     if (selected.size >= SOURCE_BATCH_LIMIT) break;

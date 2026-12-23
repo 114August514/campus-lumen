@@ -10,16 +10,18 @@ const response: SearchProviderResponse = {
   costUsd: 0,
   warnings: [],
   notices: [],
-  results: [{
-    rank: 1,
-    providerResultId: "result-1",
-    url: "https://example.org/opportunity",
-    title: "Example opportunity",
-    publishedAt: null,
-    author: null,
-    providerScore: 0.5,
-    highlights: ["A source snippet, not verified evidence."],
-  }],
+  results: [
+    {
+      rank: 1,
+      providerResultId: "result-1",
+      url: "https://example.org/opportunity",
+      title: "Example opportunity",
+      publishedAt: null,
+      author: null,
+      providerScore: 0.5,
+      highlights: ["A source snippet, not verified evidence."],
+    },
+  ],
 };
 
 describe("Hono API boundary", () => {
@@ -27,25 +29,41 @@ describe("Hono API boundary", () => {
     const app = createApp();
     const result = await app.request("/api/health");
     expect(result.status).toBe(200);
-    expect(await result.json()).toEqual({ status: "ok", searchProvider: null, searchPlannerConfigured: false, contentProvider: null, modelConfigured: false, sourceStoreConfigured: false });
+    expect(await result.json()).toEqual({
+      status: "ok",
+      searchProvider: null,
+      searchPlannerConfigured: false,
+      contentProvider: null,
+      modelConfigured: false,
+      sourceStoreConfigured: false,
+    });
   });
 
   test("health reports whether optional query planning is enabled", async () => {
-    const app = createApp({ searchPlanner: async () => ({
-      strategy:"direct",queries:[{query:"research",purpose:"original"}],warnings:[],
-    }) });
+    const app = createApp({
+      searchPlanner: async () => ({
+        strategy: "direct",
+        queries: [{ query: "research", purpose: "original" }],
+        warnings: [],
+      }),
+    });
     const result = await app.request("/api/health");
-    expect((await result.json() as {searchPlannerConfigured:boolean}).searchPlannerConfigured).toBe(true);
+    expect(
+      ((await result.json()) as { searchPlannerConfigured: boolean }).searchPlannerConfigured,
+    ).toBe(true);
   });
 
   test("rejects malformed JSON and invalid search requests", async () => {
     const app = createApp();
     const malformed = await app.request("/api/search", {
-      method: "POST", headers: { "content-type": "application/json" }, body: "{",
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{",
     });
     expect(malformed.status).toBe(400);
     const invalid = await app.request("/api/search", {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST",
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({ query: " " }),
     });
     expect(invalid.status).toBe(400);
@@ -54,7 +72,8 @@ describe("Hono API boundary", () => {
   test("returns an explicit not-configured response rather than fake results", async () => {
     const app = createApp();
     const result = await app.request("/api/search", {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST",
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({ query: "USTC undergraduate research" }),
     });
     expect(result.status).toBe(503);
@@ -65,7 +84,10 @@ describe("Hono API boundary", () => {
     let received: SearchRequest | undefined;
     const provider: SearchProvider = {
       name: "fake",
-      search: async (request) => { received = request; return response; },
+      search: async (request) => {
+        received = request;
+        return response;
+      },
     };
     const app = createApp({ searchProvider: provider });
     const controller = new AbortController();
@@ -90,11 +112,14 @@ describe("Hono API boundary", () => {
   test("sanitizes upstream provider failures", async () => {
     const provider: SearchProvider = {
       name: "fake",
-      search: async () => { throw new Error("secret api key or upstream response"); },
+      search: async () => {
+        throw new Error("secret api key or upstream response");
+      },
     };
     const app = createApp({ searchProvider: provider });
     const result = await app.request("/api/search", {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST",
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({ query: "USTC undergraduate research" }),
     });
     expect(result.status).toBe(502);

@@ -1,4 +1,4 @@
-import {inTrial} from "./session";
+import { inTrial } from "./session";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { CssBaseline, ThemeProvider } from "@mui/material";
@@ -15,7 +15,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>,
 );
 
-if(inTrial){
-  window.addEventListener("storage",e=>{if(e.key==="lumen-logout")location.replace("/")});
-  window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
+if (inTrial) {
+  window.addEventListener("storage", (e) => {
+    if (e.key === "lumen-logout") location.replace("/");
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) location.reload();
+  });
 }

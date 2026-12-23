@@ -3,25 +3,46 @@ import { Requirement } from "../domain";
 import { createSourceVersionFromText, type Capture, type PublicSource } from "../acquisition";
 import type { ContentProvider } from "../search/content-types";
 import type { SourceStore } from "./source-store";
-import { analyzeStoredCapture, type SourceAnalyzer, type SourceAnalysisResponse } from "./source-analysis";
+import {
+  analyzeStoredCapture,
+  type SourceAnalyzer,
+  type SourceAnalysisResponse,
+} from "./source-analysis";
 
-const httpsUrl = z.string().url().refine(value => {
-  const url = new URL(value);
-  return url.protocol === "https:" && !url.username && !url.password && !url.port;
-}, "Only public HTTPS URLs without credentials or custom ports are supported");
+const httpsUrl = z
+  .string()
+  .url()
+  .refine((value) => {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password && !url.port;
+  }, "Only public HTTPS URLs without credentials or custom ports are supported");
 
-export const SourceAnalysisBatchRequestSchema = z.object({
-  sources: z.array(z.object({
-    url: httpsUrl,
-    title: z.string().trim().min(1).max(200),
-    kind: z.string().trim().min(1).max(64).default("unknown"),
-  }).strict()).min(1).max(5),
-  maxCharacters: z.number().int().min(1000).max(24_000).default(16_000),
-  confirmedRequirements: z.array(Requirement.refine(r => r.origin === "user")).max(12).default([]),
-}).strict().superRefine((value, ctx) => {
-  const urls = value.sources.map(source => canonicalUrl(source.url));
-  if (new Set(urls).size !== urls.length) ctx.addIssue({code:"custom",message:"Duplicate source URL"});
-});
+export const SourceAnalysisBatchRequestSchema = z
+  .object({
+    sources: z
+      .array(
+        z
+          .object({
+            url: httpsUrl,
+            title: z.string().trim().min(1).max(200),
+            kind: z.string().trim().min(1).max(64).default("unknown"),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(5),
+    maxCharacters: z.number().int().min(1000).max(24_000).default(16_000),
+    confirmedRequirements: z
+      .array(Requirement.refine((r) => r.origin === "user"))
+      .max(12)
+      .default([]),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const urls = value.sources.map((source) => canonicalUrl(source.url));
+    if (new Set(urls).size !== urls.length)
+      ctx.addIssue({ code: "custom", message: "Duplicate source URL" });
+  });
 
 function canonicalUrl(value: string): string {
   const url = new URL(value);
@@ -32,7 +53,13 @@ function canonicalUrl(value: string): string {
 export type SourceAnalysisBatchItem = {
   url: string;
   title: string;
-  status: "done" | "not-returned" | "retrieval-failed" | "persistence-failed" | "extraction-failed" | "cancelled";
+  status:
+    | "done"
+    | "not-returned"
+    | "retrieval-failed"
+    | "persistence-failed"
+    | "extraction-failed"
+    | "cancelled";
   source?: SourceAnalysisResponse["source"];
   extraction?: SourceAnalysisResponse["extraction"];
 };
@@ -55,80 +82,139 @@ export async function analyzeSelectedSources(input: {
   signal?: AbortSignal;
 }): Promise<SourceAnalysisBatchResponse> {
   const request = SourceAnalysisBatchRequestSchema.parse(input.request);
-  const urls = request.sources.map(source => source.url);
+  const urls = request.sources.map((source) => source.url);
   let retrieved;
   try {
     retrieved = await input.contentProvider.getContents({
-      urls, maxCharacters: request.maxCharacters,
-      ...(input.signal ? {signal:input.signal} : {}),
+      urls,
+      maxCharacters: request.maxCharacters,
+      ...(input.signal ? { signal: input.signal } : {}),
     });
   } catch {
     return {
-      provider: input.contentProvider.name, requestId: null, costUsd: null,
-      results: request.sources.map(source => ({url:source.url,title:source.title,status:"retrieval-failed"})),
+      provider: input.contentProvider.name,
+      requestId: null,
+      costUsd: null,
+      results: request.sources.map((source) => ({
+        url: source.url,
+        title: source.title,
+        status: "retrieval-failed",
+      })),
     };
   }
 
   const results: SourceAnalysisBatchItem[] = [];
-  const queue: Array<{index:number;capture:Capture;stored:boolean;reportedPublishedAt:string|null}> = [];
+  const queue: Array<{
+    index: number;
+    capture: Capture;
+    stored: boolean;
+    reportedPublishedAt: string | null;
+  }> = [];
   for (const requested of request.sources) {
-    const document = retrieved.documents.find(item => {
-      try { return canonicalUrl(item.url) === canonicalUrl(requested.url); }
-      catch { return false; }
+    const document = retrieved.documents.find((item) => {
+      try {
+        return canonicalUrl(item.url) === canonicalUrl(requested.url);
+      } catch {
+        return false;
+      }
     });
     if (!document?.text?.trim()) {
-      results.push({url:requested.url,title:requested.title,status:"not-returned"});
+      results.push({ url: requested.url, title: requested.title, status: "not-returned" });
       continue;
     }
     let capture: Capture;
     try {
       const source: PublicSource = {
-        url: document.url, title: document.title?.trim() || requested.title, kind: requested.kind,
+        url: document.url,
+        title: document.title?.trim() || requested.title,
+        kind: requested.kind,
       };
-      capture = createSourceVersionFromText(source, document.text, {captureMethod:"provider-extracted"});
+      capture = createSourceVersionFromText(source, document.text, {
+        captureMethod: "provider-extracted",
+      });
     } catch {
-      results.push({url:requested.url,title:requested.title,status:"retrieval-failed"});
+      results.push({ url: requested.url, title: requested.title, status: "retrieval-failed" });
       continue;
     }
-    let saved: {created:boolean};
-    try { saved = await input.sourceStore.save(capture); }
-    catch {
-      results.push({url:requested.url,title:requested.title,status:"persistence-failed"});
+    let saved: { created: boolean };
+    try {
+      saved = await input.sourceStore.save(capture);
+    } catch {
+      results.push({ url: requested.url, title: requested.title, status: "persistence-failed" });
       continue;
     }
-    const index = results.push({
-      url:requested.url,title:capture.source.title,status:"cancelled",
-      source:{
-        sourceVersionId:capture.version.id,sourceId:capture.version.sourceId,title:capture.source.title,
-        url:capture.source.url,contentCharacters:capture.version.content.length,
-        acquiredAt:capture.version.acquiredAt,reportedPublishedAt:document.reportedPublishedAt,
-        captureMethod:"provider-extracted",stored:saved.created,
-      },
-    })-1;
-    queue.push({index,capture,stored:saved.created,reportedPublishedAt:document.reportedPublishedAt});
+    const index =
+      results.push({
+        url: requested.url,
+        title: capture.source.title,
+        status: "cancelled",
+        source: {
+          sourceVersionId: capture.version.id,
+          sourceId: capture.version.sourceId,
+          title: capture.source.title,
+          url: capture.source.url,
+          contentCharacters: capture.version.content.length,
+          acquiredAt: capture.version.acquiredAt,
+          reportedPublishedAt: document.reportedPublishedAt,
+          captureMethod: "provider-extracted",
+          stored: saved.created,
+        },
+      }) - 1;
+    queue.push({
+      index,
+      capture,
+      stored: saved.created,
+      reportedPublishedAt: document.reportedPublishedAt,
+    });
   }
 
-  const analyzer=input.sourceAnalyzer;
-  if(!analyzer) {
+  const analyzer = input.sourceAnalyzer;
+  if (!analyzer) {
     // A research pass reads the snapshots together after retrieval.
-    for(const {index} of queue) results[index]={...results[index]!,status:"done"};
-    return {provider:retrieved.provider,requestId:retrieved.requestId,costUsd:retrieved.costUsd,results};
+    for (const { index } of queue) results[index] = { ...results[index]!, status: "done" };
+    return {
+      provider: retrieved.provider,
+      requestId: retrieved.requestId,
+      costUsd: retrieved.costUsd,
+      results,
+    };
   }
   let next = 0;
   async function worker() {
     while (next < queue.length) {
       const item = queue[next++]!;
-      if (input.signal?.aborted) { results[item.index] = {...results[item.index]!,status:"cancelled"}; continue; }
+      if (input.signal?.aborted) {
+        results[item.index] = { ...results[item.index]!, status: "cancelled" };
+        continue;
+      }
       try {
-        const analyzed = await analyzeStoredCapture(item.capture,analyzer!,input.signal,item.stored,item.reportedPublishedAt,request.confirmedRequirements);
-        results[item.index] = {...results[item.index]!,status:"done",source:analyzed.source,extraction:analyzed.extraction};
+        const analyzed = await analyzeStoredCapture(
+          item.capture,
+          analyzer!,
+          input.signal,
+          item.stored,
+          item.reportedPublishedAt,
+          request.confirmedRequirements,
+        );
+        results[item.index] = {
+          ...results[item.index]!,
+          status: "done",
+          source: analyzed.source,
+          extraction: analyzed.extraction,
+        };
       } catch {
-        results[item.index] = {...results[item.index]!,status:input.signal?.aborted ? "cancelled" : "extraction-failed"};
+        results[item.index] = {
+          ...results[item.index]!,
+          status: input.signal?.aborted ? "cancelled" : "extraction-failed",
+        };
       }
     }
   }
-  await Promise.all(Array.from({length:Math.min(2,queue.length)},()=>worker()));
+  await Promise.all(Array.from({ length: Math.min(2, queue.length) }, () => worker()));
   return {
-    provider:retrieved.provider,requestId:retrieved.requestId,costUsd:retrieved.costUsd,results,
+    provider: retrieved.provider,
+    requestId: retrieved.requestId,
+    costUsd: retrieved.costUsd,
+    results,
   };
 }

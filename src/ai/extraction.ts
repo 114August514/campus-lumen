@@ -2,7 +2,15 @@ import { modelTaskSignal } from "./task-signal";
 import { createHash } from "node:crypto";
 import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
-import { Evidence, Requirement, SourceVersion, verifiesEvidence, type Evidence as EvidenceValue, type Requirement as RequirementValue, type SourceVersion as SourceVersionValue } from "../domain";
+import {
+  Evidence,
+  Requirement,
+  SourceVersion,
+  verifiesEvidence,
+  type Evidence as EvidenceValue,
+  type Requirement as RequirementValue,
+  type SourceVersion as SourceVersionValue,
+} from "../domain";
 
 export const ClaimDraftSchema = z.object({
   statement: z.string().trim().min(1).max(500),
@@ -60,7 +68,7 @@ export function groundClaimDrafts(
 ): ClaimProposal[] {
   const version = SourceVersion.parse(source);
   return drafts.map((draft, index) => {
-    const evidence = findOccurrences(version.content, draft.quote).map(start =>
+    const evidence = findOccurrences(version.content, draft.quote).map((start) =>
       Evidence.parse({
         sourceVersionId: version.id,
         start,
@@ -95,7 +103,7 @@ export async function extractClaimProposals(input: {
     output: Output.json(),
     maxRetries: 0,
     maxOutputTokens: input.confirmedRequirements?.length ? 4096 : 2048,
-    abortSignal:modelTaskSignal(input.signal),
+    abortSignal: modelTaskSignal(input.signal),
     system: [
       "Extract atomic facts from one supplied source. Use only the source text. Return up to 10 facts by default, or up to 20 when confirmed requirements are supplied.",
       "Return only a JSON object with a single key named claims, whose value is an array.",
@@ -113,22 +121,30 @@ export async function extractClaimProposals(input: {
       task: "Extract candidate facts from this source.",
       sourceUrl: source.origin,
       sourceVersion: source.id,
-      confirmedRequirements: (input.confirmedRequirements ?? []).filter(r=>r.importance!=="unresolved").map(r=>({importance:r.importance,description:r.description})),
+      confirmedRequirements: (input.confirmedRequirements ?? [])
+        .filter((r) => r.importance !== "unresolved")
+        .map((r) => ({ importance: r.importance, description: r.description })),
       sourceText: content,
     }),
   });
   const parsed = ClaimDraftsSchema.safeParse(result.output);
   if (!parsed.success) {
-    throw new Error("Model returned invalid claim proposal JSON: " +
-      parsed.error.issues.slice(0, 5).map(issue => issue.path.join(".") + " " + issue.message).join("; "));
+    throw new Error(
+      "Model returned invalid claim proposal JSON: " +
+        parsed.error.issues
+          .slice(0, 5)
+          .map((issue) => issue.path.join(".") + " " + issue.message)
+          .join("; "),
+    );
   }
   const drafts = parsed.data.claims;
-  const uniqueDrafts = [...new Map(drafts.map(d => [d.quote + "\0" + d.statement, d])).values()];
+  const uniqueDrafts = [...new Map(drafts.map((d) => [d.quote + "\0" + d.statement, d])).values()];
   const proposals = groundClaimDrafts(input.subjectId, source, uniqueDrafts);
   // Check the final contract again at the boundary; this proves offsets only, not entailment.
   for (const proposal of proposals) {
     for (const evidence of proposal.evidence) {
-      if (!verifiesEvidence(evidence, source)) throw new Error("Evidence grounding invariant failed");
+      if (!verifiesEvidence(evidence, source))
+        throw new Error("Evidence grounding invariant failed");
     }
   }
   return {

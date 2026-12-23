@@ -23,13 +23,18 @@ export class FileSourceStore implements SourceStore {
 
   async list(): Promise<Capture[]> {
     let names: string[];
-    try { names = await readdir(this.directory); }
-    catch (error) {
+    try {
+      names = await readdir(this.directory);
+    } catch (error) {
       if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
       throw error;
     }
-    const captures = await Promise.all(names.filter(name => /^[a-f0-9]{64}\.json$/u.test(name))
-      .sort().map(name => this.get(name.slice(0, -5))));
+    const captures = await Promise.all(
+      names
+        .filter((name) => /^[a-f0-9]{64}\.json$/u.test(name))
+        .sort()
+        .map((name) => this.get(name.slice(0, -5))),
+    );
     return captures.filter((capture): capture is Capture => capture !== null);
   }
 
@@ -39,7 +44,11 @@ export class FileSourceStore implements SourceStore {
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     const temporary = path + "." + randomUUID() + ".tmp";
     try {
-      await writeFile(temporary, JSON.stringify(capture), { encoding: "utf8", flag: "wx", mode: 0o600 });
+      await writeFile(temporary, JSON.stringify(capture), {
+        encoding: "utf8",
+        flag: "wx",
+        mode: 0o600,
+      });
       await link(temporary, path);
       return { created: true };
     } catch (error) {
@@ -58,7 +67,8 @@ export class FileSourceStore implements SourceStore {
     const path = this.filePath(versionId);
     try {
       const capture = JSON.parse(await readFile(path, "utf8")) as Capture;
-      if (!verifiesCapture(capture) || capture.version.id !== versionId) throw new Error("Stored source snapshot failed integrity check");
+      if (!verifiesCapture(capture) || capture.version.id !== versionId)
+        throw new Error("Stored source snapshot failed integrity check");
       return capture;
     } catch (error) {
       if (error instanceof Error && "code" in error && error.code === "ENOENT") return null;

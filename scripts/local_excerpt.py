@@ -3,6 +3,7 @@
 No custom tokenizers, custom stopword lists, or hand-tuned scoring rules.
 Every returned excerpt is strictly verified via ustc_know.knowledge.evidence.check_evidence.
 """
+
 from __future__ import annotations
 
 import re
@@ -10,19 +11,18 @@ import sqlite3
 from contextlib import closing
 from dataclasses import replace
 
-from ustc_know.knowledge.answer import STOP, answer as native_answer, candidate_windows
+from ustc_know.knowledge.answer import STOP, candidate_windows
+from ustc_know.knowledge.answer import answer as native_answer
 from ustc_know.knowledge.evidence import Evidence, check_evidence, clean, paragraphs
 from ustc_know.knowledge.extract import extract as extract_knowledge
 from ustc_know.retrieval.analyzer import fts_token, normalize, terms
 
-_EXT_SUFFIX = re.compile(r"\.(?:pdf|docx?|xlsx?|pptx?|html?|txt|csv|md)$", re.I)
+_EXT_SUFFIX = re.compile(r"\.(?:pdf|docx?|xlsx?|pptx?|html?|txt|csv|md)$", re.IGNORECASE)
 
 
 def _query_terms(question: str) -> list[str]:
     """Reuse USTC-Know's analyzer terms() and native STOP set."""
-    return list(dict.fromkeys(
-        t for t in terms(question) if len(t) >= 2 and t not in STOP
-    ))
+    return list(dict.fromkeys(t for t in terms(question) if len(t) >= 2 and t not in STOP))
 
 
 def _fts_phrase(token: str) -> str:
@@ -40,10 +40,14 @@ def _context_windows(record):
             continue
         if block:
             # A wrapped line, a skipped heading or a new long paragraph starts a new block.
-            gap = body[block.end:line.start]
-            if (line.start >= block.end and not gap.strip() and len(block.quote) < 180
-                    and line.end - block.start <= 400):
-                block = replace(block, end=line.end, quote=body[block.start:line.end])
+            gap = body[block.end : line.start]
+            if (
+                line.start >= block.end
+                and not gap.strip()
+                and len(block.quote) < 180
+                and line.end - block.start <= 400
+            ):
+                block = replace(block, end=line.end, quote=body[block.start : line.end])
                 continue
             yield block
         block = line
@@ -58,11 +62,15 @@ def _verified(record, spans):
         offset = e.start
         for i, line in enumerate(lines):
             text = line.rstrip("\r\n")
-            if text and not check_evidence(record, Evidence(e.document_id, e.body_sha256,
-                    e.paragraph+i, offset, offset+len(text), text)):
+            if text and not check_evidence(
+                record,
+                Evidence(
+                    e.document_id, e.body_sha256, e.paragraph + i, offset, offset + len(text), text
+                ),
+            ):
                 raise ValueError("invalid citation")
             offset += len(line)
-        if record["body"][e.start:e.end] != e.quote:
+        if record["body"][e.start : e.end] != e.quote:
             raise ValueError("invalid block")
     return [e.__dict__ for e in spans]
 
@@ -123,8 +131,11 @@ def extract_excerpts(record: dict, question: str, *, knowledge=None, max_items: 
     if native.get("evidence"):
         # Even a strict match may be just a heading in a flattened table.
         anchors = native["evidence"]
-        spans = [e for e in _context_windows(record)
-                 if any(e.start <= a["start"] and a["end"] <= e.end for a in anchors)]
+        spans = [
+            e
+            for e in _context_windows(record)
+            if any(e.start <= a["start"] and a["end"] <= e.end for a in anchors)
+        ]
         cov = native.get("coverage")
         return {
             "evidence": _verified(record, spans[:max_items]) or anchors[:max_items],
@@ -142,19 +153,25 @@ def extract_excerpts(record: dict, question: str, *, knowledge=None, max_items: 
     }
 
 
-def fts_fallback_ids(engine, query: str, limit: int, allowed_ids: frozenset[str] | None = None) -> tuple[int, list[str]]:
+def fts_fallback_ids(
+    engine, query: str, limit: int, allowed_ids: frozenset[str] | None = None
+) -> tuple[int, list[str]]:
     """Query the existing USTC-Know SQLite FTS5 index with OR BM25 strictly over allowed_ids."""
     raw_terms = _query_terms(query)
     if not raw_terms:
         return 0, []
     expr = " OR ".join(_fts_phrase(t) for t in raw_terms[:48])
-    with closing(sqlite3.connect(engine.path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
+    with closing(
+        sqlite3.connect(engine.path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+    ) as conn:
         rows = conn.execute(
             "SELECT d.id FROM lex JOIN docs d ON lex.rowid=d.rowid "
             "WHERE d.excluded=0 AND lex MATCH ? ORDER BY bm25(lex, 5.0, 1.0), d.id",
             (expr,),
         ).fetchall()
-    authorized = [r[0] for r in rows] if allowed_ids is None else [r[0] for r in rows if r[0] in allowed_ids]
+    authorized = (
+        [r[0] for r in rows] if allowed_ids is None else [r[0] for r in rows if r[0] in allowed_ids]
+    )
     return len(authorized), authorized[:limit]
 
 

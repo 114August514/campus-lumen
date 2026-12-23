@@ -5,46 +5,79 @@ import type { SourceAnalyzer } from "../src/server/source-analysis";
 import type { SourceStore } from "../src/server/source-store";
 
 const url = "https://env.ustc.edu.cn/notice";
-const content = "Official notice. Undergraduate students may apply. Applications close on 30 June. Please submit the required form through the official portal.";
+const content =
+  "Official notice. Undergraduate students may apply. Applications close on 30 June. Please submit the required form through the official portal.";
 
-function deps(overrides: {
-  contentProvider?: Partial<ContentProvider> | null;
-  sourceStore?: Partial<SourceStore> | null;
-  sourceAnalyzer?: SourceAnalyzer | null;
-} = {}) {
-  const contentProvider: ContentProvider | undefined = overrides.contentProvider === null ? undefined : {
-    name: "exa",
-    getContents: async () => ({
-      provider: "exa", requestId: "contents-1", costUsd: 0.01,
-      documents: [{
-        providerResultId: "doc-1", url, title: "Official USTC notice",
-        reportedPublishedAt: "2026-12-01", author: "USTC",
-        text: content, characterCount: content.length,
-      }],
-      unreturnedUrls: [],
-    }),
-    ...overrides.contentProvider,
-  };
-  const sourceStore: SourceStore | undefined = overrides.sourceStore === null ? undefined : {
-    save: async () => ({ created: true }),
-    get: async () => null,
-    ...overrides.sourceStore,
-  };
-  const sourceAnalyzer: SourceAnalyzer | undefined = overrides.sourceAnalyzer === null ? undefined : overrides.sourceAnalyzer ?? (async (source, subjectId) => ({
-    sourceVersionId: source.id, textCoverage: "full",
-    sourceCharacters: source.content.length, processedCharacters: source.content.length,
-    proposals: [{
-      id: "proposal-1", subjectId, statement: "Undergraduate students may apply.",
-      quote: "Undergraduate students may apply.", categoryHint: "eligibility",
-      temporalHint: null,
-      evidence: [{
-        sourceVersionId: source.id, start: source.content.indexOf("Undergraduate students may apply."),
-        end: source.content.indexOf("Undergraduate students may apply.") + "Undergraduate students may apply.".length,
-        quote: "Undergraduate students may apply.",
-      }],
-      grounding: "quote-attached",
-    }],
-  }));
+function deps(
+  overrides: {
+    contentProvider?: Partial<ContentProvider> | null;
+    sourceStore?: Partial<SourceStore> | null;
+    sourceAnalyzer?: SourceAnalyzer | null;
+  } = {},
+) {
+  const contentProvider: ContentProvider | undefined =
+    overrides.contentProvider === null
+      ? undefined
+      : {
+          name: "exa",
+          getContents: async () => ({
+            provider: "exa",
+            requestId: "contents-1",
+            costUsd: 0.01,
+            documents: [
+              {
+                providerResultId: "doc-1",
+                url,
+                title: "Official USTC notice",
+                reportedPublishedAt: "2026-12-01",
+                author: "USTC",
+                text: content,
+                characterCount: content.length,
+              },
+            ],
+            unreturnedUrls: [],
+          }),
+          ...overrides.contentProvider,
+        };
+  const sourceStore: SourceStore | undefined =
+    overrides.sourceStore === null
+      ? undefined
+      : {
+          save: async () => ({ created: true }),
+          get: async () => null,
+          ...overrides.sourceStore,
+        };
+  const sourceAnalyzer: SourceAnalyzer | undefined =
+    overrides.sourceAnalyzer === null
+      ? undefined
+      : (overrides.sourceAnalyzer ??
+        (async (source, subjectId) => ({
+          sourceVersionId: source.id,
+          textCoverage: "full",
+          sourceCharacters: source.content.length,
+          processedCharacters: source.content.length,
+          proposals: [
+            {
+              id: "proposal-1",
+              subjectId,
+              statement: "Undergraduate students may apply.",
+              quote: "Undergraduate students may apply.",
+              categoryHint: "eligibility",
+              temporalHint: null,
+              evidence: [
+                {
+                  sourceVersionId: source.id,
+                  start: source.content.indexOf("Undergraduate students may apply."),
+                  end:
+                    source.content.indexOf("Undergraduate students may apply.") +
+                    "Undergraduate students may apply.".length,
+                  quote: "Undergraduate students may apply.",
+                },
+              ],
+              grounding: "quote-attached",
+            },
+          ],
+        })));
   return {
     ...(contentProvider ? { contentProvider } : {}),
     ...(sourceStore ? { sourceStore } : {}),
@@ -68,14 +101,24 @@ describe("Hono selected-source analysis route", () => {
 
   test("retrieves, snapshots and extracts claims for a selected source", async () => {
     let saved = false;
-    const app = createApp(deps({
-      sourceStore: { save: async () => { saved = true; return { created: true }; } },
-    }));
+    const app = createApp(
+      deps({
+        sourceStore: {
+          save: async () => {
+            saved = true;
+            return { created: true };
+          },
+        },
+      }),
+    );
     const response = await app.request("/api/sources/analyze", request);
     expect(response.status).toBe(200);
-    const body = await response.json() as {
+    const body = (await response.json()) as {
       source: { sourceVersionId: string; title: string; captureMethod: string; stored: boolean };
-      extraction: { sourceVersionId: string; proposals: Array<{ grounding: string; evidence: unknown[] }> };
+      extraction: {
+        sourceVersionId: string;
+        proposals: Array<{ grounding: string; evidence: unknown[] }>;
+      };
     };
     expect(saved).toBe(true);
     expect(body.source.title).toBe("Official USTC notice");
@@ -94,22 +137,44 @@ describe("Hono selected-source analysis route", () => {
   });
 
   test("returns 422 when the selected source has no retrievable text", async () => {
-    const app = createApp(deps({
-      contentProvider: { getContents: async () => ({
-        provider: "exa", requestId: "empty", costUsd: null, documents: [], unreturnedUrls: [url],
-      }) },
-    }));
+    const app = createApp(
+      deps({
+        contentProvider: {
+          getContents: async () => ({
+            provider: "exa",
+            requestId: "empty",
+            costUsd: null,
+            documents: [],
+            unreturnedUrls: [url],
+          }),
+        },
+      }),
+    );
     const response = await app.request("/api/sources/analyze", request);
     expect(response.status).toBe(422);
   });
 
   test("reports persistence and extraction failures without leaking details", async () => {
-    const storeApp = createApp(deps({ sourceStore: { save: async () => { throw new Error("private filesystem path"); } } }));
+    const storeApp = createApp(
+      deps({
+        sourceStore: {
+          save: async () => {
+            throw new Error("private filesystem path");
+          },
+        },
+      }),
+    );
     const storeResponse = await storeApp.request("/api/sources/analyze", request);
     expect(storeResponse.status).toBe(500);
     expect(await storeResponse.text()).not.toContain("private filesystem path");
 
-    const modelApp = createApp(deps({ sourceAnalyzer: async () => { throw new Error("secret model key"); } }));
+    const modelApp = createApp(
+      deps({
+        sourceAnalyzer: async () => {
+          throw new Error("secret model key");
+        },
+      }),
+    );
     const modelResponse = await modelApp.request("/api/sources/analyze", request);
     expect(modelResponse.status).toBe(502);
     expect(await modelResponse.text()).not.toContain("secret model key");

@@ -42,13 +42,40 @@ export function SelectableDocumentRow({
   return (
     <Stack
       direction="row"
-      className={checked ? "selectable-row document-row is-selected" : "selectable-row document-row"}
+      className={
+        checked ? "selectable-row document-row is-selected" : "selectable-row document-row"
+      }
     >
-      <Box component={onPreview?"div":"label"} className="selectable-row-main" sx={{display:"flex"}}>
-        <Checkbox checked={checked} onChange={onToggle} disabled={disabled} slotProps={{input:{"aria-label":title}}}/>
+      <Box
+        component={onPreview ? "div" : "label"}
+        className="selectable-row-main"
+        sx={{ display: "flex" }}
+      >
+        <Checkbox
+          checked={checked}
+          onChange={onToggle}
+          disabled={disabled}
+          slotProps={{ input: { "aria-label": title } }}
+        />
         <Box className="selectable-row-text">
-          <Typography component="span" variant="body2" className="clamp-two selectable-row-title" title={title}>
-            {onPreview?<button type="button" className="document-preview" disabled={previewDisabled} onClick={onPreview}>{title}</button>:title}
+          <Typography
+            component="span"
+            variant="body2"
+            className="clamp-two selectable-row-title"
+            title={title}
+          >
+            {onPreview ? (
+              <button
+                type="button"
+                className="document-preview"
+                disabled={previewDisabled}
+                onClick={onPreview}
+              >
+                {title}
+              </button>
+            ) : (
+              title
+            )}
           </Typography>
           {(meta || date) && (
             <span className="row-hint">

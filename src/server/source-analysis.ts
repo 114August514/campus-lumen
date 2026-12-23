@@ -1,26 +1,44 @@
 import { z } from "zod";
 import { Requirement, type Requirement as RequirementValue } from "../domain";
-import { createSourceVersionFromText, type PublicSource, type Capture, verifiesCapture } from "../acquisition";
+import {
+  createSourceVersionFromText,
+  type PublicSource,
+  type Capture,
+  verifiesCapture,
+} from "../acquisition";
 import { verifiesEvidence, type SourceVersion } from "../domain";
 import type { ExtractionResult } from "../ai/extraction";
 import type { ContentProvider } from "../search/content-types";
 import type { SourceStore } from "./source-store";
 
-const httpsUrl = z.string().url().refine(value => {
-  const url = new URL(value);
-  return url.protocol === "https:" && !url.username && !url.password;
-}, "Only HTTPS source URLs are supported");
+const httpsUrl = z
+  .string()
+  .url()
+  .refine((value) => {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  }, "Only HTTPS source URLs are supported");
 
-export const SourceAnalyzeRequestSchema = z.object({
-  url: httpsUrl,
-  title: z.string().trim().min(1).max(200),
-  kind: z.string().trim().min(1).max(64).default("unknown"),
-  confirmedRequirements: z.array(Requirement.refine(r => r.origin === "user")).max(12).default([]),
-}).strict();
+export const SourceAnalyzeRequestSchema = z
+  .object({
+    url: httpsUrl,
+    title: z.string().trim().min(1).max(200),
+    kind: z.string().trim().min(1).max(64).default("unknown"),
+    confirmedRequirements: z
+      .array(Requirement.refine((r) => r.origin === "user"))
+      .max(12)
+      .default([]),
+  })
+  .strict();
 
-export const SourceAnalysisOptionsSchema = z.object({
-  confirmedRequirements: z.array(Requirement.refine(r => r.origin === "user")).max(12).default([]),
-}).strict();
+export const SourceAnalysisOptionsSchema = z
+  .object({
+    confirmedRequirements: z
+      .array(Requirement.refine((r) => r.origin === "user"))
+      .max(12)
+      .default([]),
+  })
+  .strict();
 
 export type SourceAnalyzeRequest = z.input<typeof SourceAnalyzeRequestSchema>;
 export type SourceAnalyzer = (
@@ -68,12 +86,14 @@ export async function analyzeSelectedSource(input: {
   }
   const requested = new URL(request.url);
   requested.hash = "";
-  const document = content.documents.find(item => {
+  const document = content.documents.find((item) => {
     try {
       const returned = new URL(item.url);
       returned.hash = "";
       return returned.href === requested.href;
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   });
   if (!document?.text) {
     throw new SourceTextUnavailableError("Selected source text was not returned");
@@ -92,13 +112,23 @@ export async function analyzeSelectedSource(input: {
     throw new SourceSnapshotPersistenceError("Source snapshot could not be stored");
   }
 
-  return analyzeStoredCapture(capture, input.sourceAnalyzer, input.signal, stored.created, document.reportedPublishedAt, request.confirmedRequirements);
+  return analyzeStoredCapture(
+    capture,
+    input.sourceAnalyzer,
+    input.signal,
+    stored.created,
+    document.reportedPublishedAt,
+    request.confirmedRequirements,
+  );
 }
 
 /** Only an integrity-checked public snapshot may be sent to the configured model. */
 export async function analyzeStoredCapture(
-  capture: Capture, analyzer: SourceAnalyzer, signal?: AbortSignal,
-  created = false, reportedPublishedAt: string | null = null,
+  capture: Capture,
+  analyzer: SourceAnalyzer,
+  signal?: AbortSignal,
+  created = false,
+  reportedPublishedAt: string | null = null,
   confirmedRequirements: RequirementValue[] = [],
 ): Promise<SourceAnalysisResponse> {
   if (!verifiesCapture(capture)) throw new SourceTextUnavailableError("Invalid source snapshot");
@@ -106,9 +136,14 @@ export async function analyzeStoredCapture(
   let extraction: ExtractionResult;
   try {
     extraction = await analyzer(capture.version, subjectId, signal, confirmedRequirements);
-    if (extraction.sourceVersionId !== capture.version.id ||
-        extraction.proposals.some(p => p.evidence.some(e => !verifiesEvidence(e, capture.version)) ||
-          (p.grounding === "quote-attached") !== (p.evidence.length > 0))) {
+    if (
+      extraction.sourceVersionId !== capture.version.id ||
+      extraction.proposals.some(
+        (p) =>
+          p.evidence.some((e) => !verifiesEvidence(e, capture.version)) ||
+          (p.grounding === "quote-attached") !== p.evidence.length > 0,
+      )
+    ) {
       throw new Error("Invalid evidence binding");
     }
   } catch {

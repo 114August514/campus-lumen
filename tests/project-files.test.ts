@@ -37,7 +37,12 @@ describe("localFileRoutes consent, fingerprint, and processing status", () => {
     const app = localFileRoutes(undefined, async () => {
       modelCalls++;
       return {
-        passages: [{ text: "提供免费宿舍。", citations: [{ document: "D1", quote: "提供免费宿舍", start: 11 }] }],
+        passages: [
+          {
+            text: "提供免费宿舍。",
+            citations: [{ document: "D1", quote: "提供免费宿舍", start: 11 }],
+          },
+        ],
         unanswered: [],
       };
     });

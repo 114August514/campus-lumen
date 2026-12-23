@@ -42,12 +42,18 @@ export function createSourceVersionFromText(
   const contentHash = digest(content);
   const sourceId = digest(origin);
   const version = SourceVersion.parse({
-    id: digest(sourceId + ":" + contentHash), sourceId, scope: { kind: "public" },
-    origin, acquiredAt: options.acquiredAt ?? new Date().toISOString(),
-    publishedAt: options.publishedAt ?? null, content,
+    id: digest(sourceId + ":" + contentHash),
+    sourceId,
+    scope: { kind: "public" },
+    origin,
+    acquiredAt: options.acquiredAt ?? new Date().toISOString(),
+    publishedAt: options.publishedAt ?? null,
+    content,
   });
   return {
-    source: { ...source, url: origin }, version, contentHash,
+    source: { ...source, url: origin },
+    version,
+    contentHash,
     captureMethod: options.captureMethod ?? "provider-extracted",
   };
 }
@@ -55,14 +61,20 @@ export function createSourceVersionFromText(
 /** Normalized text is the evidence coordinate space; not raw HTML offsets. */
 export function extractText(html: string): string {
   const $ = load(html);
-  $("script, style, noscript, template, svg, nav, footer, header, aside, [hidden], [aria-hidden='true']").remove();
+  $(
+    "script, style, noscript, template, svg, nav, footer, header, aside, [hidden], [aria-hidden='true']",
+  ).remove();
   const blocks: string[] = [];
   const selector = "h1,h2,h3,h4,h5,h6,p,li,td,th,blockquote";
   // Article text can be an untagged block with inline emphasis. Keep leaf
   // blocks in document order without copying their enclosing layout or menus.
   $(selector + ', main div, article div, [role="main"] div').each((_, el) => {
-    const block=$(el);
-    if(block.is("div") && (block.parents(selector).length || block.find("div,ul,ol,table,form,button").length))return;
+    const block = $(el);
+    if (
+      block.is("div") &&
+      (block.parents(selector).length || block.find("div,ul,ol,table,form,button").length)
+    )
+      return;
     if (block.find(selector).length) return;
     const value = clean($(el).text());
     if (value) blocks.push(value);
@@ -82,20 +94,32 @@ export async function capturePublicSource(
   fetchPage: FetchPage = (url, init) => fetch(url, init),
 ): Promise<Capture> {
   const url = new URL(source.url);
-  if (url.protocol !== "https:" || url.username || url.password || url.port ||
-      url.hash || !allowedUrls.has(url.href)) throw new Error("Source URL is not in the trusted HTTPS catalog");
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port ||
+    url.hash ||
+    !allowedUrls.has(url.href)
+  )
+    throw new Error("Source URL is not in the trusted HTTPS catalog");
   const response = await fetchPage(url.href, {
     redirect: "manual",
     signal: AbortSignal.timeout(20_000),
-    headers: { Accept: "text/html, text/plain", "User-Agent": "CampusLumen/0.0.1 (public source pilot)" },
+    headers: {
+      Accept: "text/html, text/plain",
+      "User-Agent": "CampusLumen/0.0.1 (public source pilot)",
+    },
   });
   if (!response.ok || response.redirected) {
     await response.body?.cancel();
     throw new Error("Source HTTP " + response.status);
   }
   const contentType = response.headers.get("content-type") ?? "";
-  if (!/^(text\/html|text\/plain)(?:;|$)/i.test(contentType) ||
-      (/charset=/i.test(contentType) && !/charset\s*=\s*["']?utf-8\b/i.test(contentType))) {
+  if (
+    !/^(text\/html|text\/plain)(?:;|$)/i.test(contentType) ||
+    (/charset=/i.test(contentType) && !/charset\s*=\s*["']?utf-8\b/i.test(contentType))
+  ) {
     await response.body?.cancel();
     throw new Error("Unsupported content type or encoding");
   }
@@ -106,7 +130,8 @@ export async function capturePublicSource(
   const reader = response.body?.getReader();
   if (!reader) throw new Error("No source body");
   const decoder = new TextDecoder("utf-8", { fatal: true });
-  let bytes = 0, raw = "";
+  let bytes = 0,
+    raw = "";
   try {
     while (true) {
       const chunk = await reader.read();
@@ -119,9 +144,12 @@ export async function capturePublicSource(
   } catch (error) {
     await reader.cancel().catch(() => {});
     throw error;
-  } finally { reader.releaseLock(); }
+  } finally {
+    reader.releaseLock();
+  }
   const content = contentType.toLowerCase().startsWith("text/html")
-    ? extractText(raw) : raw.split(/\r?\n/u).map(clean).filter(Boolean).join("\n");
+    ? extractText(raw)
+    : raw.split(/\r?\n/u).map(clean).filter(Boolean).join("\n");
   if (content.length < 80) throw new Error("Insufficient extractable text; may require a browser");
   return createSourceVersionFromText(source, content, { captureMethod: "direct-http" });
 }
@@ -135,9 +163,12 @@ export function verifiesCapture(capture: Capture): boolean {
   const version = parsed.data;
   const contentHash = digest(version.content);
   const sourceId = digest(version.origin);
-  return capture.source.url === version.origin &&
-    capture.contentHash === contentHash && version.sourceId === sourceId &&
-    version.id === digest(sourceId + ":" + contentHash);
+  return (
+    capture.source.url === version.origin &&
+    capture.contentHash === contentHash &&
+    version.sourceId === sourceId &&
+    version.id === digest(sourceId + ":" + contentHash)
+  );
 }
 
 export interface SearchHit {
@@ -149,7 +180,7 @@ export interface SearchHit {
 /** Literal evidence retrieval baseline only. No eligibility, entailment or ranking claims. */
 /** @deprecated Diagnostic-only lexical baseline; use a mature SearchProvider for product discovery. */
 export function findEvidence(captures: readonly Capture[], terms: readonly string[]): SearchHit[] {
-  const queries = [...new Set(terms.map(s => s.trim()).filter(Boolean))].slice(0, 20);
+  const queries = [...new Set(terms.map((s) => s.trim()).filter(Boolean))].slice(0, 20);
   const hits: SearchHit[] = [];
   for (const capture of captures) {
     const { version } = capture;
@@ -165,11 +196,17 @@ export function findEvidence(captures: readonly Capture[], terms: readonly strin
       const lineEnd = nextBreak === -1 ? version.content.length : nextBreak;
       const start = Math.max(lineStart, match.index - 65);
       const end = Math.min(lineEnd, match.index + match[0].length + 65);
-      if (!evidence.some(e => e.start === start && e.end === end)) {
-        evidence.push({ sourceVersionId: version.id, start, end, quote: version.content.slice(start, end) });
+      if (!evidence.some((e) => e.start === start && e.end === end)) {
+        evidence.push({
+          sourceVersionId: version.id,
+          start,
+          end,
+          quote: version.content.slice(start, end),
+        });
       }
     }
-    if (matchedTerms.length) hits.push({ source: capture.source, sourceVersionId: version.id, matchedTerms, evidence });
+    if (matchedTerms.length)
+      hits.push({ source: capture.source, sourceVersionId: version.id, matchedTerms, evidence });
   }
   return hits.sort((a, b) => b.matchedTerms.length - a.matchedTerms.length);
 }

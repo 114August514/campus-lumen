@@ -5,7 +5,8 @@ import type { OpportunityMention } from "./opportunities";
 
 type Column = Field | "title" | "organizer";
 const headings: Record<Column, RegExp> = {
-  title: /^(?:internship project|project title|position(?: title)?|job title|岗位(?:名称)?|实习项目|课题名称)$/iu,
+  title:
+    /^(?:internship project|project title|position(?: title)?|job title|岗位(?:名称)?|实习项目|课题名称)$/iu,
   organizer: /^(?:school|organization|department|学院|单位|主办方)$/iu,
   supervisor: /^(?:host professor|supervisor|mentor|导师(?:姓名)?|指导老师)$/iu,
   topic: /^(?:research field|research area|topic|研究方向|方向|岗位职责)$/iu,
@@ -19,20 +20,25 @@ const headings: Record<Column, RegExp> = {
   cost: /^(?:fees?|funding|stipend|费用|资助)$/iu,
 };
 
-type Line = {start: number; text: string};
-type Row = Line & {columns: (Column | undefined)[]};
+type Line = { start: number; text: string };
+type Row = Line & { columns: (Column | undefined)[] };
 // Normalise only for recognising a repeated schema. Data cells and offsets
 // always refer to the unmodified line from the snapshot.
 function headingKey(line: string) {
-  return line.slice(1,-1).split("|").map(h=>h.trim().replace(/\s+/gu," ").toLowerCase()).join("|");
+  return line
+    .slice(1, -1)
+    .split("|")
+    .map((h) => h.trim().replace(/\s+/gu, " ").toLowerCase())
+    .join("|");
 }
 
 function header(key: string) {
   const cells = key.split("|");
   const names = Object.keys(headings) as Column[];
-  const columns = cells.map(cell => names.find(name => headings[name].test(cell)));
+  const columns = cells.map((cell) => names.find((name) => headings[name].test(cell)));
   const known = columns.filter(Boolean);
-  if (!columns.includes("title") || known.length < 2 || known.length !== new Set(known).size) return;
+  if (!columns.includes("title") || known.length < 2 || known.length !== new Set(known).size)
+    return;
   return columns;
 }
 
@@ -45,15 +51,18 @@ export function opportunityTable(content: string) {
   let incompleteTail = false;
   const last = content.trimEnd().length;
   const lines = content.split("\n");
-  const knownHeaders = new Map<string,Row["columns"]>();
+  const knownHeaders = new Map<string, Row["columns"]>();
   let offset = 0;
   for (const [index, line] of lines.entries()) {
     const text = line.trim();
     const start = offset + line.indexOf(text);
     offset += line.length + 1;
-    if (!text.startsWith("|")) { columns = undefined; continue; }
+    if (!text.startsWith("|")) {
+      columns = undefined;
+      continue;
+    }
     const delimiter = /^(\|\s*:?-{3,}:?\s*)+\|$/u;
-    const next = lines[index+1]?.trim() ?? "";
+    const next = lines[index + 1]?.trim() ?? "";
     const key = text.endsWith("|") ? headingKey(text) : "";
     if (delimiter.test(next)) {
       // A following table always starts a new schema, even without a blank line.
@@ -70,22 +79,28 @@ export function opportunityTable(content: string) {
       continue;
     }
     if (!columns) continue;
-    rows.push({start, text, columns});
+    rows.push({ start, text, columns });
     if (start + text.length === last && !text.endsWith("|")) incompleteTail = true;
   }
-  return recognized ? {rows, incompleteTail} : null;
+  return recognized ? { rows, incompleteTail } : null;
 }
 
 // Require an entire count expression, not a numeric prefix from a title.
-export function validCapacity(value:string) {
-  return /^(?:(?:up to|at most|about|约|最多)\s*)?(?:\d+(?:\s*[-–—~至]\s*\d+)?|[一二两三四五六七八九十百]+|若干|不限|one|two|three|four|five|six|seven|eight|nine|ten|unlimited)(?:\s*(?:人|位|名|名学生|interns?|students?|positions?|places?))?$/iu.test(value);
+export function validCapacity(value: string) {
+  return /^(?:(?:up to|at most|about|约|最多)\s*)?(?:\d+(?:\s*[-–—~至]\s*\d+)?|[一二两三四五六七八九十百]+|若干|不限|one|two|three|four|five|six|seven|eight|nine|ten|unlimited)(?:\s*(?:人|位|名|名学生|interns?|students?|positions?|places?))?$/iu.test(
+    value,
+  );
 }
 
-export function heldTableRow(member:OpportunityMention) {
-  return member.scope?.origin==="table-row" && member.scope.rejectedCount>0;
+export function heldTableRow(member: OpportunityMention) {
+  return member.scope?.origin === "table-row" && member.scope.rejectedCount > 0;
 }
 
-export function groundTableRow(row: Row, source: SourceVersion, metadata: CandidateSource): OpportunityMention | null {
+export function groundTableRow(
+  row: Row,
+  source: SourceVersion,
+  metadata: CandidateSource,
+): OpportunityMention | null {
   if (!row.text.endsWith("|") || row.text.includes("\\|")) return null;
   const cells = row.text.slice(1, -1).split("|");
   if (cells.length !== row.columns.length) return null;
@@ -104,18 +119,28 @@ export function groundTableRow(row: Row, source: SourceVersion, metadata: Candid
     // PDF extractors can shift part of a project title into the count
     // column while leaving the number of cells unchanged. Do not repair it
     // by inference or pass the suspicious row into assessment.
-    if (column==="capacity" && !validCapacity(quote)) {
+    if (column === "capacity" && !validCapacity(quote)) {
       rejectedCount++;
       continue;
     }
-    const span = {sourceVersionId: source.id, start, end: start + quote.length, quote};
+    const span = { sourceVersionId: source.id, start, end: start + quote.length, quote };
     if (column === "title") title = span;
     else if (column === "organizer") organizer = span;
     else fields[column] = span;
   }
   if (!title) return null;
   return {
-    source: metadata, kind: "position", title, organizer, period: fields.timing ?? null,
-    scope: {origin: "table-row", start: row.start, end: row.start + row.text.length, fields, rejectedCount},
+    source: metadata,
+    kind: "position",
+    title,
+    organizer,
+    period: fields.timing ?? null,
+    scope: {
+      origin: "table-row",
+      start: row.start,
+      end: row.start + row.text.length,
+      fields,
+      rejectedCount,
+    },
   };
 }

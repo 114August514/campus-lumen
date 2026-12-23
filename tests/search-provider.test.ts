@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { ExaSearchProvider, exaSearchProviderFromEnv, type ExaSearchClient } from "../src/search/exa-provider";
+import {
+  ExaSearchProvider,
+  exaSearchProviderFromEnv,
+  type ExaSearchClient,
+} from "../src/search/exa-provider";
 
 describe("Exa search provider adapter", () => {
   test("maps provider results without treating snippets or scores as evidence/confidence", async () => {
@@ -14,11 +18,17 @@ describe("Exa search provider adapter", () => {
           costDollars: { total: 0.007 },
           warnings: [],
           notices: [{ message: "A restriction was relaxed." }],
-          results: [{
-            id: "exa-result-1", url: "https://env.ustc.edu.cn/notice",
-            title: "Official research notice", publishedDate: "2026-12-01",
-            author: "USTC", score: 0.81, highlights: ["Applicants must be undergraduates."],
-          }],
+          results: [
+            {
+              id: "exa-result-1",
+              url: "https://env.ustc.edu.cn/notice",
+              title: "Official research notice",
+              publishedDate: "2026-12-01",
+              author: "USTC",
+              score: 0.81,
+              highlights: ["Applicants must be undergraduates."],
+            },
+          ],
         };
       },
     };
@@ -33,21 +43,32 @@ describe("Exa search provider adapter", () => {
     });
     expect(received[0]).toBe("USTC undergraduate summer research");
     expect(received[1]).toMatchObject({
-      type: "auto", numResults: 5, contents: { highlights: true },
-      includeDomains: ["ustc.edu.cn"], startPublishedDate: "2026-01-01",
+      type: "auto",
+      numResults: 5,
+      contents: { highlights: true },
+      includeDomains: ["ustc.edu.cn"],
+      startPublishedDate: "2026-01-01",
     });
     expect(received[2]).toMatchObject({ timeout: 7000 });
     expect(response).toMatchObject({
-      provider: "exa", requestId: "request-1", searchTimeMs: 412,
-      resolvedSearchType: "neural", costUsd: 0.007,
+      provider: "exa",
+      requestId: "request-1",
+      searchTimeMs: 412,
+      resolvedSearchType: "neural",
+      costUsd: 0.007,
       notices: ["A restriction was relaxed."],
-      results: [{
-        rank: 1, providerResultId: "exa-result-1",
-        url: "https://env.ustc.edu.cn/notice",
-        title: "Official research notice", publishedAt: "2026-12-01",
-        author: "USTC", providerScore: 0.81,
-        highlights: ["Applicants must be undergraduates."],
-      }],
+      results: [
+        {
+          rank: 1,
+          providerResultId: "exa-result-1",
+          url: "https://env.ustc.edu.cn/notice",
+          title: "Official research notice",
+          publishedAt: "2026-12-01",
+          author: "USTC",
+          providerScore: 0.81,
+          highlights: ["Applicants must be undergraduates."],
+        },
+      ],
     });
     expect("evidence" in response.results[0]!).toBe(false);
     expect("confidence" in response.results[0]!).toBe(false);
@@ -72,7 +93,9 @@ describe("Exa search provider adapter", () => {
     });
     await expect(provider.search({ query: " " })).rejects.toThrow();
     await expect(provider.search({ query: "USTC", limit: 11 })).rejects.toThrow();
-    await expect(provider.search({ query: "USTC", includeDomains: ["https://ustc.edu.cn"] })).rejects.toThrow();
+    await expect(
+      provider.search({ query: "USTC", includeDomains: ["https://ustc.edu.cn"] }),
+    ).rejects.toThrow();
     await expect(provider.search({ query: "USTC", publishedAfter: "yesterday" })).rejects.toThrow();
     expect(() => new ExaSearchProvider(" ")).toThrow("EXA_API_KEY");
     expect(() => exaSearchProviderFromEnv({})).toThrow("EXA_API_KEY");

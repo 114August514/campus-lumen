@@ -3,17 +3,17 @@ import { groundSearchPlan, SearchPlanRequestSchema, type SearchPlan } from "../s
 
 export async function planSearchQueries(
   model: LanguageModel,
-  input: {query:string;confirmedRequirements:unknown},
+  input: { query: string; confirmedRequirements: unknown },
   signal?: AbortSignal,
 ): Promise<SearchPlan> {
   const request = SearchPlanRequestSchema.parse(input);
   const result = await generateText({
     model,
-    output:Output.json(),
-    maxOutputTokens:900,
-    maxRetries:0,
-    abortSignal:AbortSignal.any([AbortSignal.timeout(20_000),...(signal?[signal]:[])]),
-    system:[
+    output: Output.json(),
+    maxOutputTokens: 900,
+    maxRetries: 0,
+    abortSignal: AbortSignal.any([AbortSignal.timeout(20_000), ...(signal ? [signal] : [])]),
+    system: [
       "Create at most two complementary semantic web search queries for public information discovery.",
       "Return JSON only: {queries:[{query:string,purpose:string}]}. Each query must be natural language, not a bag of keywords.",
       "The user's original query will also be searched; add only genuinely complementary angles such as official primary sources, alternative names or cross-domain coverage.",
@@ -23,7 +23,12 @@ export async function planSearchQueries(
       "Do not write answers or summaries. Do not rank alternatives or decide for the user.",
       "If the original query is already sufficiently specific, return an empty queries array.",
     ].join("\n"),
-    prompt:JSON.stringify({query:request.query,confirmedRequirements:request.confirmedRequirements.filter(r=>r.importance!=="unresolved").map(r=>r.description)}),
+    prompt: JSON.stringify({
+      query: request.query,
+      confirmedRequirements: request.confirmedRequirements
+        .filter((r) => r.importance !== "unresolved")
+        .map((r) => r.description),
+    }),
   });
-  return groundSearchPlan(request,result.output);
+  return groundSearchPlan(request, result.output);
 }
