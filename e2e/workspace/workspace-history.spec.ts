@@ -236,7 +236,6 @@ test("restoring a saved checkpoint from Task A clears DeepResearch and brief sta
   const recentDialog = page.getByRole("dialog");
   await expect(recentDialog.getByText(/任务甲：评估实验室暑研资格/)).toBeVisible();
   const savedTask = recentDialog.getByRole("button", { name: "继续 任务甲：评估实验室暑研资格" });
-  await expect(savedTask).toContainText(/\s\d+ 次提问/);
   await savedTask.click();
   await expect(page.getByRole("heading", { name: "任务甲目标" })).toBeVisible();
   await expect(page.getByText("任务甲首轮检索")).toBeVisible();

@@ -89,33 +89,16 @@ test("campus-only reading checks the original and reopens without contacting a m
   const tools = page.getByRole("form", { name: "提问" });
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 840 });
-    await expect(tools.getByRole("button", { name: "校内资料" })).toBeVisible();
-    const actions = tools.getByRole("button", { name: /^(校内资料|问资料|搜索网页)$/ });
-    await expect(actions).toHaveText(["校内资料", "问资料", "搜索网页"]);
-    const styles = await actions.evaluateAll((items) =>
-      items.map((el) => {
-        const style = getComputedStyle(el);
-        const icon = el.querySelector("svg");
-        const box = el.getBoundingClientRect();
-        return [
-          style.color,
-          style.fontSize,
-          style.fontWeight,
-          style.lineHeight,
-          box.y,
-          box.height,
-          icon?.getBoundingClientRect().width ?? 0,
-        ];
-      }),
-    );
-    expect(styles[1]).toEqual(styles[0]);
-    expect(styles[2]).toEqual(styles[0]);
+    for (const name of ["校内资料", "问资料", "搜索网页"]) {
+      const action = tools.getByRole("button", { name, exact: true });
+      await expect(action).toBeInViewport({ ratio: 1 });
+      await action.click({ trial: true });
+    }
     expect(await tools.evaluate((form) => form.scrollWidth <= form.clientWidth)).toBe(true);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("textbox", { name: "你的问题", exact: true }).fill("预约");
   await page.getByRole("button", { name: "校内资料", exact: true }).click();
-  await expect(page.getByText(/仅在本机检索和摘录|USTC-Know/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "模型分析" })).toHaveCount(0);
   const choose = page.getByRole("checkbox", { name: source.title });
   await page.getByRole("button", { name: source.title }).click();

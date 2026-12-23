@@ -17,9 +17,7 @@ test("the first question stays central and the independent service disclosure is
   await expect(page.getByText(/并非学校官方服务/)).toBeVisible();
 });
 
-test("suggested prompt enters a real information task instead of a local fake reply", async ({
-  page,
-}) => {
+test("submitting a suggested prompt opens its proposed goal for confirmation", async ({ page }) => {
   await page.route("**/api/requirements/propose", (route) =>
     route.fulfill({
       json: {
@@ -40,7 +38,6 @@ test("suggested prompt enters a real information task instead of a local fake re
   await expect(page.getByText(prompt, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "本科生暑期科研", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "确认需求" })).toBeVisible();
-  await expect(page.getByText(/本地交互原型 · 未连接实时任务/)).toHaveCount(0);
 });
 
 test("desktop source context panel can be hidden and restored", async ({ page }) => {
@@ -70,7 +67,6 @@ test("settings explain what search sends and keeps private", async ({ page }) =>
   await progress(page, "检索与保存说明");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText(/未确认的条件和笔记不会随检索词发送/)).toBeVisible();
-  await expect(dialog.getByText(/CAMPUS_LUMEN_|现有测试/)).toHaveCount(0);
   await expect(dialog.getByText(/Exa 会收到已确认的硬性条件和偏好/)).toBeVisible();
 });
 

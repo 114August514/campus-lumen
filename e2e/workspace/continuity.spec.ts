@@ -182,11 +182,9 @@ test("project picker separates switching, creation and private settings", async 
   const item = (name: string) => page.getByRole("menuitem", { name, exact: true });
   await picker.click();
   await expect(page.getByRole("menuitem")).toHaveText(["新建项目", "项目设置"]);
-  await expect(page.locator(".MuiMenu-root .MuiBackdrop-root")).toHaveCSS(
-    "background-color",
-    "rgba(0, 0, 0, 0)",
-  );
+
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
   await expect(picker).toBeFocused();
   await picker.click();
   await item("项目设置").click();

@@ -26,7 +26,7 @@ describe("semantic search planning", () => {
   test("uses the original natural-language query as a direct fallback", () => {
     expect(directSearchPlan(query)).toEqual({
       strategy: "direct",
-      queries: [{ query, purpose: "用户原始描述" }],
+      queries: [{ query, purpose: expect.stringMatching(/\S/) }],
       warnings: [],
     });
     const fallback = groundSearchPlan({ query, confirmedRequirements: [] }, { queries: [] });

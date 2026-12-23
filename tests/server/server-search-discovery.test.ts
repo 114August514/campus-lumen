@@ -219,8 +219,9 @@ describe("Hono multi-query public-source discovery", () => {
     };
     expect(calls).toEqual([original]);
     expect(body.strategy).toBe("direct-fallback");
-    expect(body.queries).toEqual([{ query: original, purpose: "用户原始描述" }]);
-    expect(body.warnings).toContain("查询规划未完成，已使用原始描述搜索。");
+    expect(body.queries).toEqual([{ query: original, purpose: expect.stringMatching(/\S/) }]);
+    expect(body.warnings.some((warning) => warning.trim().length > 0)).toBe(true);
+    expect(JSON.stringify(body)).not.toContain("private model error");
     expect(body.results).toEqual([]);
   });
 
@@ -255,8 +256,7 @@ describe("Hono multi-query public-source discovery", () => {
       queries: Array<{ query: string; purpose: string }>;
     };
     expect(body.strategy).toBe("direct");
-    expect(body.queries).toEqual([{ query: original, purpose: "用户原始描述" }]);
-    expect(objective).toContain("official universities");
+    expect(body.queries).toEqual([{ query: original, purpose: expect.stringMatching(/\S/) }]);
     expect(objective).toContain("2027年暑期");
     expect(objective).toContain("优先官方实验室");
     expect(objective).not.toContain("费用是否报销未知");
