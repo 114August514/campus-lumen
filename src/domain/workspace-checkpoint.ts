@@ -1,5 +1,5 @@
 import { discoveryLimit } from "../search/types";
-import { SOURCE_BATCH_LIMIT } from "./source-batch";
+import { SOURCE_BATCH_LIMIT, WEB_CAPTURE_LIMIT } from "./source-batch";
 import {
   AssessmentWorkspace,
   interruptRun,
@@ -107,7 +107,7 @@ export const DiscoveryCheckpoint = z
         providerRanks: z.array(z.number()),
       }),
     ),
-    selected: z.array(z.string()).max(5),
+    selected: z.array(z.string()).max(WEB_CAPTURE_LIMIT),
     meta: z
       .object({
         lastSearch: z

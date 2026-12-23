@@ -117,7 +117,7 @@ export async function discoverPublicSources(input: {
     Math.ceil(request.limit / Math.max(1, plan.queries.length - 1)),
   );
   const outcomes: Array<{ query: string; response?: SearchProviderResponse; failed?: boolean }> =
-    new Array(plan.queries.length);
+    [];
   let next = 0;
   async function worker() {
     while (next < plan.queries.length) {

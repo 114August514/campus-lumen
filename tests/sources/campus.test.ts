@@ -466,7 +466,7 @@ test("campus comparisons bind every column to the selected snapshot and preserve
     body_sha256: createHash("sha256").update(secondQuote).digest("hex"),
   };
   const campus = new CampusProvider(
-    async (job) => ({
+    async () => ({
       snapshot,
       count: 2,
       total: 2,

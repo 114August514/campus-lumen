@@ -10,7 +10,7 @@
     "sources": "bun src/search/public-directory.ts",
     "test": "bun test tests",
     "typecheck": "tsc --noEmit",
-    "check": "bun run typecheck && bun run test",
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test",
     "pilot:public": "bun experiments/public-sources/run.ts",
     "experiment:model-runtime": "bun experiments/model-runtime/run.ts",
     "experiment:extract-captures": "bun experiments/model-runtime/extract-captures.ts",

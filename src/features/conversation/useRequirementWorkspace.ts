@@ -153,7 +153,7 @@ export function useRequirementWorkspace() {
     if (JSON.stringify(saved) !== JSON.stringify(clarifications))
       setProposal((old) => {
         if (!old) return old;
-        const { plan, ...rest } = old;
+        const { plan: _discardedPlan, ...rest } = old;
         return rest;
       });
     setClarifications(saved);

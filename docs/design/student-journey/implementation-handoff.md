@@ -16,8 +16,8 @@
 
 | 要改的界面 | 从哪里读代码 | 优先验证 |
 | --- | --- | --- |
-| 首页、项目与历史 | [ResearchHome](../../../src/features/conversation/ResearchHome.tsx) · [App](../../../src/app/App.tsx) | [项目切换与续研](../../../e2e/workspace/continuity.spec.ts) |
-| 工作区与需求 | [ContextPanel](../../../src/app/ContextPanel.tsx) | [长文本、键盘、恢复任务](../../../e2e/workspace/workspace.spec.ts) |
+| 首页、项目与历史 | [ResearchHome](../../../src/features/conversation/ResearchHome.tsx) · [Sidebar](../../../src/app/Sidebar.tsx) · [App](../../../src/app/App.tsx) | [项目切换与续研](../../../e2e/workspace/continuity.spec.ts) |
+| 工作区与需求 | [ContextPanel](../../../src/app/ContextPanel.tsx) | [工作区](../../../e2e/workspace/workspace.spec.ts) · [长文本与键盘](../../../e2e/workspace/requirements.spec.ts) · [恢复任务](../../../e2e/workspace/workspace-history.spec.ts) |
 | 校内资料、查找来源 | [CampusDialog](../../../src/features/sources/CampusDialog.tsx) · [SourceLookup](../../../src/features/sources/SourceLookup.tsx) | [跨页勾选](../../../e2e/sources/campus.spec.ts) · [登录与公开网址边界](../../../e2e/sources/link-access.spec.ts) |
 | 调研方案、工作流 | [DeepResearch](../../../src/features/research/DeepResearch.tsx) · [WorkflowDialog](../../../src/features/research/WorkflowDialog.tsx) | [审批范围和工作流复用](../../../e2e/research/workflows.spec.ts) |
 | 原文、简报与对照表 | [BriefReader](../../../src/features/briefs/BriefReader.tsx) · [DecisionTable](../../../src/features/comparison/DecisionTable.tsx) | [引用、保存、窄屏和多对象](../../../e2e/research/reading.spec.ts) · [机会简报](../../../e2e/research/opportunities.spec.ts) |

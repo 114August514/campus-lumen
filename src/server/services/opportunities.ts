@@ -105,8 +105,9 @@ export async function resolveOpportunities(
   signal?: AbortSignal,
   cursor = 0,
 ) {
-  const results: OpportunityResolution["sources"] = new Array(captures.length);
-  const mentions: OpportunityMention[][] = new Array(captures.length);
+  // Workers write to the input index, so completion order never changes source identity.
+  const results: OpportunityResolution["sources"] = [];
+  const mentions: OpportunityMention[][] = [];
   let next = 0;
   async function worker() {
     while (next < captures.length) {

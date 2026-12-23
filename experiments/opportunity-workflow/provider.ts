@@ -28,10 +28,16 @@ export async function provider(mode: RunMode, name?: string) {
   if (prior && !(await stat(prior)).isDirectory()) throw new Error("Expected a run directory");
   const configured = live ? configuredModel() : undefined;
   const model = configured?.model;
+  // A replay depends on both the extraction adapters and their exact instructions.
   const sources = await Promise.all(
-    ["opportunities", "opportunity-assessment", "semantic-assessment"].map((file) =>
-      Bun.file(new URL("../../src/ai/" + file + ".ts", import.meta.url)).text(),
-    ),
+    [
+      "opportunities",
+      "opportunity-assessment",
+      "semantic-assessment",
+      "prompts/opportunities",
+      "prompts/opportunity-assessment",
+      "prompts/semantic-assessment",
+    ].map((file) => Bun.file(new URL("../../src/ai/" + file + ".ts", import.meta.url)).text()),
   );
   const contractHash = createHash("sha256").update(JSON.stringify(sources)).digest("hex");
   if (prior) {

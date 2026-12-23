@@ -21,7 +21,7 @@ import {
 import type { SourceAnalysisResponse } from "../../server/services/source-analysis";
 import type { SearchProviderResult } from "../../search/types";
 import type { Requirement } from "../../domain/evidence";
-import type { ComparisonWorkspace } from "../comparison/ComparisonWorkspace";
+import type { ComparisonWorkspace } from "../comparison/useComparison";
 import type { CandidateSource } from "../../domain/comparison";
 import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import RefreshRounded from "@mui/icons-material/RefreshRounded";

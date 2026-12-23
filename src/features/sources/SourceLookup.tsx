@@ -7,13 +7,10 @@ import {
   Autocomplete,
   Box,
   Button,
-  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
-  FormControlLabel,
   LinearProgress,
   MenuItem,
   Stack,
@@ -26,7 +23,6 @@ import {
 import {
   browserSite,
   directPages,
-  PERSONAL_MODEL_LIMIT,
   personalResults,
   personalSiteFor,
   personalSites,
@@ -35,7 +31,8 @@ import {
 import type { SelectedSource } from "./SourceAnalysis";
 import { ReadingDraft } from "../../domain/research";
 import { CandidateSource } from "../../domain/comparison";
-
+import { PersonalResultsList } from "./PersonalResultsList";
+import { ExcerptReview, type Excerpt } from "./ExcerptReview";
 function message(code: string) {
   switch (code) {
     case "EXPIRED":
@@ -73,49 +70,6 @@ function savedSites(): string[] {
   }
 }
 const headers = { "Content-Type": "application/json", "X-Lumen-Intent": "reviewed" };
-
-function ranges(text: string) {
-  const parts: string[] = [];
-  for (let start = 0; start < text.length; ) {
-    let end = Math.min(start + PERSONAL_MODEL_LIMIT, text.length);
-    if (end < text.length && /[\uDC00-\uDFFF]/.test(text[end]!)) end--;
-    parts.push(text.slice(start, end));
-    start = end;
-  }
-  return parts;
-}
-
-function PersonalText({ text }: { text: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const long = text.length > 360 || text.split("\n").length > 6;
-  return (
-    <>
-      <Typography
-        variant="body2"
-        sx={{
-          whiteSpace: "pre-wrap",
-          mt: 1,
-          overflowWrap: "anywhere",
-          ...(!expanded && long
-            ? {
-                display: "-webkit-box",
-                WebkitLineClamp: 6,
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-              }
-            : {}),
-        }}
-      >
-        {text}
-      </Typography>
-      {long && (
-        <Button size="small" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? "收起" : "展开全部"}
-        </Button>
-      )}
-    </>
-  );
-}
 
 export function SourceLookup({
   personal,
@@ -161,15 +115,7 @@ export function SourceLookup({
   }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [review, setReview] = useState<{
-    id: string;
-    original: string;
-    parts: string[];
-    part: number;
-  }>();
-  const [excerpt, setExcerpt] = useState("");
-  const [question, setQuestion] = useState("");
-  const [permitted, setPermitted] = useState(false);
+  const [review, setReview] = useState<Excerpt>();
   const [answers, setAnswers] = useState<Record<string, ReturnType<typeof ReadingDraft.parse>>>({});
   const [results, setResults] = useState<PersonalResults>();
   const active = useRef<AbortController | null>(null);
@@ -193,9 +139,6 @@ export function SourceLookup({
     setError("");
     setAnswers({});
     setReview(undefined);
-    setQuestion("");
-    setExcerpt("");
-    setPermitted(false);
   }
   function reset() {
     clear();
@@ -464,8 +407,8 @@ export function SourceLookup({
       if (!ctl.signal.aborted) setBusy(false);
     }
   }
-  async function analyze() {
-    if (!review || busy || !permitted) return;
+  async function analyze(question: string, excerpt: string) {
+    if (!review || busy) return;
     const ctl = new AbortController();
     active.current = ctl;
     setReview(undefined);
@@ -737,120 +680,10 @@ export function SourceLookup({
             )}
             {error && <Alert severity="warning">{error}</Alert>}
             {results && (
-              <Stack spacing={1.5} divider={<Divider />}>
-                <Typography variant="caption" sx={{ color: "text.secondary" }} role="status">
-                  {results.items.length
-                    ? (manual && url ? new URL(url).hostname : site.name) +
-                      " · " +
-                      new Date(results.checkedAt).toLocaleString("zh-CN") +
-                      " 查询 · 线索待核实"
-                    : "未取得可展示的结果。"}
-                </Typography>
-                {results.items.map((item, i) => {
-                  const answer = item.reviewId ? answers[item.reviewId] : undefined;
-                  return (
-                    <Box key={item.itemId ?? i} sx={{ overflowWrap: "anywhere" }}>
-                      <Typography variant="subtitle2">{item.title}</Typography>
-                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                        {manual
-                          ? item.selected
-                            ? "所选文字"
-                            : "页面正文"
-                          : item.date || "发布时间未知"}
-                        {manual
-                          ? ""
-                          : item.excerpt
-                            ? " · " + site.detail
-                            : item.itemId
-                              ? ""
-                              : " · 仅列表"}
-                      </Typography>
-                      {item.summary && !item.excerpt && (
-                        <Box component="details">
-                          <Typography component="summary" variant="body2">
-                            查看列表摘要
-                          </Typography>
-                          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-                            {item.summary}
-                          </Typography>
-                        </Box>
-                      )}
-                      {item.excerpt && <PersonalText text={item.excerpt} />}
-                      {item.itemId && !item.excerpt && (
-                        <Button
-                          size="small"
-                          disabled={busy}
-                          onClick={() => run("read", item.itemId)}
-                        >
-                          读取{site.detail}
-                        </Button>
-                      )}
-                      {item.url && !manual && (
-                        <Button
-                          size="small"
-                          href={item.url}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                        >
-                          访问原站
-                        </Button>
-                      )}
-                      {item.reviewId && item.excerpt && (
-                        <Button
-                          size="small"
-                          disabled={busy}
-                          onClick={() => {
-                            const parts = ranges(item.excerpt!);
-                            setReview({
-                              id: item.reviewId!,
-                              original: item.excerpt!,
-                              parts,
-                              part: 0,
-                            });
-                            setExcerpt(parts[0]!);
-                            setQuestion("");
-                            setPermitted(false);
-                          }}
-                        >
-                          分析这段摘录
-                        </Button>
-                      )}
-                      {item.reviewId && answer && (
-                        <Stack spacing={1}>
-                          {answer.passages.map((p, j) => (
-                            <Box key={j}>
-                              <Typography variant="body2">{p.text}</Typography>
-                              {p.citations.map((ref, k) => (
-                                <Typography component="blockquote" className="excerpt" key={k}>
-                                  {ref.quote}
-                                </Typography>
-                              ))}
-                            </Box>
-                          ))}
-                          {answer.unanswered.map((q, j) => (
-                            <Typography variant="body2" key={j}>
-                              {q}
-                            </Typography>
-                          ))}
-                        </Stack>
-                      )}
-                    </Box>
-                  );
-                })}
-                {privateMode &&
-                  !manual &&
-                  (results.more === "page" || results.more === "expand" ? (
-                    <Button disabled={busy} onClick={() => run("more")}>
-                      {results.more === "page" ? "加载更多" : "扩大检索范围"}
-                    </Button>
-                  ) : (
-                    <Typography variant="caption" color="text.secondary">
-                      {results.more === "end"
-                        ? "当前可读取的结果已显示。"
-                        : "此平台暂不支持续查，可到原站继续查看。"}
-                    </Typography>
-                  ))}
-              </Stack>
+              <PersonalResultsList
+                {...{ results, answers, site, manual, url, privateMode, busy, run }}
+                onReview={(id, original) => setReview({ id, original })}
+              />
             )}
           </Stack>
         </DialogContent>
@@ -892,95 +725,7 @@ export function SourceLookup({
         </DialogActions>
       </Dialog>
       {review && (
-        <Dialog
-          open
-          fullWidth
-          maxWidth="xs"
-          onClose={() => setReview(undefined)}
-          aria-labelledby="excerpt-review"
-        >
-          <DialogTitle id="excerpt-review">分析这段摘录</DialogTitle>
-          <DialogContent dividers>
-            <Stack spacing={2} sx={{ pt: 1 }}>
-              <TextField
-                label="问题"
-                value={question}
-                onChange={(e) => {
-                  setQuestion(e.target.value);
-                  setPermitted(false);
-                }}
-                size="small"
-                slotProps={{ htmlInput: { maxLength: 300 } }}
-              />
-              {review.parts.length > 1 && (
-                <TextField
-                  select
-                  size="small"
-                  label="选择分析范围"
-                  value={review.part}
-                  onChange={(e) => {
-                    const part = Number(e.target.value);
-                    setReview({ ...review, part });
-                    setExcerpt(review.parts[part]!);
-                    setPermitted(false);
-                  }}
-                >
-                  {review.parts.map((part, i) => (
-                    <MenuItem key={i} value={i}>
-                      第 {i + 1} 段 · {part.length} 字符
-                    </MenuItem>
-                  ))}
-                </TextField>
-              )}
-              <TextField
-                label="发给外部模型的摘录"
-                multiline
-                minRows={2}
-                maxRows={6}
-                value={excerpt}
-                onChange={(e) => {
-                  setExcerpt(e.target.value);
-                  setPermitted(false);
-                }}
-                error={
-                  !review.original.includes(excerpt.trim()) ||
-                  excerpt.trim().length > PERSONAL_MODEL_LIMIT
-                }
-                helperText={
-                  excerpt.trim().length > PERSONAL_MODEL_LIMIT
-                    ? `本次最多发送 ${PERSONAL_MODEL_LIMIT} 个字符，请缩短摘录。`
-                    : !review.original.includes(excerpt.trim())
-                      ? "请保留一段连续原文。"
-                      : `仅发送问题和所选 ${excerpt.trim().length} 个字符。${review.original.length > excerpt.trim().length ? "其余内容不发送。" : ""}`
-                }
-              />
-              <FormControlLabel
-                control={
-                  <Checkbox checked={permitted} onChange={(e) => setPermitted(e.target.checked)} />
-                }
-                label="我有权阅读和外发这段内容，且不含第三方隐私或登录信息"
-              />
-            </Stack>
-          </DialogContent>
-          <DialogActions>
-            <Button color="inherit" onClick={() => setReview(undefined)}>
-              取消
-            </Button>
-            <Button
-              variant="contained"
-              disabled={
-                !permitted ||
-                excerpt.trim().length > PERSONAL_MODEL_LIMIT ||
-                !excerpt.trim() ||
-                !review.original.includes(excerpt.trim()) ||
-                question.trim().length < 2
-              }
-              onClick={analyze}
-            >
-              确认发送
-            </Button>
-          </DialogActions>
-        </Dialog>
+        <ExcerptReview item={review} close={() => setReview(undefined)} onConfirm={analyze} />
       )}
     </>
   );

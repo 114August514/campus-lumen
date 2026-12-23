@@ -31,12 +31,13 @@ export type SiteRequest = z.infer<typeof siteRequest>;
 const approved = { ...session, approved: z.literal(true) };
 export const personalQuery = z.strictObject({
   ...approved,
+  // Pass a single plain search term to the local CLI. Exclude flag prefixes and ASCII control characters.
   query: z
     .string()
     .trim()
     .min(2)
     .max(120)
-    .refine((q) => !q.startsWith("-") && !/[\u0000-\u001f]/.test(q)),
+    .refine((q) => !q.startsWith("-") && !Array.from(q).some((ch) => ch.charCodeAt(0) < 32)),
 });
 export const personalAction = z.union([
   personalQuery,

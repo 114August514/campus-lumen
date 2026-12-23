@@ -40,7 +40,7 @@ bun run experiment:opportunities --replay opportunity-run-XXXXXX
 # 仅为缺失输入调用模型，保留原录制
 bun run experiment:opportunities --live-missing opportunity-run-XXXXXX
 # 独立的真实浏览器测试，会调用已配置的模型
-CAMPUS_LUMEN_LIVE_OPPORTUNITIES=1 bun run test:e2e --workers=1 e2e/opportunities.live.spec.ts
+CAMPUS_LUMEN_LIVE_OPPORTUNITIES=1 bun run test:e2e --workers=1 e2e/research/opportunities.live.spec.ts
 ```
 
 先停止其他开发服务，避免测试复用错误的资料库。现有 Chromium 和默认目录见[本机开发](../operations/development.md)。普通测试不主动启用实测。

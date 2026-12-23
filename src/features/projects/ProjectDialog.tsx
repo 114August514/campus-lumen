@@ -53,7 +53,8 @@ export function TaskRows({
                   variant="caption"
                   sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
                 >
-                  {new Date(task.updated).toLocaleString("zh-CN")}　
+                  {new Date(task.updated).toLocaleString("zh-CN")}
+                  {"\u3000"}
                   {task.messages.filter((m) => m.role === "user").length} 次提问
                   {task.draft ? "　含成果草稿" : task.artifactId ? "　含已保存成果" : ""}
                 </Typography>

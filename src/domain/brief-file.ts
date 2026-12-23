@@ -50,7 +50,7 @@ export function removeBrief(id: string, storage: StoragePort) {
 function plain(value: string) {
   return value
     .replaceAll("\\", "\\\\")
-    .replace(/[<>\[\]_*#~|`]/gu, "\\$&")
+    .replace(/[<>[\]_*#~|`]/gu, "\\$&")
     .replace(/\s+/gu, " ")
     .trim();
 }

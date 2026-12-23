@@ -2,13 +2,11 @@ import { useEffect, useRef } from "react";
 import { Box, Button, IconButton, Stack, Tab, Tabs, Tooltip } from "@mui/material";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import { WorkspaceControls, type SavedCheckpoint } from "./WorkspaceControls";
-import { BriefLibrary } from "../features/briefs/BriefReader";
+import { BriefLibrary } from "../features/briefs/BriefLibrary";
 import type { BriefWorkspace } from "../features/briefs/useBrief";
 import { LocalSources, type SelectedSource } from "../features/sources/SourceAnalysis";
-import {
-  ComparisonPanel,
-  type ComparisonWorkspace,
-} from "../features/comparison/ComparisonWorkspace";
+import { ComparisonPanel } from "../features/comparison/ComparisonPanel";
+import type { ComparisonWorkspace } from "../features/comparison/useComparison";
 import {
   RequirementPanel,
   type RequirementWorkspace,

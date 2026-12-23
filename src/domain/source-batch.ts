@@ -1,6 +1,9 @@
 // Per-document model input budget. This does not bound local reading or storage.
 export const COMPARISON_TEXT_LIMIT = 16000;
 
+// Capturing discovered web pages is independent of reading saved documents.
+export const WEB_CAPTURE_LIMIT = 5;
+
 // One interactive reading/comparison batch. Catalog size and multi-round research are independent.
 export const SOURCE_BATCH_LIMIT = 4;
 

@@ -1,3 +1,4 @@
+import { WEB_CAPTURE_LIMIT } from "../../domain/source-batch";
 import { WEB_EXPANSIONS } from "../../search/types";
 import { useState } from "react";
 import {
@@ -124,7 +125,7 @@ export function DiscoveryResults({
                   disabled={!checked.length}
                   onClick={onCapture}
                 >
-                  获取全文并分析（{checked.length}/5）
+                  获取全文并分析（{checked.length}/{WEB_CAPTURE_LIMIT}）
                 </Button>
               )}
             </>
@@ -179,7 +180,7 @@ export function DiscoveryResults({
                       size="small"
                       sx={{ p: 0.4 }}
                       checked={selected}
-                      disabled={busy || (!selected && checked.length >= 5)}
+                      disabled={busy || (!selected && checked.length >= WEB_CAPTURE_LIMIT)}
                       onChange={() => onToggle(item.url)}
                     />
                   }

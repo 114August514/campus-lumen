@@ -19,7 +19,7 @@ import type { ScopeReceipts } from "../scope-receipts";
 export class InvalidBriefEvidence extends Error {}
 export class InvalidBriefReference extends Error {}
 
-type ReadSnapshot = (id: string) => Promise<Capture | null | undefined>;
+export type ReadSnapshot = (id: string) => Promise<Capture | null | undefined>;
 async function verifiedSources(
   request: Pick<BriefQuestion, "contexts">,
   read: ReadSnapshot,

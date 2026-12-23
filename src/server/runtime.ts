@@ -4,7 +4,7 @@ import type { LanguageModel } from "ai";
 import type { SearchProvider } from "../search/types";
 import type { ContentProvider } from "../search/content-types";
 import type { FileSourceStore } from "./source-store";
-import type { AppDependencies } from "./app";
+import type { AppDependencies } from "./dependencies";
 import { investigator, type Investigate } from "./services/investigation";
 import { readDocuments } from "../ai/research";
 import type { Researcher } from "../domain/research";

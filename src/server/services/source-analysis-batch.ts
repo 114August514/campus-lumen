@@ -1,3 +1,4 @@
+import { WEB_CAPTURE_LIMIT } from "../../domain/source-batch";
 import { z } from "zod";
 import { Requirement } from "../../domain/evidence";
 import {
@@ -34,7 +35,7 @@ export const SourceAnalysisBatchRequestSchema = z
           .strict(),
       )
       .min(1)
-      .max(5),
+      .max(WEB_CAPTURE_LIMIT),
     maxCharacters: z.number().int().min(1000).max(24_000).default(16_000),
     confirmedRequirements: z
       .array(Requirement.refine((r) => r.origin === "user"))

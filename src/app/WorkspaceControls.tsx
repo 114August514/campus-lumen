@@ -17,7 +17,7 @@ import {
 } from "@mui/material";
 import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import type { RequirementWorkspace } from "../features/conversation/RequirementWorkspace";
-import type { ComparisonWorkspace } from "../features/comparison/ComparisonWorkspace";
+import type { ComparisonWorkspace } from "../features/comparison/useComparison";
 import {
   CHECKPOINT_KEY,
   createCheckpoint,

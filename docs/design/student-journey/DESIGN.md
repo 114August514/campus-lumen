@@ -24,7 +24,7 @@
 
 ## 6. Components
 
-复用 React、Material UI 的控件与主题。普通信息用平面列表，按钮触发操作，链接访问原站。支持键盘和触控。共享组件的行为以[资料行](../../../src/components/SelectableDocumentRow.tsx)、[项目切换](../../../src/features/conversation/ResearchHome.tsx)和[比较表](../../../src/features/comparison/DecisionTable.tsx)为准。
+复用 React、Material UI 的控件与主题。普通信息用平面列表，按钮触发操作，链接访问原站。支持键盘和触控。共享组件的行为以[资料行](../../../src/components/SelectableDocumentRow.tsx)、[项目切换](../../../src/app/Sidebar.tsx)和[比较表](../../../src/features/comparison/DecisionTable.tsx)为准。
 
 调研方案保留可清除的起点、可编辑的检索词以及确认操作。次要参数可以折叠，接收方、发送范围、阅读预算和费用放在决定旁。题录与全文、公开与个人渠道、检索与选读要可区分。
 

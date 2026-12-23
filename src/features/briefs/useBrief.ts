@@ -2,7 +2,7 @@ import { localKey, DEFAULT_PROJECT } from "../../domain/projects";
 import { useRef, useState } from "react";
 import { Brief, opportunityBrief, sourceBrief } from "../../domain/brief";
 import { loadBriefs, removeBrief, saveBrief } from "../../domain/brief-file";
-import type { ComparisonWorkspace } from "../comparison/ComparisonWorkspace";
+import type { ComparisonWorkspace } from "../comparison/useComparison";
 import type { RequirementWorkspace } from "../conversation/RequirementWorkspace";
 import type { Evidence } from "../../domain/evidence";
 import { confirmedConditions } from "../../domain/opportunity-assessment";
