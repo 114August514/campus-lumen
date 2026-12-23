@@ -78,6 +78,10 @@ const MODEL_PASSAGES = 8;
 export const Answer = answerSchema(MODEL_PASSAGES);
 export type Answer = z.infer<typeof Answer>;
 
+export function startsAdvice(passages: Answer["passages"], i: number) {
+  return passages[i]?.kind === "recommendation" && passages[i - 1]?.kind !== "recommendation";
+}
+
 const Statement = z
   .object({
     text: z.string().trim().min(1).max(650),
@@ -147,6 +151,13 @@ export const BriefTurn = z.object({
   sourceScope: SourceScope.optional(),
 });
 
+export const ReadingTitle = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .refine((s) => !/[\r\n]/.test(s));
+
 export const Brief = z
   .object({
     id: z.uuid(),
@@ -163,6 +174,7 @@ export const Brief = z
       .optional(),
     reading: z
       .object({
+        title: ReadingTitle.optional(),
         format: ReadingFormat,
         comparison: ReadingTable.optional(),
         answer: answerSchema(MAX_LOCAL_PASSAGES, true),
@@ -252,6 +264,9 @@ export const Brief = z
     return validTable(comparison.table, groups, ids);
   }, "Mismatched comparison cell");
 export type Brief = z.infer<typeof Brief>;
+export function briefTitle(b: Brief) {
+  return b.reading?.title || b.goal.trim().split("\n")[0] || b.choices[0]!.name;
+}
 export function briefType(b: Brief) {
   if (b.reading?.campus)
     return b.reading.processing === "model-assisted"

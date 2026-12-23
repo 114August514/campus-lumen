@@ -3,6 +3,8 @@ import { generateText, Output, type LanguageModel } from "ai";
 import { Guide, type GuideRequest } from "../domain/workflows";
 import { modelTaskSignal } from "./task-signal";
 
+export const GUIDE_VERSION = "guide-v2";
+
 export async function guide(model: LanguageModel, request: GuideRequest, signal: AbortSignal) {
   const response = await generateText({
     model,

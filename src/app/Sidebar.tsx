@@ -29,7 +29,7 @@ import HistoryRounded from "@mui/icons-material/HistoryRounded";
 import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
-import { briefType } from "../domain/brief";
+import { briefTitle, briefType } from "../domain/brief";
 import type { BriefWorkspace } from "../features/briefs/useBrief";
 import { BrandMark } from "../components/BrandMark";
 
@@ -41,8 +41,7 @@ export type Navigation =
   | "files"
   | "saved"
   | "recent"
-  | "help"
-  | "settings";
+  | "help";
 const shortcuts = [
   { id: "lookup", text: "查找来源", icon: <TravelExploreOutlined /> },
   { id: "library", text: "资料库", icon: <LibraryBooksOutlined /> },
@@ -250,14 +249,14 @@ export function Sidebar({
             {recent.map((item) => (
               <ListItemButton
                 key={item.id}
-                title={item.goal}
+                title={briefTitle(item)}
                 onClick={() => {
                   onNavigate("workspace");
                   brief.show(item);
                 }}
               >
                 <Typography variant="body2" noWrap>
-                  {item.goal || item.choices[0]?.name}
+                  {briefTitle(item)}
                 </Typography>
               </ListItemButton>
             ))}
@@ -272,11 +271,11 @@ export function Sidebar({
           </ListItemIcon>
           使用帮助
         </ListItemButton>
-        <ListItemButton onClick={() => onNavigate("settings")}>
+        <ListItemButton onClick={() => onProject("edit")}>
           <ListItemIcon>
             <SettingsOutlined />
           </ListItemIcon>
-          设置
+          背景与偏好
         </ListItemButton>
       </List>
     </Box>

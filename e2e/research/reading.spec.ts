@@ -490,3 +490,150 @@ test("an institution's step remains a cited note in a student checklist", async 
   await expect(reader.getByText("工作人员负责审核预约。")).toBeVisible();
   await expect(reader.getByRole("button", { name: "核查引文 1.1" })).toHaveCount(2);
 });
+
+test("a saved report leads with its latest cited answer and offers a reviewable research method", async ({
+  page,
+}) => {
+  const title = "校史馆参观与预约安排";
+  const original = "先了解校史馆\n核对预约时间与人数\n个人背景：隐私资料";
+  const follow = "临时改成周末可以吗？";
+  const brief = {
+    ...result,
+    goal: original,
+    note: "私人备注",
+    investigation: { queries: ["参观办法", "团体预约"], gaps: [] },
+    reading: {
+      format: "digest",
+      title,
+      answer: {
+        unanswered: [],
+        passages: [
+          { kind: "recommendation", text: "安排好参观日期。", references: ["1.1"] },
+          { kind: "recommendation", text: "提前预约。", references: ["1.1"] },
+        ],
+      },
+    },
+    turns: [
+      {
+        question: follow,
+        answer: {
+          passages: [{ text: "仍须提前一天。", references: ["1.1"] }],
+          unanswered: ["周末是否另有要求？"],
+        },
+      },
+    ],
+  };
+  await page.addInitScript(
+    (b) => localStorage.setItem("campus-lumen.saved-briefs.v1", JSON.stringify([b])),
+    brief,
+  );
+  const posts: unknown[] = [];
+  await page.route("**/api/guide", (r) => {
+    posts.push(r.request().postDataJSON());
+    return r.fulfill({
+      json: {
+        summary: "核实规则",
+        facts: [],
+        questions: [],
+        unknowns: [],
+        method: { name: "核查预约", steps: "对照时间和资格要求", sources: "主管部门" },
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: title, exact: true }).click();
+  const main = page.getByRole("region", { name: "正文", exact: true });
+  await expect(main.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  await expect(main.getByText("下一步", { exact: true })).toHaveCount(1);
+  const latest = main.getByRole("region", { name: "最新追问" });
+  await expect(latest).toContainText("仍须提前一天");
+  await expect(latest.getByRole("button", { name: "核查引文 1.1" })).toBeVisible();
+  await latest.getByText("查看完整答复").click();
+  await expect(latest.getByText(/周末是否另有要求/)).toBeVisible();
+  await main.getByText("查看完整问题与背景").click();
+  await expect(main).toContainText("个人背景：隐私资料");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(latest).toBeVisible();
+  await main.getByRole("button", { name: "保存为工作流" }).click();
+  const sample = page.getByLabel(/用于提炼的示例/);
+  await expect(sample).toHaveValue(/第 2 轮检索：团体预约/);
+  expect(await sample.inputValue()).not.toContain(follow);
+  await page.getByRole("button", { name: "加入最近追问" }).click();
+  const reviewed = await sample.inputValue();
+  expect(reviewed).toContain(follow);
+  for (const raw of ["隐私资料", "私人备注", quote]) expect(reviewed).not.toContain(raw);
+  expect(posts).toHaveLength(0);
+  await page.getByRole("button", { name: "用模型提炼示例" }).click();
+  await expect(page.getByLabel("工作流名称")).toHaveValue("核查预约");
+  expect(posts).toEqual([{ text: reviewed, turns: [], mode: "extract" }]);
+});
+
+test("original task context is visible, opt-in, one-shot and cannot follow a narrower source scope", async ({
+  page,
+}) => {
+  const goal = "两人共同准备一次校园参观";
+  const other = {
+    ...source,
+    versionId: "2".repeat(64),
+    title: "校园地图",
+    url: "https://example.org/map",
+  };
+  const brief = {
+    ...result,
+    goal,
+    note: "我的私人笔记",
+    investigation: { queries: ["参观预约"], gaps: [] },
+    choices: [
+      ...result.choices,
+      {
+        name: other.title,
+        members: [
+          {
+            source: other,
+            findings: [],
+            incomplete: false,
+            excerpts: [{ sourceVersionId: other.versionId, start: 0, end: 3, quote: "南门见" }],
+          },
+        ],
+      },
+    ],
+    reading: { ...result.reading, processing: "model-assisted", format: "answer" },
+  };
+  await page.addInitScript(
+    (b) => localStorage.setItem("campus-lumen.saved-briefs.v1", JSON.stringify([b])),
+    brief,
+  );
+  const sent: { history?: { question: string; answer: string }[] }[] = [];
+  await page.route("**/api/brief/ask", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({
+      json: { passages: [{ text: "先预约。", references: ["1.1"] }], unanswered: [] },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: goal, exact: true }).click();
+  const attach = page.getByRole("checkbox", { name: /本次附上原问题/ });
+  await expect(attach).not.toBeChecked();
+  const ask = async (q: string) => {
+    await page.getByRole("textbox", { name: "向所选资料提问" }).fill(q);
+    await page.getByRole("button", { name: "发送追问" }).click();
+    await expect(page.getByRole("region", { name: "最新追问" })).toContainText(q);
+  };
+  await ask("平时可以参观吗？");
+  expect(sent[0]?.history).toBeUndefined();
+  await attach.check();
+  await page.getByText("查看将附上的内容").click();
+  await expect(page.getByRole("region", { name: "追问", exact: true })).toContainText(goal);
+  await ask("按原先的条件，要提前几天？");
+  expect(sent[1]?.history?.[0]).toEqual({ question: goal, answer: "提前一天预约参观。" });
+  expect(JSON.stringify(sent)).not.toContain("我的私人笔记");
+  await expect(attach).not.toBeChecked();
+  await attach.check();
+  const second = page.getByRole("checkbox", { name: "追问包含来源 2" });
+  await second.uncheck();
+  await expect(attach).toHaveCount(0);
+  await ask("只查第一份资料。");
+  expect(sent[2]?.history).toBeUndefined();
+  await second.check();
+  await expect(attach).not.toBeChecked();
+});

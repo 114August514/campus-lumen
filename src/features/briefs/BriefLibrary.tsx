@@ -13,7 +13,7 @@ import {
 } from "@mui/material";
 import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
-import { briefType, type Brief } from "../../domain/brief";
+import { briefTitle, briefType, type Brief } from "../../domain/brief";
 import { downloadBrief } from "../../domain/brief-file";
 import type { BriefWorkspace } from "./useBrief";
 
@@ -38,7 +38,7 @@ export function BriefLibrary({
             未保存
           </Typography>
           <ListItemButton className="context-link" onClick={() => w.show(w.active!)}>
-            <span className="clamp-two">{w.active.goal || briefType(w.active)}</span>
+            <span className="clamp-two">{briefTitle(w.active)}</span>
           </ListItemButton>
         </Box>
       )}
@@ -53,7 +53,7 @@ export function BriefLibrary({
           </Typography>
         )}
         {saved?.map((b) => {
-          const title = b.goal || b.choices[0]!.name;
+          const title = briefTitle(b);
           return (
             <Stack key={b.id} className="document-row" direction="row">
               <ListItemButton

@@ -5,6 +5,7 @@ import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
 import NorthEastRounded from "@mui/icons-material/NorthEastRounded";
+import { briefTitle } from "../../domain/brief";
 import type { BriefWorkspace } from "../briefs/useBrief";
 import { BrandMark } from "../../components/BrandMark";
 
@@ -57,7 +58,7 @@ export function ResearchHome({
             sx={{ px: 1, ml: -1, textAlign: "left" }}
             onClick={() => brief.show(brief.active!)}
           >
-            {brief.dirty ? "继续编辑" : "继续阅读"} · {brief.active.goal.slice(0, 36)}
+            {brief.dirty ? "继续编辑" : "继续阅读"} · {briefTitle(brief.active).slice(0, 36)}
           </Button>
         </Box>
       )}

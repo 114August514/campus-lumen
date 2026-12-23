@@ -1,6 +1,16 @@
 import { apiFetch } from "../../session";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, IconButton, Stack, TextField, Typography } from "@mui/material";
+import {
+  Alert,
+  Box,
+  Button,
+  Checkbox,
+  FormControlLabel,
+  IconButton,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
 import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
 import { Citations } from "../comparison/DecisionTable";
 import {
@@ -18,11 +28,13 @@ import {
 export function BriefQuestions({
   brief,
   contexts,
+  fullScope,
   onAppend,
   onQuote,
 }: {
   brief: Brief;
   contexts: Context[];
+  fullScope: boolean;
   onAppend: (turn: Brief["turns"][number]) => void;
   onQuote: (id: string) => void;
 }) {
@@ -34,13 +46,33 @@ export function BriefQuestions({
   const asked = useRef(false);
   const tooLong = briefSize(contexts) > MAX_QUESTION_CHARS;
   const scopedTurns = scopedHistoryTurns(brief.turns, contexts);
-  const initial =
+  const [attach, setAttach] = useState(false);
+  const canAttach =
+    fullScope &&
+    contexts.length > 0 &&
+    !!brief.investigation &&
+    !!brief.reading &&
+    validAnswer(brief.reading.answer, contexts);
+  useEffect(() => {
+    if (!canAttach) setAttach(false);
+  }, [canAttach]);
+  const campus =
     brief.reading?.campus &&
     brief.reading.processing === "model-assisted" &&
     contexts.length === brief.choices.length &&
-    validAnswer(brief.reading.answer, contexts)
-      ? [{ question: brief.goal, answer: brief.reading.answer }]
+    validAnswer(brief.reading.answer, contexts);
+  const initial =
+    brief.reading && (campus || (canAttach && attach))
+      ? [{ question: brief.goal.slice(0, 1200), answer: brief.reading.answer }]
       : [];
+  const history = [...initial, ...scopedTurns.slice(initial.length ? -3 : -4)]
+    .map((t) => ({
+      question: t.question,
+      answer: (
+        t.answer.passages.map((p) => p.text).join("；") || t.answer.unanswered.join("；")
+      ).slice(0, 1800),
+    }))
+    .filter((t) => t.answer);
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
     if (asked.current) end.current?.scrollIntoView({ block: "nearest" });
@@ -51,15 +83,6 @@ export function BriefQuestions({
     setError("已停止等待回答，问题已保留。");
   }
   async function ask() {
-    const history = [...initial, ...scopedTurns]
-      .slice(-4)
-      .map((t) => ({
-        question: t.question,
-        answer: (
-          t.answer.passages.map((p) => p.text).join("；") || t.answer.unanswered.join("；")
-        ).slice(0, 1800),
-      }))
-      .filter((t) => t.answer);
     const request = BriefQuestion.safeParse({
       question,
       contexts,
@@ -69,6 +92,7 @@ export function BriefQuestions({
     asked.current = true;
     const controller = new AbortController();
     active.current = controller;
+    setAttach(false);
     setBusy(true);
     setError("");
     try {
@@ -164,6 +188,42 @@ export function BriefQuestions({
                 : "已有 30 次追问，请下载后新建成果。"}
           </Alert>
         )}
+        {canAttach && (
+          <FormControlLabel
+            sx={{ mx: 0, mb: 0.5 }}
+            control={
+              <Checkbox
+                checked={attach}
+                disabled={busy}
+                onChange={(e) => setAttach(e.target.checked)}
+              />
+            }
+            label={<Typography variant="body2">本次附上原问题、背景与答复摘录</Typography>}
+          />
+        )}
+        {canAttach && attach && history[0] && (
+          <Box component="details" sx={{ mb: 1 }}>
+            <Typography
+              component="summary"
+              variant="caption"
+              color="primary"
+              sx={{ cursor: "pointer" }}
+            >
+              查看将附上的内容
+            </Typography>
+            <Box
+              sx={{
+                maxHeight: 140,
+                overflowY: "auto",
+                whiteSpace: "pre-wrap",
+                overflowWrap: "anywhere",
+              }}
+            >
+              <Typography variant="body2">{history[0].question}</Typography>
+              <Typography variant="body2">{history[0].answer}</Typography>
+            </Box>
+          </Box>
+        )}
         <Stack className="composer" direction="row" sx={{ alignItems: "center", gap: 1 }}>
           <TextField
             fullWidth
@@ -208,7 +268,8 @@ export function BriefQuestions({
           sx={{ color: "text.secondary", mt: 1, textAlign: "center" }}
         >
           {brief.reading?.campus ? "向 Qoder 发送" : "发送"}本次问题
-          {initial.length || scopedTurns.length ? "、同范围最近对话" : ""}和 {contexts.length}{" "}
+          {canAttach && attach ? "、原问题与答复摘录" : ""}
+          {campus || scopedTurns.length ? "、同范围最近对话" : ""}和 {contexts.length}{" "}
           份资料的标题与引文。
         </Typography>
       </Box>

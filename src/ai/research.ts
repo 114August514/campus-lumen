@@ -4,7 +4,7 @@ import { modelTaskSignal } from "./task-signal";
 import { z } from "zod";
 import { ReadingDraft, readingTableDraft, type ReadingInput } from "../domain/research";
 
-export const READING_VERSION = "source-reading-v5";
+export const READING_VERSION = "source-reading-v6";
 const range = z
   .object({ document: z.string().max(8), first: z.int().positive(), last: z.int().positive() })
   .strict();
@@ -61,6 +61,7 @@ export function numberedReading(input: ReadingInput) {
       };
       const { comparison, passages, unanswered } = draft;
       return {
+        ...(draft.title ? { title: draft.title } : {}),
         passages: passages.map((p) => ({
           ...p,
           ...(input.format === "checklist"
@@ -97,7 +98,7 @@ export async function readDocuments(
     output: Output.json(),
     maxRetries: 0,
     maxOutputTokens: 3400,
-    abortSignal: modelTaskSignal(signal),
+    abortSignal: modelTaskSignal(signal, input.research?.phase),
     system: readingPrompt(input),
     prompt: JSON.stringify(reading.prompt),
   });

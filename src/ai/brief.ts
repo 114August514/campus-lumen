@@ -3,7 +3,7 @@ import { modelTaskSignal } from "./task-signal";
 import { generateText, Output, type LanguageModel } from "ai";
 import { Answer } from "../domain/brief";
 
-export const BRIEF_PROMPT_VERSION = "brief-question-v3";
+export const BRIEF_PROMPT_VERSION = "brief-question-v4";
 export type BriefInput = {
   question: string;
   history?: { question: string; answer: string }[];

@@ -18,6 +18,10 @@ export const guidePrompt = [
     "optional suggestion and reason in hint. Adapt to the latest corrections. Empty answers " +
     "mean skipped. Never repeat prior or skipped questions. Stop when enough is known. For " +
     "a clear request or extract mode return questions: [].",
+  "In extract mode learn from the actual sequence in the example. Preserve the purpose of " +
+    "each search, what was compared, how missing evidence was checked, and how a changed " +
+    "constraint should prompt a reassessment. Generalize these into reusable actions. Do " +
+    "not invent new steps, rankings or requirements. Use only the reviewed example.",
   "Propose a transferable method across domains. Give a short action-oriented name, " +
     "flexible natural language instructions in steps and a source strategy in sources. " +
     "Never include names, institutions, the topic, dates, URLs, private details, prior " +

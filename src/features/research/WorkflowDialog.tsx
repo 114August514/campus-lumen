@@ -14,7 +14,7 @@ import {
   Typography,
   useMediaQuery,
 } from "@mui/material";
-import { Workflow, requestGuide, type Guide } from "../../domain/workflows";
+import { Workflow, requestGuide, workflowExample, type Guide } from "../../domain/workflows";
 import { localKey } from "../../domain/projects";
 import { readingTitles, type Brief } from "../../domain/brief";
 
@@ -59,7 +59,8 @@ export function WorkflowDialog({
     start.brief || start.method ? draftFor(start) : start.active,
   );
   const [showSample, setShowSample] = useState(!!start.brief);
-  const [sample, setSample] = useState(start.brief?.goal.split("\n")[0]?.slice(0, 1500) ?? "");
+  const [sample, setSample] = useState(() => (start.brief ? workflowExample(start.brief) : ""));
+  const lastQuestion = start.brief?.turns.at(-1)?.question;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -167,12 +168,31 @@ export function WorkflowDialog({
                   value={sample}
                   disabled={busy}
                   multiline
-                  maxRows={4}
+                  maxRows={7}
                   onChange={(e) => setSample(e.target.value)}
+                  helperText="仅将框内的示例发给模型，请先核对内容。"
                 />
+                {lastQuestion && !sample.includes(lastQuestion) && (
+                  <Button
+                    size="small"
+                    disabled={busy}
+                    onClick={() =>
+                      setSample((text) =>
+                        [text, "补充问题：" + lastQuestion].filter(Boolean).join("\n"),
+                      )
+                    }
+                  >
+                    加入最近追问
+                  </Button>
+                )}
+                {sample.length > 8000 && (
+                  <Typography variant="caption" color="error">
+                    请将示例缩短至 8,000 字以内。
+                  </Typography>
+                )}
                 <Button
                   size="small"
-                  disabled={busy || !sample.trim()}
+                  disabled={busy || !sample.trim() || sample.length > 8000}
                   onClick={() => void extract()}
                 >
                   {busy ? "正在提炼…" : "用模型提炼示例"}

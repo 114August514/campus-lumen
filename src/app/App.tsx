@@ -164,9 +164,7 @@ function Workspace({ projects }: { projects: Projects }) {
       }
     }
     if (value !== "workspace") {
-      setSourceDialog(
-        value === "recent" ? "最近对话" : value === "settings" ? "工作区设置" : "使用帮助",
-      );
+      setSourceDialog(value === "recent" ? "最近对话" : "使用帮助");
     }
   };
 

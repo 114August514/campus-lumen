@@ -1,6 +1,29 @@
-import { ReadingFormat } from "./brief";
 import { z } from "zod";
 import { apiFetch } from "../session";
+import { ReadingFormat, readingTitles, type Brief } from "./brief";
+
+// This exact, editable example is the entire extraction input. A goal can
+// contain an appended profile. Keep personal context and source excerpts out.
+export function workflowExample(brief: Brief) {
+  const { reading, investigation } = brief;
+  const dimensions = reading?.comparison?.table ?? brief.synthesis?.table;
+  return [
+    reading?.title || brief.goal.split("\n")[0]?.slice(0, 1500),
+    ...(investigation?.queries.map(
+      (query, i) =>
+        "第 " +
+        (i + 1) +
+        " 轮" +
+        (i === 2 && investigation.literature ? "题录核查" : "检索") +
+        "：" +
+        query,
+    ) ?? []),
+    dimensions?.length ? "比较维度：" + dimensions.map((row) => row.label).join("、") : "",
+    reading ? "成果形式：" + readingTitles[reading.format] : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 
 export const Method = z.object({
   name: z.string().trim().min(1).max(80),

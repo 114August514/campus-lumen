@@ -1,5 +1,6 @@
 import {
   Brief,
+  startsAdvice,
   isChecklistStep,
   briefType,
   briefSources,
@@ -57,7 +58,24 @@ function plain(value: string) {
 
 export function briefMarkdown(brief: Brief) {
   const sources = briefSources(brief);
-  const lines = ["# " + briefType(brief), "", plain(brief.goal) || "我的选择", ""];
+  const title = brief.reading?.title;
+  const lines = [
+    "# " + (title ? plain(title) : briefType(brief)),
+    "",
+    ...(title ? [briefType(brief), ""] : [plain(brief.goal) || "我的选择", ""]),
+  ];
+  const addTurn = (turn: Brief["turns"][number], heading: string) => {
+    lines.push("## " + heading + " · " + plain(turn.question), "");
+    for (const p of turn.answer.passages)
+      lines.push("- " + plain(p.text) + " " + p.references.map((id) => "[" + id + "]").join(" "));
+    for (const q of turn.answer.unanswered) lines.push("- 待核实 · " + plain(q));
+    lines.push("");
+  };
+  const latest = brief.turns.at(-1);
+  if (latest) {
+    addTurn(latest, "最新追问");
+    lines.push("## 原始分析", "");
+  }
   if (brief.reading) {
     const { answer, format } = brief.reading;
     lines.push(readingProcessingLabel(brief, sources.length), "");
@@ -70,7 +88,7 @@ export function briefMarkdown(brief: Brief) {
           : "";
       lines.push(
         prefix +
-          (p.kind === "recommendation" ? "**下一步**　" : "") +
+          (startsAdvice(answer.passages, i) ? "**下一步**　" : "") +
           plain(p.text) +
           " " +
           p.references.map((id) => "[" + id + "]").join(" "),
@@ -160,12 +178,7 @@ export function briefMarkdown(brief: Brief) {
         (step, i) => "- [" + (brief.completed.includes(i) ? "x" : " ") + "] " + plain(step),
       ),
     );
-  for (const turn of brief.turns) {
-    lines.push("", "## 追问 · " + plain(turn.question), "");
-    for (const p of turn.answer.passages)
-      lines.push("- " + plain(p.text) + " " + p.references.map((id) => "[" + id + "]").join(" "));
-    for (const q of turn.answer.unanswered) lines.push("- 待核实 · " + plain(q));
-  }
+  for (const turn of brief.turns.slice(0, -1)) addTurn(turn, "此前追问");
   if (brief.investigation) {
     const plan = brief.investigation;
     lines.push("", "## 研究范围", "");

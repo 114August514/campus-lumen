@@ -12,6 +12,8 @@ import {
   Typography,
 } from "@mui/material";
 import {
+  briefTitle,
+  startsAdvice,
   isChecklistStep,
   choiceStatus,
   importanceLabels,
@@ -28,6 +30,57 @@ import type { CandidateSource } from "../../domain/comparison";
 import type { Evidence } from "../../domain/evidence";
 
 type Open = (source: CandidateSource, evidence?: Evidence) => void;
+function LatestAnswer({ brief, locate }: { brief: Brief; locate: (id: string) => void }) {
+  const latest = brief.turns.at(-1);
+  if (!latest) return null;
+  const [lead, ...rest] = latest.answer.passages;
+  const { unanswered } = latest.answer;
+  const passage = (p: (typeof rest)[number]) => (
+    <Typography component="div">
+      {p.text} <Citations refs={p.references.map((id) => "E" + id)} onQuote={locate} />
+    </Typography>
+  );
+  return (
+    <>
+      <Stack component="section" aria-label="最新追问" spacing={1}>
+        <Typography variant="h4" component="h2">
+          最新追问
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {latest.question}
+        </Typography>
+        {lead && passage(lead)}
+        {!lead && unanswered.map((q, i) => <Typography key={i}>{q}</Typography>)}
+        {lead && (rest.length > 0 || unanswered.length > 0) && (
+          <Box component="details" key={brief.turns.length}>
+            <Typography
+              component="summary"
+              variant="body2"
+              color="primary.dark"
+              sx={{ cursor: "pointer" }}
+            >
+              查看完整答复
+            </Typography>
+            {rest.map((p, i) => (
+              <Box key={i} sx={{ mt: 1 }}>
+                {passage(p)}
+              </Box>
+            ))}
+            {unanswered.map((q, i) => (
+              <Typography variant="body2" color="text.secondary" key={i} sx={{ mt: 1 }}>
+                待核实　{q}
+              </Typography>
+            ))}
+          </Box>
+        )}
+      </Stack>
+      <Typography component="h2" variant="h4" sx={{ pt: 2, borderTop: 1, borderColor: "divider" }}>
+        原始分析
+      </Typography>
+    </>
+  );
+}
+
 export function ReadingContent({
   brief,
   sources,
@@ -57,9 +110,9 @@ export function ReadingContent({
       <Stack component="article" spacing={2.5}>
         <Box>
           <Typography component="h1" variant="h3" sx={{ lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
-            {brief.goal.trim().split("\n")[0] || brief.goal}
+            {briefTitle(brief)}
           </Typography>
-          {brief.goal.includes("\n") && (
+          {briefTitle(brief) !== brief.goal && (
             <Box component="details" sx={{ mt: 0.5 }}>
               <Typography
                 component="summary"
@@ -79,6 +132,7 @@ export function ReadingContent({
           </Typography>
         </Box>
         <Divider />
+        <LatestAnswer brief={brief} locate={locate} />
         {brief.investigation && (
           <Box component="details">
             <Typography component="summary" variant="body2" sx={{ color: "text.secondary" }}>
@@ -205,7 +259,7 @@ export function ReadingContent({
                 component="div"
                 sx={{ whiteSpace: "pre-wrap", lineHeight: 1.85, fontSize: "1rem", minWidth: 0 }}
               >
-                {p.kind === "recommendation" && (
+                {startsAdvice(answer.passages, i) && (
                   <Typography component="span" color="primary" sx={{ fontWeight: 600 }}>
                     下一步{"\u3000"}
                   </Typography>
@@ -293,6 +347,7 @@ export function ReadingContent({
           {brief.mode === "source" ? "资料比较" : "机会比较"}
         </Typography>
       </Box>
+      <LatestAnswer brief={brief} locate={locate} />
       {partial && <Alert severity="info">部分资料未读完或评估未完成。</Alert>}
       {!brief.synthesis && <AuthorControls brief={brief} update={update} />}
       <DecisionContent

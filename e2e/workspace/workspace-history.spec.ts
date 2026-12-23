@@ -353,7 +353,10 @@ test("brief follow-up isolates history when source selection shrinks and allows 
   const input = reader.getByRole("textbox", { name: "向所选资料提问" });
   await input.fill("来源乙给多少津贴？");
   await reader.getByRole("button", { name: "发送追问" }).click();
-  await expect(reader.getByText(/来源乙未说明具体津贴金额/)).toBeVisible();
+  const thread = reader.getByRole("region", { name: "追问", exact: true });
+  const latest = reader.getByRole("region", { name: "最新追问", exact: true });
+  await expect(thread.getByText(/来源乙未说明具体津贴金额/)).toBeVisible();
+  await expect(latest.getByText(/来源乙未说明具体津贴金额/)).toBeVisible();
 
   // Uncheck Source B by clicking its title row text directly!
   await reader.getByText("2. 来源乙公告").click();
@@ -362,7 +365,9 @@ test("brief follow-up isolates history when source selection shrinks and allows 
   // Turn 2 with only [A]: must NOT send Turn 1's [A, B] history!
   await input.fill("来源甲免学费吗？");
   await reader.getByRole("button", { name: "发送追问" }).click();
-  await expect(reader.getByText("来源甲明确免学费。").first()).toBeVisible();
+  await expect(thread.getByText("来源甲明确免学费。")).toBeVisible();
+  await expect(latest.getByText("来源甲明确免学费。")).toBeVisible();
+  await expect(latest).not.toContainText("来源乙未说明");
   expect(askPayloads[1]?.history).toBeUndefined();
 
   await reader.getByRole("button", { name: "保存成果" }).click();
@@ -382,7 +387,7 @@ test("brief follow-up isolates history when source selection shrinks and allows 
   // Turn 3 with same [A] scope: MUST preserve Turn 2 as normal multi-turn follow-up!
   await input.fill("还有其他费用吗？");
   await reader.getByRole("button", { name: "发送追问" }).click();
-  await expect(reader.getByText("还有其他费用吗？")).toBeVisible();
+  await expect(thread.getByText("还有其他费用吗？")).toBeVisible();
   expect(askPayloads[2]?.history).toHaveLength(1);
   expect(askPayloads[2]?.history?.[0]?.question).toBe("来源甲免学费吗？");
   await reader.getByRole("button", { name: "保存成果" }).click();

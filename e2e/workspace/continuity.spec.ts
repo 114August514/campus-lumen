@@ -217,3 +217,49 @@ test("project picker separates switching, creation and private settings", async 
   await item("项目设置").click();
   await expect(page.getByLabel("我的背景")).toHaveValue("只属于原项目");
 });
+
+test("sidebar profile opens directly and interest previews distinguish publishers from topics", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  const rows = [
+    ["乐团", "乐团 · 工作公告"],
+    ["图书馆", "乐团乐谱目录"],
+    ["图书馆", "乐团录像"],
+    ["校团委", "校园乐团演出安排"],
+  ];
+  await page.route("**/api/health", (r) =>
+    r.fulfill({ json: { status: "ok", campusAvailable: true } }),
+  );
+  await page.route("**/api/campus/search", (r) => {
+    requests.push(r.request().postDataJSON().query);
+    return r.fulfill({
+      json: {
+        snapshot: "c".repeat(64),
+        count: 4,
+        total: 4,
+        results: rows.map(([author, title], i) => ({
+          author,
+          title,
+          url: "https://example.ustc.edu.cn/" + i,
+          publishedAt: null,
+          providerResultId: String(i).repeat(16),
+        })),
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "背景与偏好", exact: true }).click();
+  const project = page.getByRole("dialog", { name: "项目设置" });
+  await expect(project.getByLabel("我的背景")).toBeVisible();
+  await project.getByLabel("关注主题").fill("乐团");
+  await project.getByRole("button", { name: "保存", exact: true }).click();
+  const preview = page.getByRole("region", { name: "关注主题的校内资料" });
+  await expect(preview).toContainText("乐团乐谱目录");
+  await expect(preview).toContainText("校园乐团演出安排");
+  await expect(preview).not.toContainText("工作公告");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await preview.getByRole("button", { name: /乐团乐谱/ }).click();
+  await expect(page.getByRole("dialog", { name: "校内资料" }).getByRole("checkbox")).toHaveCount(4);
+  expect(requests).toEqual(["乐团", "乐团"]);
+});

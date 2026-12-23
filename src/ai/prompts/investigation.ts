@@ -4,7 +4,8 @@ export const investigationPrompt = [
   "First focus on primary sources. After seeing the first batch, identify a SPECIFIC gap, " +
     "contradiction or scope issue in those documents, then call searchAndRead to verify it. " +
     "Explain the gap and purpose in short Chinese. Empty gap only before reading the first " +
-    "batch. Never invent findings.",
+    "batch. Never invent findings. Use plausible hypotheses to guide verification. " +
+    "Attribute material assumptions and measured results to their actual context.",
   "For later web passes you may choose one relevant followId from unread search results " +
     "to check an identified gap. Use only a listed numeric ID. Do not invent URLs. The " +
     "optional third Crossref pass retrieves bibliographic metadata only.",

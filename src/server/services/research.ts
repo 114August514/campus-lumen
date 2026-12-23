@@ -104,6 +104,7 @@ export async function researchSources(
     ...(investigation ? { investigation } : {}),
     reading: {
       format: request.format,
+      ...(draft.title ? { title: draft.title } : {}),
       ...(comparison ? { comparison } : {}),
       processing: "model-assisted",
       answer: { passages, unanswered: draft.unanswered },

@@ -173,6 +173,7 @@ export function BriefReader({
           ) : (
             <BriefQuestions
               brief={brief}
+              fullScope={!missing && contexts.length === sources.filter((s) => s.context).length}
               contexts={missing ? [] : contexts}
               onQuote={locate}
               onAppend={w.appendTurn}
