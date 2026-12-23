@@ -58,6 +58,8 @@ uv run --offline --no-sync --project "$KNOW" python -B scripts/prepare-campus.py
 
 ## 验证
 
+运行 `bun run check` 依次检查 Prettier 格式、Oxlint 静态规则、TypeScript 类型和单元测试。需要自动排版时执行 `bun run format`。
+
 ```sh
 bun run check
 bun run build

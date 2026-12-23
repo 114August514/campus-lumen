@@ -28,8 +28,8 @@ bun run experiment:exa-content
 ## 试验结果与边界
 
 - 最初用 ChatGPT 连接的 Exa 中文检索找到了中科大 2027 年科研和培训页面。该次仅观察索引覆盖，没有测试本机接口。
-- 本机最初采用确定性样例。[适配器测试](../../tests/search-provider.test.ts)验证了映射、过滤、取消和元数据。用占位凭据访问模型时曾返回 HTTP 401。[查询扩展对照](search-planning-benchmark.md)另录后来的真实请求和人工评定方法。
-- 正文服务返回的是抽取文本，可能遗漏原页内容。[快照构建](../../src/acquisition.ts)区分直接读取和服务商抽取。[批量处理](../../src/server/source-analysis-batch.ts)先保存版本再抽取，失败后仍能查证。见 [ADR 0006](../adr/0006-selected-source-content.md) 和[后续实测](live-vertical-slice.md)。
+- 本机最初采用确定性样例。[适配器测试](../../tests/search/search-provider.test.ts)验证了映射、过滤、取消和元数据。用占位凭据访问模型时曾返回 HTTP 401。[查询扩展对照](search-planning-benchmark.md)另录后来的真实请求和人工评定方法。
+- 正文服务返回的是抽取文本，可能遗漏原页内容。[快照构建](../../src/domain/acquisition.ts)区分直接读取和服务商抽取。[批量处理](../../src/server/services/source-analysis-batch.ts)先保存版本再抽取，失败后仍能查证。见 [ADR 0006](../adr/0006-selected-source-content.md) 和[后续实测](live-vertical-slice.md)。
 
 ## 评测方法
 

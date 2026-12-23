@@ -1,15 +1,19 @@
 """One-off acceptance fixture adapter for a pinned public PDF, outside the app."""
+
+import sys
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
-import sys
 
 import pdfplumber
 
 
 def extract(path: Path) -> str:
     raw = path.read_bytes()
-    if sha256(raw).hexdigest() != "54e2df38cd068ff228ea532834da2f022ab41c8d1f28f292302638d76ffa7fc7":
+    if (
+        sha256(raw).hexdigest()
+        != "54e2df38cd068ff228ea532834da2f022ab41c8d1f28f292302638d76ffa7fc7"
+    ):
         raise ValueError("The Westlake PDF differs from the reviewed public version")
     result = []
     numbers = []

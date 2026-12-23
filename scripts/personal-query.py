@@ -1,9 +1,10 @@
 """One private, in-memory search session. Never emit raw tool data or signed links."""
+
 import json
-from pathlib import Path
 import re
 import sys
 import uuid
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from agent_reach.channels import get_channel
@@ -17,17 +18,30 @@ SITES = {row["id"]: row for row in json.loads(CONFIG.read_text(encoding="utf-8")
 # Adapter capabilities. Page sizes control one call, not how many results a user may read.
 PAGES = {"bilibili": 20, "51job": 20, "weixin": 10, "indeed": 10, "linkedin": 10}
 # These search commands expose a growing result window rather than a page cursor.
-WINDOWS = {"xiaohongshu": 100, "boss": 100, "zhihu": 1000, "weibo": 50,
-           "douyin": 30, "1point3acres": 50, "google-scholar": 20, "wanfang": 20,
-           "cnki": 20, "reddit": 100, "twitter": None, "nowcoder": None, "douban": None}
+WINDOWS = {
+    "xiaohongshu": 100,
+    "boss": 100,
+    "zhihu": 1000,
+    "weibo": 50,
+    "douyin": 30,
+    "1point3acres": 50,
+    "google-scholar": 20,
+    "wanfang": 20,
+    "cnki": 20,
+    "reddit": 100,
+    "twitter": None,
+    "nowcoder": None,
+    "douban": None,
+}
 
 
 def extra_search(site, query, limit, page):
     """Use the installed Reach-owned bridge for adapters without a native command."""
     from agent_reach.backends.opencli import opencli_items
-    from agent_reach.runtime import browser, bridge
+    from agent_reach.runtime import bridge, browser
     from agent_reach.runtime.browser_binding import query_slot
     from agent_reach.runtime.run import run_cmd
+
     with query_slot(site):
         browser.ensure_running()
         profile = browser.bound_context()
@@ -38,9 +52,16 @@ def extra_search(site, query, limit, page):
             options += ["--page", str(page)]
         if site == "indeed":
             options += ["--start", str((page - 1) * limit)]
-        out = run_cmd(["opencli", site, "search", query, *options, "--limit", str(limit), "-f", "json"],
-                      timeout=45, env={"OPENCLI_PROFILE": profile, "OPENCLI_WINDOW": "background",
-                                       "OPENCLI_CDP_ENDPOINT": "", "OPENCLI_CDP_TARGET": ""})
+        out = run_cmd(
+            ["opencli", site, "search", query, *options, "--limit", str(limit), "-f", "json"],
+            timeout=45,
+            env={
+                "OPENCLI_PROFILE": profile,
+                "OPENCLI_WINDOW": "background",
+                "OPENCLI_CDP_ENDPOINT": "",
+                "OPENCLI_CDP_TARGET": "",
+            },
+        )
         rows = json.loads(out)
         if isinstance(rows, dict) and rows.get("ok") is False:
             return {"ok": False, "error": {"code": "UNAVAILABLE"}}
@@ -73,16 +94,28 @@ def search(site, query, limit, page):
     if site == "bilibili":
         # Agent Reach's unified search drops --page. Use its existing CLI backend directly.
         from agent_reach.channels.bilibili import _bili_json, _cli_video_item
-        data = _bili_json(["search", query, "--type", "video", "--page", str(page), "-n", str(limit)], 45)
+
+        data = _bili_json(
+            ["search", query, "--type", "video", "--page", str(page), "-n", str(limit)], 45
+        )
         return {"ok": True, "items": [_cli_video_item(v) for v in data]}
     if site == "linkedin":
         from agent_reach.runtime.browser_binding import query_slot
+
         with query_slot(site):
-            rows = get_channel(site)._opencli(["search", query, "--limit", str(limit),
-                                               "--start", str((page-1)*limit)], 60, empty_is_error=False)
+            rows = get_channel(site)._opencli(
+                ["search", query, "--limit", str(limit), "--start", str((page - 1) * limit)],
+                60,
+                empty_is_error=False,
+            )
         return {"ok": True, "items": rows}
-    return run_action(get_channel(site), "search", {"query": query, "limit": limit},
-                      timeout=60, only_backend="opencli")
+    return run_action(
+        get_channel(site),
+        "search",
+        {"query": query, "limit": limit},
+        timeout=60,
+        only_backend="opencli",
+    )
 
 
 class Search:
@@ -120,7 +153,11 @@ class Search:
             if spec["detail"] and url:
                 # Signed targets stay in this process, never in a browser result or log.
                 handle = str(uuid.uuid4())
-                self.targets[handle] = (row["url"], row.get("allowExternalModel") is not False and raw.get("allowExternalModel") is not False)
+                self.targets[handle] = (
+                    row["url"],
+                    row.get("allowExternalModel") is not False
+                    and raw.get("allowExternalModel") is not False,
+                )
                 item["itemId"] = handle
             items.append(item)
         more = "page" if site in PAGES else "expand" if site in WINDOWS else "unsupported"
@@ -145,7 +182,11 @@ def read_selected(req, from_list=False):
     spec = SITES[site]
     url = req["url"]
     public = safe_url(spec, url)
-    if not spec["detail"] or not public or (not from_list and (not spec["verified"] or public != url)):
+    if (
+        not spec["detail"]
+        or not public
+        or (not from_list and (not spec["verified"] or public != url))
+    ):
         raise ValueError()
     ch = get_channel(site)
     if not ch.can_handle(url):
@@ -155,20 +196,35 @@ def read_selected(req, from_list=False):
             return {"error": "NEED_SETUP"}
         from agent_reach.runtime import browser
         from agent_reach.runtime.browser_binding import exclusive_browser
+
         with exclusive_browser():
             browser.start(ch.login_url)
         return {"opened": True}
-    result = run_action(ch, "read", {"target": url}, timeout=45,
-                        only_backend="bili-cli" if site == "bilibili" else "opencli")
+    result = run_action(
+        ch,
+        "read",
+        {"target": url},
+        timeout=45,
+        only_backend="bili-cli" if site == "bilibili" else "opencli",
+    )
     if not result["ok"]:
         return {"error": result["error"]["code"]}
     if not result["items"]:
         return {"error": "NOT_FOUND"}
     doc = result["items"][0]
     raw = doc.get("raw") if isinstance(doc.get("raw"), dict) else {}
-    return {"items": [{"title": plain(doc.get("title")) or spec["name"], "url": public,
-                       "date": plain(doc.get("published_at")), "excerpt": plain(doc.get("text")),
-                       "allowExternalModel": doc.get("allowExternalModel") is not False and raw.get("allowExternalModel") is not False}]}
+    return {
+        "items": [
+            {
+                "title": plain(doc.get("title")) or spec["name"],
+                "url": public,
+                "date": plain(doc.get("published_at")),
+                "excerpt": plain(doc.get("text")),
+                "allowExternalModel": doc.get("allowExternalModel") is not False
+                and raw.get("allowExternalModel") is not False,
+            }
+        ]
+    }
 
 
 def main():

@@ -8,8 +8,8 @@
 
 | 要核对的行为 | 权威实现 |
 | --- | --- |
-| 邮箱范围、免限名额及注册顺序 | [注册与席位](../../src/server/registration.ts) · [注册测试](../../tests/registration.test.ts) |
-| 每日和累计额度、同账号并发 | [用量计算](../../src/server/web-trial.ts) · [隔离测试](../../tests/trial.test.ts) |
+| 邮箱范围、免限名额及注册顺序 | [注册与席位](../../src/server/registration.ts) · [注册测试](../../tests/server/registration.test.ts) |
+| 每日和累计额度、同账号并发 | [用量计算](../../src/server/web-trial.ts) · [隔离测试](../../tests/server/trial.test.ts) |
 | 哪些操作扣次、研究续跑如何计次 | [试用路由](../../src/server/trial.ts) |
 
 校内检索和对照原文不扣联网次数。普通限次账号使用模型分析、公开网页读取或搜索时可能扣次。深度研究按本次确认后尚未完成的轮次扣次，每次执行至少扣 1 次。即使检索轮次已全部完成，单独重试生成简报仍扣 1 次。已发出的请求失败也可能计次。
@@ -35,7 +35,7 @@
 
 | 文件 | 格式示例 | 用途与检查 |
 | --- | --- | --- |
-| `members` | `{"demo_user":"<64 位十六进制摘要>"}` | 必需。非空 JSON 对象，账号名使用 1 至 100 个英文字母、数字、下划线或连字符。键为邀请账号名，值为 `用户名:邀请密码` 的 UTF-8 字节经 SHA-256 计算的十六进制摘要。启用邮箱登录后仍需提供。见[登录校验](../../src/server/trial.ts)和[合成示例](../../tests/trial.test.ts)。 |
+| `members` | `{"demo_user":"<64 位十六进制摘要>"}` | 必需。非空 JSON 对象，账号名使用 1 至 100 个英文字母、数字、下划线或连字符。键为邀请账号名，值为 `用户名:邀请密码` 的 UTF-8 字节经 SHA-256 计算的十六进制摘要。启用邮箱登录后仍需提供。见[登录校验](../../src/server/trial.ts)和[合成示例](../../tests/server/trial.test.ts)。 |
 | `search` | `<搜索服务凭据>` | 必需。[搜索服务](../../src/server/web-trial.ts)读取非空纯文本。 |
 | `trial-model` | `<模型网关客户端凭据>` | 可选。纯文本，不加 `Bearer` 前缀。缺失或格式无效时[模型](../../src/server/trial-model.ts)不可用。 |
 | `outbound` | `{"sender":"<发信邮箱>","password":"<邮件服务凭据>"}` | 可选。提供该文件即启用邮箱验证入口。发信地址与认证方式见[投递脚本](../../scripts/trial-mail.py)，接收地址按[注册规则](../../src/server/registration.ts)校验。 |
