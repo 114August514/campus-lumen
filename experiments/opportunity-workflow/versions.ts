@@ -15,10 +15,10 @@ const stores = [new FileSourceStore(process.env.CAMPUS_LUMEN_SOURCE_STORE)];
 if (process.env.CAMPUS_LUMEN_PUBLIC_SNAPSHOTS)
   stores.push(new FileSourceStore(process.env.CAMPUS_LUMEN_PUBLIC_SNAPSHOTS));
 
-export async function snapshot(name:Scenario) {
+export async function snapshot(name: Scenario) {
   for (const store of stores) {
     const capture = await store.get(versions[name]);
     if (capture) return capture;
   }
-  throw new Error("Missing pinned public snapshot: "+name+" ("+versions[name]+")");
+  throw new Error("Missing pinned public snapshot: " + name + " (" + versions[name] + ")");
 }

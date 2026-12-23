@@ -60,7 +60,12 @@ export class ExaContentProvider implements ContentProvider {
 
   constructor(apiKey: string, client?: ExaContentsClient, baseURL?: string) {
     if (!apiKey.trim()) throw new Error("EXA_API_KEY must be configured");
-    this.client = client ?? new Exa(apiKey, baseURL ? providerEndpoint(baseURL) : undefined, { timeout: 20_000, warnings: "silent" });
+    this.client =
+      client ??
+      new Exa(apiKey, baseURL ? providerEndpoint(baseURL) : undefined, {
+        timeout: 20_000,
+        warnings: "silent",
+      });
   }
 
   async getContents(request: ContentRequest): Promise<ContentProviderResponse> {
@@ -71,7 +76,7 @@ export class ExaContentProvider implements ContentProvider {
       { text: { maxCharacters: parsed.maxCharacters }, livecrawl: "preferred" },
       { ...(signal ? { signal } : {}), timeout: parsed.timeoutMs },
     );
-    const documents = response.results.map(result => {
+    const documents = response.results.map((result) => {
       const text = result.text ? cleanExtractedText(result.text) || null : null;
       return {
         providerResultId: result.id,
@@ -83,18 +88,20 @@ export class ExaContentProvider implements ContentProvider {
         characterCount: text?.length ?? 0,
       };
     });
-    const returned = new Set(documents.map(document => canonicalUrl(document.url)));
+    const returned = new Set(documents.map((document) => canonicalUrl(document.url)));
     return {
       provider: this.name,
       requestId: response.requestId,
       costUsd: response.costDollars?.total ?? null,
       documents,
-      unreturnedUrls: parsed.urls.filter(url => !returned.has(canonicalUrl(url))),
+      unreturnedUrls: parsed.urls.filter((url) => !returned.has(canonicalUrl(url))),
     };
   }
 }
 
-export function exaContentProviderFromEnv(env: NodeJS.ProcessEnv = process.env): ExaContentProvider {
+export function exaContentProviderFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): ExaContentProvider {
   const apiKey = env.EXA_API_KEY?.trim();
   if (!apiKey) throw new Error("EXA_API_KEY is not configured");
   return new ExaContentProvider(apiKey, undefined, env.EXA_BASE_URL?.trim() || undefined);

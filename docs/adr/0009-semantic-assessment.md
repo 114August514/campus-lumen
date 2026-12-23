@@ -9,10 +9,10 @@ Sprint 2.5 采纳，关联 #33、#28、#29。修订 [0007](0007-opportunity-evid
 | 范围 | 保留或撤回的做法 |
 | --- | --- |
 | 原拟议的 `condition-support.ts` 和 `word-spans.ts` | 撤回词表、分词、同义词、分句极性判断和枚举扩展，避免把评测样本固化成规则。 |
-| [期次](../../src/participation.ts)与[身份](../../src/opportunities.ts) | 保留版本标签和数值年份区间的一致性检查，只用于阻止可疑归组。单独核对简称和实际参与期，不用这些数字判断用户条件。不同写法可能暂时保持分离。 |
-| [证据范围](../../src/opportunity-evidence.ts)与[模型提取](../../src/ai/opportunities.ts) | 模型选取包含限定语的完整摘录，程序检查范围和唯一位置，用户确认归属。撤回材料字典、列表续接和否定标题推断。 |
-| [表格](../../src/opportunity-table.ts) | 保留表头、占位符和完整单元格格式的布局校验。可疑列交给用户核查，不推测修补。 |
-| [来源比较](../../src/comparison.ts)与[机会评估](../../src/opportunity-assessment.ts) | 共用语义契约，分别限制取证范围。代码不从自然语言猜测日期含义、主体、学校身份、许可、背景或年级。 |
+| [期次](../../src/domain/participation.ts)与[身份](../../src/domain/opportunities.ts) | 保留版本标签和数值年份区间的一致性检查，只用于阻止可疑归组。单独核对简称和实际参与期，不用这些数字判断用户条件。不同写法可能暂时保持分离。 |
+| [证据范围](../../src/domain/opportunity-evidence.ts)与[模型提取](../../src/ai/opportunities.ts) | 模型选取包含限定语的完整摘录，程序检查范围和唯一位置，用户确认归属。撤回材料字典、列表续接和否定标题推断。 |
+| [表格](../../src/domain/opportunity-table.ts) | 保留表头、占位符和完整单元格格式的布局校验。可疑列交给用户核查，不推测修补。 |
+| [来源比较](../../src/domain/comparison.ts)与[机会评估](../../src/domain/opportunity-assessment.ts) | 共用语义契约，分别限制取证范围。代码不从自然语言猜测日期含义、主体、学校身份、许可、背景或年级。 |
 
 ## 决策
 
@@ -37,4 +37,4 @@ Sprint 2.5 采纳，关联 #33、#28、#29。修订 [0007](0007-opportunity-evid
 
 ## 验证
 
-共用[语义契约](../../src/semantic-assessment.ts)与[模型策略](../../src/ai/semantic-assessment.ts)。确定性测试覆盖结构、引用、取消、部分失败和恢复。独立样本按[验证约定](../operations/development.md#验证约定)执行，保留所有失败。详见[语义评测记录](../experiments/semantic-assessment.md)。
+共用[语义契约](../../src/domain/semantic-assessment.ts)与[模型策略](../../src/ai/semantic-assessment.ts)。确定性测试覆盖结构、引用、取消、部分失败和恢复。独立样本按[验证约定](../operations/development.md#验证约定)执行，保留所有失败。详见[语义评测记录](../experiments/semantic-assessment.md)。

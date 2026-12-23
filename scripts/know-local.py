@@ -2,17 +2,24 @@
 
 Fast read-only SQLite FTS5 access without full-corpus JSONL deserialization on every request.
 """
-from collections import Counter
-from contextlib import closing
-from dataclasses import replace
-from datetime import date
+
 import json
 import os
 import sqlite3
 import sys
+from collections import Counter
+from contextlib import closing
+from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from local_excerpt import (
+    canonical_title_key,
+    extract_excerpts,
+    fts_fallback_ids,
+    readable_title,
+)
 from ustc_know.knowledge.index import Knowledge
 from ustc_know.retrieval.analyzer import normalize
 from ustc_know.retrieval.contract import Query
@@ -25,15 +32,18 @@ from ustc_know.retrieval.sqlite import (
     rank_candidate,
     verify_index_identity,
 )
-from local_excerpt import canonical_title_key, extract_excerpts, fts_fallback_ids, readable_title
 
 
 def _open_local(root: Path):
     scope = json.loads((root / "lumen.json").read_bytes())
     sid = scope["snapshot"]
     allow_external = scope.get("allowExternalModel")
-    if (scope["version"] != "campus-public-local-v1" or not isinstance(allow_external, bool)
-            or len(sid) != 64 or not all(c in "0123456789abcdef" for c in sid)):
+    if (
+        scope["version"] != "campus-public-local-v1"
+        or not isinstance(allow_external, bool)
+        or len(sid) != 64
+        or not all(c in "0123456789abcdef" for c in sid)
+    ):
         raise ValueError("Invalid local scope")
     directory = root / "snapshots" / "full" / sid
     manifest = json.loads((directory / "manifest.json").read_bytes())
@@ -74,7 +84,7 @@ def _ranked_batches(engine: SQLiteRetrieval, query: Query, allowed_ids: frozense
     if query.text and not candidates:
         _, ids = fts_fallback_ids(engine, query.text, len(allowed_ids), allowed_ids)
         for start in range(0, len(ids), query.limit):
-            yield engine.documents(ids[start:start + query.limit])
+            yield engine.documents(ids[start : start + query.limit])
         return
 
     # USTC-Know limits document reads to 100. Reuse one ranked candidate set
@@ -89,14 +99,27 @@ def _ranked_batches(engine: SQLiteRetrieval, query: Query, allowed_ids: frozense
 
 def _check_public_row(row: dict) -> None:
     url = urlsplit(row["canonical_url"])
-    if (row["source_type"] != "public_website" or row["access_note"] or row["parse_status"] != "complete"
-            or url.scheme != "https" or not (url.hostname or "").endswith(".ustc.edu.cn")
-            or url.username is not None or url.password is not None or url.port or url.query or url.fragment):
+    if (
+        row["source_type"] != "public_website"
+        or row["access_note"]
+        or row["parse_status"] != "complete"
+        or url.scheme != "https"
+        or not (url.hostname or "").endswith(".ustc.edu.cn")
+        or url.username is not None
+        or url.password is not None
+        or url.port
+        or url.query
+        or url.fragment
+    ):
         raise ValueError("Outside public selection")
 
 
-def _rows_by_urls(index_path: Path, urls: list[str], allowed_ids: frozenset[str],
-                  document_ids: list[str] | None = None) -> list[dict]:
+def _rows_by_urls(
+    index_path: Path,
+    urls: list[str],
+    allowed_ids: frozenset[str],
+    document_ids: list[str] | None = None,
+) -> list[dict]:
     """Use the existing primary key for current selections. Older clients only have URLs."""
     if document_ids is not None:
         if len(document_ids) != len(urls) or not allowed_ids.issuperset(document_ids):
@@ -104,17 +127,20 @@ def _rows_by_urls(index_path: Path, urls: list[str], allowed_ids: frozenset[str]
         with closing(connect_read(index_path)) as conn:
             rows = []
             for doc_id, url in zip(document_ids, urls):
-                match = conn.execute("SELECT record FROM docs WHERE id=? AND excluded=0", (doc_id,)).fetchone()
+                match = conn.execute(
+                    "SELECT record FROM docs WHERE id=? AND excluded=0", (doc_id,)
+                ).fetchone()
                 row = json.loads(match[0]) if match else {}
                 if row.get("document_id") != doc_id or row.get("canonical_url") != url:
                     raise ValueError("Mismatched campus document")
                 rows.append(row)
             return rows
 
-
     by_url: dict[str, dict] = {}
     url_set = set(urls)
-    with closing(sqlite3.connect(index_path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
+    with closing(
+        sqlite3.connect(index_path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+    ) as conn:
         for (raw,) in conn.execute("SELECT record FROM docs WHERE excluded = 0"):
             # Fast substring pre-filter avoids json.loads on non-matching rows.
             if any(u in raw for u in url_set):
@@ -156,11 +182,19 @@ def invoke(root: Path, request: dict):
     sid = manifest["snapshot_id"]
     # A separate grant for this public snapshot never grants access to other snapshots.
     selected_public = os.environ.get("CAMPUS_LUMEN_PUBLIC_MODEL_SNAPSHOT") == sid
-    output = {"snapshot": sid, "count": len(allowed_ids), "total": 0, "allowExternalModel": allow_external, "items": []}
+    output = {
+        "snapshot": sid,
+        "count": len(allowed_ids),
+        "total": 0,
+        "allowExternalModel": allow_external,
+        "items": [],
+    }
     if request["action"] == "search" and request.get("selected"):
         if request.get("snapshot") != sid:
             return output
-        rows = _rows_by_urls(index_path, request["selected"], allowed_ids, request.get("documentIds"))
+        rows = _rows_by_urls(
+            index_path, request["selected"], allowed_ids, request.get("documentIds")
+        )
         for row in rows:
             _check_public_row(row)
         pairs = [(row, readable_title(row)) for row in rows]
@@ -186,20 +220,36 @@ def invoke(root: Path, request: dict):
         else:
             output["total"] = count
     elif request["action"] == "read" and request["snapshot"] == sid:
-        selected_rows = _rows_by_urls(index_path, request["urls"], allowed_ids, request.get("documentIds"))
+        selected_rows = _rows_by_urls(
+            index_path, request["urls"], allowed_ids, request.get("documentIds")
+        )
         for r in selected_rows:
             _check_public_row(r)
         pairs = [(r, readable_title(r)) for r in selected_rows]
-        knowledge = Knowledge(next((root / "knowledge" / "full" / sid).glob("*.json")), manifest, engine)
+        knowledge = Knowledge(
+            next((root / "knowledge" / "full" / sid).glob("*.json")), manifest, engine
+        )
     else:
         raise ValueError("Stale request")
 
     max_ev = 3 if len(pairs) > 2 else 4
     for r, display_title in pairs:
-        item = {k: r[k] for k in ("document_id", "canonical_url", "source_name", "format",
-                                  "published_date", "collected_at", "body_sha256")}
+        item = {
+            k: r[k]
+            for k in (
+                "document_id",
+                "canonical_url",
+                "source_name",
+                "format",
+                "published_date",
+                "collected_at",
+                "body_sha256",
+            )
+        }
         # Both entry paths checked the public row and the local selection above.
-        item["allowExternalModel"] = (allow_external or selected_public) and r.get("allowExternalModel", True) is True
+        item["allowExternalModel"] = (allow_external or selected_public) and r.get(
+            "allowExternalModel", True
+        ) is True
         item["title"] = display_title
         if request["action"] == "read":
             item["body"] = r["body"]

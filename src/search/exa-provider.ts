@@ -3,7 +3,7 @@ import Exa from "exa-js";
 import { providerEndpoint } from "../server/provider-endpoint";
 import type { SearchProviderResponse, SearchRequest, SearchProvider } from "./types";
 import { discoveryLimit, SearchRequestSchema } from "./types";
-const ExaRequest=SearchRequestSchema.extend({limit:discoveryLimit});
+const ExaRequest = SearchRequestSchema.extend({ limit: discoveryLimit });
 
 type ExaSearchOptions = {
   type: "auto";
@@ -47,7 +47,12 @@ export class ExaSearchProvider implements SearchProvider {
 
   constructor(apiKey: string, client?: ExaSearchClient, baseURL?: string) {
     if (!apiKey.trim()) throw new Error("EXA_API_KEY must be configured");
-    this.client = client ?? new Exa(apiKey, baseURL ? providerEndpoint(baseURL) : undefined, { timeout: 15_000, warnings: "silent" });
+    this.client =
+      client ??
+      new Exa(apiKey, baseURL ? providerEndpoint(baseURL) : undefined, {
+        timeout: 15_000,
+        warnings: "silent",
+      });
   }
 
   async search(request: SearchRequest): Promise<SearchProviderResponse> {
@@ -73,8 +78,8 @@ export class ExaSearchProvider implements SearchProvider {
       searchTimeMs: response.searchTime ?? null,
       resolvedSearchType: response.resolvedSearchType ?? null,
       costUsd: response.costDollars?.total ?? null,
-      warnings: response.warnings?.map(warning => warning.message) ?? [],
-      notices: response.notices?.map(notice => notice.message) ?? [],
+      warnings: response.warnings?.map((warning) => warning.message) ?? [],
+      notices: response.notices?.map((notice) => notice.message) ?? [],
       results: response.results.map((result, index) => ({
         rank: index + 1,
         providerResultId: result.id,

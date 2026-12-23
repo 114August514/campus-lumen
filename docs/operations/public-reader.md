@@ -15,7 +15,7 @@ bun build scripts/anonymous-page.ts --target=node --format=cjs --external playwr
 
 | 使用方 | Vlab 文件名 | 传输和启用方式 |
 | --- | --- | --- |
-| [本机直连](../../src/server/link-reader.ts) | `reader-56.cjs` | 使用已核验主机密钥的 SSH 别名 `vlab`，通过标准输入传递网址。配置本机访问来源后，设置 `CAMPUS_LUMEN_VLAB_READER=1` 并重启本机后端。 |
+| [本机直连](../../src/server/services/link-reader.ts) | `reader-56.cjs` | 使用已核验主机密钥的 SSH 别名 `vlab`，通过标准输入传递网址。配置本机访问来源后，设置 `CAMPUS_LUMEN_VLAB_READER=1` 并重启本机后端。 |
 | [受邀试用版](../../scripts/render-worker.mjs) | `reader.cjs` | 独立工作进程经受限 SSH 命令连接私有套接字，按下节配置。 |
 
 ## 试用版私有中继
@@ -24,7 +24,7 @@ bun build scripts/anonymous-page.ts --target=node --format=cjs --external playwr
 2. 使用不同账号运行试用服务和中继。只给试用服务连接套接字的组权限，不允许它修改渲染目录和套接字权限。
 3. 将阅读器、[工作进程](../../scripts/render-worker.mjs)和原固定页面的配置与脚本放在 Vlab 工作目录。替换工作进程时，等空闲后再重连。
 4. 在私有套接字上检查 `GET /health` 的 `ready` 与 `public` 均为真，并验证非公开目标无法返回正文。再向试用服务提供 `LUMEN_RENDER_SOCKET` 并设置 `LUMEN_PUBLIC_READER=1`，重启服务。只有套接字且未开启此选项时，保留原固定页面模式。
-5. 在隔离试用身份下核对用户明确选定的公开页面只进入当前账号。该操作可能消耗试用次数。深度研究中，[试用版](../../src/server/trial.ts)只把指定起始页交给匿名阅读器，搜索结果仍由 Exa 获取。本机直连启用后，[研究流程](../../src/server/investigation.ts)也可用该阅读器读取检索发现的网页。
+5. 在隔离试用身份下核对用户明确选定的公开页面只进入当前账号。该操作可能消耗试用次数。深度研究中，[试用版](../../src/server/trial.ts)只把指定起始页交给匿名阅读器，搜索结果仍由 Exa 获取。本机直连启用后，[研究流程](../../src/server/services/investigation.ts)也可用该阅读器读取检索发现的网页。
 
 ## 失败与回退
 

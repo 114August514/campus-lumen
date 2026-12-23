@@ -24,7 +24,7 @@ collect_site、Article 正文提取、快照、SQLite、Knowledge 和 ask。
 
 该轮用 USTC-Know 的 snapshot-build、index-build 和 knowledge-build 生成独立的 full 快照、索引与知识层。保留原 `lumen.json` 和完整文档集合，`allowExternalModel` 为 false。没有接入 USTC-Know 的 FastAPI 发布入口。
 
-[读取工具](../../scripts/know-local.py)通过标准输入接收查询和所选版本。[服务端](../../src/server/campus.ts)按文档标识、正文摘要和原文范围校验摘录，将 Unicode 码点位置转换成 JavaScript 的 UTF-16 偏移。复测需要原资料目录，仓库只提供[合成回归测试](../../tests/campus.test.ts)。
+[读取工具](../../scripts/know-local.py)通过标准输入接收查询和所选版本。[服务端](../../src/server/campus.ts)按文档标识、正文摘要和原文范围校验摘录，将 Unicode 码点位置转换成 JavaScript 的 UTF-16 偏移。复测需要原资料目录，仓库只提供[合成回归测试](../../tests/sources/campus.test.ts)。
 
 ## 核查记录
 
@@ -46,7 +46,7 @@ collect_site、Article 正文提取、快照、SQLite、Knowledge 和 ask。
 | 重开成果，只勾选暑期通知追问兼报条件 | 8.7 秒 | 追问仅使用所选资料，原表仍保留两份来源 |
 | 假设已和导师谈好课题，列出学生还需办理的事项 | 20.8 秒 | 有引文，但院系的工作也被列为学生待办 |
 
-清单随后区分了本人操作与背景说明。[浏览器回归](../../e2e/reading.spec.ts)用合成的参观预约案例核对勾选框和引用，未再次实测模型对职责的判断。引文定位不能证明语义正确，以上均为操作者验证。
+清单随后区分了本人操作与背景说明。[浏览器回归](../../e2e/research/reading.spec.ts)用合成的参观预约案例核对勾选框和引用，未再次实测模型对职责的判断。引文定位不能证明语义正确，以上均为操作者验证。
 
 同一轮用含 6,339 份公开资料的本机快照（前缀 `002f5f41cb`）查询“大学生研究计划申报”，选中上述两份通知。对比按网址读取与用索引主键定位后核对网址的两条路径。每次启动独立 Python 进程，交替运行顺序，预热一对后计六对，逐对确认返回内容相同。
 
