@@ -10,3 +10,7 @@ playwright-report/
 test-results/
 data/private/
 data/captures/
+
+# Local defense handouts may include team identifiers and the demo recording.
+/Campus-Lumen-余庆杯答辩材料/
+/Campus-Lumen-余庆杯答辩材料.zip
